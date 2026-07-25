@@ -42,3 +42,9 @@
 - [x] MES·WMS·ERP·CRM의 Wave 4 Consumer 후보 식별.
 - [x] EIS 후속 소비와 발행 보류 항목 분리.
 - [x] `AX-QMS/context-notes.md`에 9종 회신 기록.
+
+## 2026-07-25 R-3-1 소비자 엔드포인트 계약 초안
+
+- [x] QMS 소비자 확정 6종의 Payload와 실행 Owner 경계 대조.
+- [x] 제안 수신 경로·CloudEvents Envelope·Inbox 멱등·응답 상태 작성.
+- [x] P-B9 Archive 비소비자 원칙과 수신 Owner 승인 필요사항 기록.

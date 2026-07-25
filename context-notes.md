@@ -36,6 +36,15 @@
 - **해소된 차단 2건.** ① `seed-plm-actors.sh` v2 — Keycloak 24+ unmanaged 속성 차단·VERIFY_PROFILE 동적 필수액션·비밀번호 재설정을 처리하고 속성 영속 검증(§7)과 grant 원본 오류 출력(§8)을 추가했다 ② **ADR-023 + `23_MDM_PLM_위임계약_v1.md`** — MDM 위임 계약을 확정하고 MDM 측 구현(마이그레이션·엔드포인트·DB 멱등)을 완료했다.
 - **SLA.** ADR-022 P-B8 — 접수 후 1 Wave 이내 처리 또는 보류 사유 기록.
 
+## 2026-07-25 Claude 요청 24호 R-3-1 회신
+
+| 요청 | 상태 | 내용 |
+|---|---|---|
+| QMS 6종 소비자 계약 초안 | 완료 | `domains/core/contracts/r3-consumer-endpoint-contract-draft.md`에 MES·WMS·ERP·CRM 수신 경로, Event별 필수 data, Inbox 멱등과 응답 상태를 작성했다. 경로는 각 수신 Owner 승인 전 제안값이다. |
+
+- `disposition`, `quality-hold`, `quality-release`는 수신 도메인이 자신의 `targetSystem`만 처리한다. 수락 응답은 실행 완료가 아니며 완료 Event가 QMS에 별도로 회신돼야 한다.
+- Event Archive는 부가 수신 대상일 수 있으나 P-B9상 소비자·D등급 판정에 집계하지 않는다.
+
 ## 2026-07-25 Claude 통보 — ADR-024 발효 (Event Archive · P-B9)
 
 24호 §5-1에 **R-6(Event Archive 배선)** 을 예고로 추가했다. 설계 정본은 `Project_document/26_Event_Archive_설계서_v1.md`다.
