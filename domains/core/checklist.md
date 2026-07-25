@@ -35,3 +35,10 @@
 - [x] CRM 소비 Event 오기를 승인 명칭으로 정정.
 - [x] G0 승인 문서의 G1 착수 상태를 실제 승인 기록과 일치시킴.
 - [x] QMS 계약·Backend 회귀검증과 결과 기록.
+
+## 2026-07-25 C-2 이벤트 소비자 확정
+
+- [x] QMS 발행 9종과 ADR-019 실행 책임 분리 대조.
+- [x] MES·WMS·ERP·CRM의 Wave 4 Consumer 후보 식별.
+- [x] EIS 후속 소비와 발행 보류 항목 분리.
+- [x] `AX-QMS/context-notes.md`에 9종 회신 기록.

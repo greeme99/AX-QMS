@@ -8,3 +8,21 @@
 - **판정 기준 변경.** ADR-022 P-B5(무우회)·P-B6(제3자 재현·SKIP은 PASS 아님)가 발효했다. DB 직접 주입·중간 엔드포인트 직접 호출이 포함된 검증은 "구간 검증"으로 표기하며 관통에 집계하지 않는다.
 - **git 도입.** 본 리포에 2026-07-25 초기 커밋이 생성됐다(D3 승인). 작업 전 `git status`로 시작하고 논리 단위로 커밋한다.
 - **부채 대장.** `Project_document/21_이벤트_부채대장_v1.md`가 이벤트 부채의 유일한 정본이다(P-B7 전수 집계).
+
+## 2026-07-25 Claude 요청 22호 회신
+
+| 이벤트 | 소비자와 목표 Wave | 상태와 근거 |
+|---|---|---|
+| `com.ax.qms.inspection-specification.activated.v1` | MES·WMS, Wave 4 C6 | 소비자 확정. 검사유형에 따라 MES 공정·최종검사와 WMS 입고·출하검사 Projection을 갱신한다. |
+| `com.ax.qms.inspection.completed.v1` | MES·WMS, Wave 4 C6 | 소비자 확정. 원본 Lot과 작업 또는 재고 업무에서 판정 상태를 참조하고 QMS 판정 원본은 변경하지 않는다. |
+| `com.ax.qms.nonconformance.raised.v1` | EIS, Wave 6 | 발행 보류. MES·WMS·ERP 실행은 처분 또는 Hold·Release 요청 이벤트가 담당하므로 NCR 통지만으로 실행을 지시하지 않는다. |
+| `com.ax.qms.disposition.decided.v1` | MES·WMS·ERP, Wave 4 C6 | 소비자 확정. `targetSystem`과 `targetReference`에 맞는 실행 준비 Projection을 만들고 실제 실행 요청은 별도 명령 이벤트로 분리한다. |
+| `com.ax.qms.quality-hold.requested.v1` | MES·WMS, Wave 4 C6 | 소비자 확정. 각 실행 도메인이 자기 Work Order 또는 재고 Hold를 수행하고 완료 Event로 회신한다. |
+| `com.ax.qms.quality-release.requested.v1` | MES·WMS, Wave 4 C6 | 소비자 확정. 각 실행 도메인이 자기 Hold 해제를 수행하고 완료 Event로 회신한다. |
+| `com.ax.qms.capa.opened.v1` | EIS, Wave 6 | 발행 보류. CRM Claim 상태 갱신은 CAPA 완료 시점만 소비하며 진행 중 CAPA의 외부 소비자는 확정되지 않았다. |
+| `com.ax.qms.capa.completed.v1` | CRM, Wave 4 C6 | 소비자 확정. CRM이 Claim Timeline에 품질조치 완료를 표시하되 CAPA 원본은 QMS에 유지한다. |
+| `com.ax.qms.customer-claim.status-changed.v1` | CRM, Wave 4 C6 | 소비자 확정. CRM이 Claim 고객 안내 상태만 Projection으로 갱신한다. |
+
+- C-2-2 결론. Wave 4 G1 DDL은 위 Wave 4 Consumer의 승인된 API 또는 Event 계약과 함께 적용한다. EIS Wave 6 후보 2종은 발행을 보류해 고아 발행을 방지한다.
+- C-3-2 확인. QMS 소비 계약은 `com.ax.crm.customer-claim.received.v1`를 사용하며 QMS 발행 회신은 `com.ax.qms.customer-claim.status-changed.v1`다. QMS 코드와 현재 계약에 `com.ax.crm.claim.registered.v1`은 없다.
+- 중앙 Event Catalog와 QMS 제품 코드는 변경하지 않았다.

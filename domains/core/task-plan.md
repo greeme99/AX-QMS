@@ -51,3 +51,9 @@ G0는 사용자 승인 후 Claude·EA가 06 ADR-019로 비준했다. 사용자 G
 YAML 파싱, operationId·경로 파라미터·쓰기 멱등성·동시성 헤더·RFC 9457·내부 Reference·Event 전달정책 정적 검증이 통과했다. 제품 코드는 G0 승인 전까지 차단한다.
 
 독립 Evaluator 검수에서 CAPA Draft 수정·실행 시작, 측정 정정 의존성, 실행 대상 Reference, 실행 시스템 완료 회신의 누락을 보강했다. 결과는 `g0-evaluator-report.md`에 Conditional Pass로 기록했다.
+
+## 2026-07-25 C-2 이벤트 소비자 확정 계획
+
+1. QMS 발행 9종을 처분 결정과 실행 책임 분리 원칙에 대조한다. 검증은 MES·WMS·ERP·CRM이 QMS 원본을 직접 변경하지 않는지 확인한다.
+2. Wave 4에서 실소비가 필요한 이벤트와 EIS 후속 소비 또는 발행 보류 이벤트를 구분한다. 검증은 D2 5종이 소비자 없이 D1으로 승격되지 않는 것으로 한다.
+3. 결과를 `AX-QMS/context-notes.md`에 회신한다. 검증은 9종 모두에 소비자와 목표 Wave 또는 보류 사유가 있는 것으로 한다.
