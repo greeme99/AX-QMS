@@ -1,0 +1,1038 @@
+openapi: 3.1.0
+info:
+  title: AX-QMS Domain API G0 Baseline
+  version: 0.1.0-g0-user-approved
+  description: 2026-07-18 사용자 승인 Contract-First G0 기준선이며 G1 제품 구현은 별도 착수 승인을 따른다.
+servers:
+  - url: /
+security:
+  - oidc: []
+tags:
+  - name: InspectionSpecifications
+  - name: InspectionLots
+  - name: Nonconformances
+  - name: CAPA
+  - name: Traceability
+
+paths:
+  /api/v1/inspection-specifications:
+    get:
+      tags: [InspectionSpecifications]
+      operationId: listInspectionSpecifications
+      parameters:
+        - $ref: '#/components/parameters/StatusQuery'
+        - $ref: '#/components/parameters/ProductIdQuery'
+      responses:
+        '200':
+          description: 검사기준 목록
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/InspectionSpecification' }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [InspectionSpecifications]
+      operationId: createInspectionSpecification
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateInspectionSpecification' }
+      responses:
+        '201':
+          description: 검사기준 생성
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InspectionSpecification' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/inspection-specifications/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [InspectionSpecifications]
+      operationId: getInspectionSpecification
+      responses:
+        '200':
+          description: 검사기준 상세
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InspectionSpecification' }
+        default: { $ref: '#/components/responses/Problem' }
+    patch:
+      tags: [InspectionSpecifications]
+      operationId: updateInspectionSpecificationDraft
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateInspectionSpecification' }
+      responses:
+        '200':
+          description: Draft 검사기준 수정
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InspectionSpecification' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/inspection-specifications/{id}/submit:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [InspectionSpecifications]
+      operationId: submitInspectionSpecification
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      responses:
+        '200':
+          description: 검사기준 검토 제출
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InspectionSpecification' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/inspection-specifications/{id}/activate:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [InspectionSpecifications]
+      operationId: activateInspectionSpecification
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ApprovalCommand' }
+      responses:
+        '200':
+          description: 검사기준 활성
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InspectionSpecification' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/inspection-specifications/{id}/review:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [InspectionSpecifications]
+      operationId: reviewInspectionSpecification
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReviewCommand' }
+      responses:
+        '200':
+          description: 검사기준 Reviewer 증적 기록
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InspectionSpecification' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/inspection-lots:
+    get:
+      tags: [InspectionLots]
+      operationId: listInspectionLots
+      parameters:
+        - $ref: '#/components/parameters/StatusQuery'
+        - $ref: '#/components/parameters/ProductIdQuery'
+        - $ref: '#/components/parameters/ReferenceIdQuery'
+      responses:
+        '200':
+          description: 검사 Lot 목록
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/InspectionLot' }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [InspectionLots]
+      operationId: createInspectionLot
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateInspectionLot' }
+      responses:
+        '201':
+          description: 검사 Lot 생성
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InspectionLot' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/inspection-lots/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [InspectionLots]
+      operationId: getInspectionLot
+      responses:
+        '200':
+          description: 검사 Lot 상세
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InspectionLot' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/inspection-lots/{id}/start:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [InspectionLots]
+      operationId: startInspectionLot
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      responses:
+        '200':
+          description: 검사 시작과 기준 Snapshot 고정
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InspectionLot' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/inspection-lots/{id}/measurements:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [InspectionLots]
+      operationId: recordInspectionMeasurement
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RecordMeasurement' }
+      responses:
+        '201':
+          description: 측정 증적 추가
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Measurement' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/inspection-lots/{id}/complete:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [InspectionLots]
+      operationId: completeInspectionLot
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CompleteInspectionLot' }
+      responses:
+        '200':
+          description: 검사 완료와 품질 판정
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InspectionLot' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/nonconformances:
+    get:
+      tags: [Nonconformances]
+      operationId: listNonconformances
+      parameters:
+        - $ref: '#/components/parameters/StatusQuery'
+        - $ref: '#/components/parameters/ReferenceIdQuery'
+      responses:
+        '200':
+          description: NCR 목록
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Nonconformance' }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Nonconformances]
+      operationId: createNonconformance
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateNonconformance' }
+      responses:
+        '201':
+          description: NCR 생성
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Nonconformance' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/nonconformances/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Nonconformances]
+      operationId: getNonconformance
+      responses:
+        '200':
+          description: NCR 상세
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Nonconformance' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/nonconformances/{id}/contain:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Nonconformances]
+      operationId: containNonconformance
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ContainmentCommand' }
+      responses:
+        '200':
+          description: Containment 결정
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Nonconformance' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/nonconformances/{id}/disposition:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Nonconformances]
+      operationId: decideNonconformanceDisposition
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DispositionCommand' }
+      responses:
+        '200':
+          description: 처분 승인과 실행 요청 생성
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Nonconformance' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/nonconformances/{id}/analysis:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Nonconformances]
+      operationId: recordNonconformanceAnalysis
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AnalysisCommand' }
+      responses:
+        '200':
+          description: NCR 원인분석 기록
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Nonconformance' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/nonconformances/{id}/close:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Nonconformances]
+      operationId: closeNonconformance
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CloseCommand' }
+      responses:
+        '200':
+          description: NCR 종결
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Nonconformance' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/capas:
+    get:
+      tags: [CAPA]
+      operationId: listCapas
+      parameters:
+        - $ref: '#/components/parameters/StatusQuery'
+        - $ref: '#/components/parameters/ReferenceIdQuery'
+      responses:
+        '200':
+          description: CAPA 목록
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Capa' }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [CAPA]
+      operationId: createCapa
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateCapa' }
+      responses:
+        '201':
+          description: CAPA 생성
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Capa' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/capas/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [CAPA]
+      operationId: getCapa
+      responses:
+        '200':
+          description: CAPA 상세
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Capa' }
+        default: { $ref: '#/components/responses/Problem' }
+    patch:
+      tags: [CAPA]
+      operationId: updateCapaDraft
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateCapa' }
+      responses:
+        '200':
+          description: Draft CAPA와 원인·효과성 기준 수정
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Capa' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/capas/{id}/approve:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [CAPA]
+      operationId: approveCapa
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ApprovalCommand' }
+      responses:
+        '200':
+          description: CAPA 승인
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Capa' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/capas/{id}/submit:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [CAPA]
+      operationId: submitCapa
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      responses:
+        '200':
+          description: CAPA 검토 제출
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Capa' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/capas/{id}/actions:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [CAPA]
+      operationId: addCapaAction
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateCapaAction' }
+      responses:
+        '201':
+          description: CAPA Action 추가
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CapaAction' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/capas/{id}/start:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [CAPA]
+      operationId: startCapa
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      responses:
+        '200':
+          description: 승인된 CAPA 실행 시작
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Capa' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/capas/{id}/effectiveness-review:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [CAPA]
+      operationId: reviewCapaEffectiveness
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EffectivenessReviewCommand' }
+      responses:
+        '200':
+          description: CAPA 효과성 검토
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Capa' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/capas/{id}/actions/{actionId}/complete:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+      - $ref: '#/components/parameters/ActionId'
+    post:
+      tags: [CAPA]
+      operationId: completeCapaAction
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CompleteActionCommand' }
+      responses:
+        '200':
+          description: CAPA Action 완료 증적 기록
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CapaAction' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/capas/{id}/close:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [CAPA]
+      operationId: closeCapa
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CloseCommand' }
+      responses:
+        '200':
+          description: CAPA 종결
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Capa' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/quality-cases/{id}/traceability:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Traceability]
+      operationId: getQualityCaseTraceability
+      responses:
+        '200':
+          description: 품질 Case 상관관계와 이력
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QualityCaseTraceability' }
+        default: { $ref: '#/components/responses/Problem' }
+
+components:
+  securitySchemes:
+    oidc:
+      type: openIdConnect
+      openIdConnectUrl: https://iam.ax.local/realms/ax/.well-known/openid-configuration
+
+  parameters:
+    ResourceId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, minLength: 8, maxLength: 128 }
+    ActionId:
+      name: actionId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    IfMatchVersion:
+      name: If-Match-Version
+      in: header
+      required: true
+      schema: { type: integer, minimum: 0 }
+    StatusQuery:
+      name: status
+      in: query
+      required: false
+      schema: { type: string }
+    ProductIdQuery:
+      name: productId
+      in: query
+      required: false
+      schema: { type: string, format: uuid }
+    ReferenceIdQuery:
+      name: referenceId
+      in: query
+      required: false
+      schema: { type: string, maxLength: 128 }
+
+  responses:
+    Problem:
+      description: RFC 9457 Problem Details
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+
+  schemas:
+    ExternalReference:
+      type: object
+      additionalProperties: false
+      required: [sourceSystem, referenceType, referenceId]
+      properties:
+        sourceSystem: { type: string, maxLength: 32 }
+        referenceType: { type: string, maxLength: 64 }
+        referenceId: { type: string, maxLength: 128 }
+
+    InspectionCharacteristic:
+      type: object
+      additionalProperties: false
+      required: [code, name, valueType, required]
+      properties:
+        code: { type: string, maxLength: 64 }
+        name: { type: string, maxLength: 200 }
+        valueType: { type: string, enum: [NUMERIC, TEXT, BOOLEAN] }
+        required: { type: boolean }
+        unit: { type: string, maxLength: 32 }
+        lowerSpecLimit: { type: string, pattern: '^-?[0-9]+(?:\.[0-9]+)?$' }
+        upperSpecLimit: { type: string, pattern: '^-?[0-9]+(?:\.[0-9]+)?$' }
+        allowedValues:
+          type: array
+          items: { type: string }
+
+    InspectionSpecificationFields:
+      type: object
+      properties:
+        code: { type: string, maxLength: 64 }
+        revision: { type: string, maxLength: 32 }
+        inspectionType: { type: string, enum: [INCOMING, IN_PROCESS, FINAL, OUTGOING, CUSTOMER_RETURN] }
+        productId: { type: string, format: uuid }
+        productRevisionId: { type: string, format: uuid }
+        operationId: { type: string, maxLength: 128 }
+        partnerId: { type: string, maxLength: 128 }
+        effectiveFrom: { type: string, format: date }
+        effectiveTo: { type: string, format: date }
+        samplingPlanCode: { type: string, maxLength: 64 }
+        characteristics:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/InspectionCharacteristic' }
+
+    CreateInspectionSpecification:
+      type: object
+      allOf:
+        - $ref: '#/components/schemas/InspectionSpecificationFields'
+      unevaluatedProperties: false
+      required: [code, revision, inspectionType, effectiveFrom, characteristics]
+
+    UpdateInspectionSpecification:
+      type: object
+      additionalProperties: false
+      properties:
+        effectiveFrom: { type: string, format: date }
+        effectiveTo: { type: string, format: date }
+        samplingPlanCode: { type: string, maxLength: 64 }
+        characteristics:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/InspectionCharacteristic' }
+
+    InspectionSpecification:
+      type: object
+      allOf:
+        - $ref: '#/components/schemas/InspectionSpecificationFields'
+        - type: object
+          required: [id, code, revision, inspectionType, effectiveFrom, characteristics, status, version, companyCode]
+          properties:
+            id: { type: string, format: uuid }
+            status: { type: string, enum: [DRAFT, IN_REVIEW, ACTIVE, SUPERSEDED, OBSOLETE] }
+            version: { type: integer, minimum: 0 }
+            companyCode: { type: string, maxLength: 32 }
+      unevaluatedProperties: false
+
+    InspectionLotFields:
+      type: object
+      properties:
+        inspectionType: { type: string, enum: [INCOMING, IN_PROCESS, FINAL, OUTGOING, CUSTOMER_RETURN] }
+        productId: { type: string, format: uuid }
+        productRevisionId: { type: string, format: uuid }
+        lotNo: { type: string, maxLength: 128 }
+        serialNo: { type: string, maxLength: 128 }
+        quantity: { type: string, pattern: '^[0-9]+(?:\.[0-9]+)?$' }
+        sourceReference: { $ref: '#/components/schemas/ExternalReference' }
+        additionalReferences:
+          type: array
+          items: { $ref: '#/components/schemas/ExternalReference' }
+
+    CreateInspectionLot:
+      type: object
+      allOf:
+        - $ref: '#/components/schemas/InspectionLotFields'
+      unevaluatedProperties: false
+      required: [inspectionType, productId, sourceReference]
+
+    Measurement:
+      type: object
+      additionalProperties: false
+      required: [id, characteristicCode, measuredAt, measuredBy]
+      properties:
+        id: { type: string, format: uuid }
+        characteristicCode: { type: string, maxLength: 64 }
+        numericValue: { type: string, pattern: '^-?[0-9]+(?:\.[0-9]+)?$' }
+        textValue: { type: string, maxLength: 1000 }
+        booleanValue: { type: boolean }
+        measuredAt: { type: string, format: date-time }
+        measuredBy: { type: string, maxLength: 128 }
+        correctsMeasurementId: { type: string, format: uuid }
+        correctionReason: { type: string, maxLength: 1000 }
+
+    RecordMeasurement:
+      type: object
+      additionalProperties: false
+      required: [characteristicCode, measuredAt]
+      oneOf:
+        - required: [numericValue]
+        - required: [textValue]
+        - required: [booleanValue]
+      dependentRequired:
+        correctsMeasurementId: [correctionReason]
+        correctionReason: [correctsMeasurementId]
+      properties:
+        characteristicCode: { type: string, maxLength: 64 }
+        numericValue: { type: string, pattern: '^-?[0-9]+(?:\.[0-9]+)?$' }
+        textValue: { type: string, maxLength: 1000 }
+        booleanValue: { type: boolean }
+        measuredAt: { type: string, format: date-time }
+        correctsMeasurementId: { type: string, format: uuid }
+        correctionReason: { type: string, maxLength: 1000 }
+
+    CompleteInspectionLot:
+      type: object
+      additionalProperties: false
+      dependentRequired:
+        conditionalAcceptanceReason: [approvedExceptionReference]
+        approvedExceptionReference: [conditionalAcceptanceReason]
+      properties:
+        conditionalAcceptanceReason: { type: string, maxLength: 2000 }
+        approvedExceptionReference: { $ref: '#/components/schemas/ExternalReference' }
+
+    InspectionLot:
+      type: object
+      allOf:
+        - $ref: '#/components/schemas/InspectionLotFields'
+        - type: object
+          required: [id, inspectionType, productId, sourceReference, status, decision, version, companyCode]
+          properties:
+            id: { type: string, format: uuid }
+            specificationId: { type: string, format: uuid }
+            specificationRevision: { type: string }
+            status: { type: string, enum: [PLANNED, READY, IN_PROGRESS, COMPLETED, CANCELLED] }
+            decision: { type: string, enum: [PENDING, PASS, FAIL, CONDITIONAL_ACCEPT] }
+            measurements:
+              type: array
+              items: { $ref: '#/components/schemas/Measurement' }
+            nonconformanceId: { type: string, format: uuid }
+            version: { type: integer, minimum: 0 }
+            companyCode: { type: string, maxLength: 32 }
+      unevaluatedProperties: false
+
+    NonconformanceFields:
+      type: object
+      properties:
+        sourceType: { type: string, enum: [INSPECTION, CLAIM, AUDIT, SUPPLIER, PROCESS, TREND] }
+        severity: { type: string, enum: [MINOR, MAJOR, CRITICAL] }
+        description: { type: string, minLength: 1, maxLength: 4000 }
+        inspectionLotId: { type: string, format: uuid }
+        affectedReference: { $ref: '#/components/schemas/ExternalReference' }
+        additionalReferences:
+          type: array
+          items: { $ref: '#/components/schemas/ExternalReference' }
+
+    CreateNonconformance:
+      type: object
+      allOf:
+        - $ref: '#/components/schemas/NonconformanceFields'
+      unevaluatedProperties: false
+      required: [sourceType, severity, description, affectedReference]
+
+    ContainmentCommand:
+      type: object
+      additionalProperties: false
+      required: [action, reason, targetSystem, targetReference]
+      properties:
+        action: { type: string, enum: [HOLD, SORT, STOP_PROCESS, STOP_SHIPMENT, NOTIFY_SUPPLIER] }
+        reason: { type: string, minLength: 1, maxLength: 2000 }
+        targetSystem: { type: string, enum: [MES, WMS, ERP, CRM] }
+        targetReference: { $ref: '#/components/schemas/ExternalReference' }
+
+    DispositionCommand:
+      type: object
+      additionalProperties: false
+      required: [disposition, reason, targetSystem, targetReference]
+      properties:
+        disposition: { type: string, enum: [USE_AS_IS, REWORK, REPAIR, RETURN_TO_VENDOR, SCRAP, SORT] }
+        reason: { type: string, minLength: 1, maxLength: 2000 }
+        targetSystem: { type: string, enum: [MES, WMS, ERP] }
+        targetReference: { $ref: '#/components/schemas/ExternalReference' }
+        concessionReference: { $ref: '#/components/schemas/ExternalReference' }
+
+    Nonconformance:
+      type: object
+      allOf:
+        - $ref: '#/components/schemas/NonconformanceFields'
+        - type: object
+          required: [id, sourceType, severity, description, affectedReference, status, version, companyCode]
+          properties:
+            id: { type: string, format: uuid }
+            status: { type: string, enum: [OPEN, CONTAINED, UNDER_ANALYSIS, DISPOSITIONED, CLOSED] }
+            containment: { $ref: '#/components/schemas/ContainmentCommand' }
+            disposition: { $ref: '#/components/schemas/DispositionCommand' }
+            executionStatus: { type: string, enum: [NOT_REQUIRED, PENDING, COMPLETED, FAILED] }
+            capaId: { type: string, format: uuid }
+            version: { type: integer, minimum: 0 }
+            companyCode: { type: string, maxLength: 32 }
+      unevaluatedProperties: false
+
+    CapaFields:
+      type: object
+      properties:
+        title: { type: string, minLength: 1, maxLength: 300 }
+        sourceReference: { $ref: '#/components/schemas/ExternalReference' }
+        rootCause: { type: string, minLength: 1, maxLength: 4000 }
+        effectivenessCriteria: { type: string, minLength: 1, maxLength: 2000 }
+        observationDays: { type: integer, minimum: 1, maximum: 3650 }
+        dueDate: { type: string, format: date }
+
+    CreateCapa:
+      type: object
+      allOf:
+        - $ref: '#/components/schemas/CapaFields'
+      unevaluatedProperties: false
+      required: [title, sourceReference, dueDate]
+
+    UpdateCapa:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        title: { type: string, minLength: 1, maxLength: 300 }
+        rootCause: { type: string, minLength: 1, maxLength: 4000 }
+        effectivenessCriteria: { type: string, minLength: 1, maxLength: 2000 }
+        observationDays: { type: integer, minimum: 1, maximum: 3650 }
+        dueDate: { type: string, format: date }
+
+    CapaActionFields:
+      type: object
+      properties:
+        actionType: { type: string, enum: [CORRECTIVE, PREVENTIVE] }
+        description: { type: string, minLength: 1, maxLength: 2000 }
+        ownerId: { type: string, maxLength: 128 }
+        dueDate: { type: string, format: date }
+
+    CreateCapaAction:
+      type: object
+      allOf:
+        - $ref: '#/components/schemas/CapaActionFields'
+      unevaluatedProperties: false
+      required: [actionType, description, ownerId, dueDate]
+
+    CapaAction:
+      type: object
+      allOf:
+        - $ref: '#/components/schemas/CapaActionFields'
+        - type: object
+          required: [id, actionType, description, ownerId, dueDate, status]
+          properties:
+            id: { type: string, format: uuid }
+            status: { type: string, enum: [OPEN, IN_PROGRESS, COMPLETED, CANCELLED] }
+            completedAt: { type: string, format: date-time }
+            evidenceUri: { type: string, format: uri }
+      unevaluatedProperties: false
+
+    EffectivenessReviewCommand:
+      type: object
+      additionalProperties: false
+      required: [result, evidence, observedFrom, observedTo]
+      properties:
+        result: { type: string, enum: [EFFECTIVE, NOT_EFFECTIVE] }
+        evidence: { type: string, minLength: 1, maxLength: 4000 }
+        observedFrom: { type: string, format: date }
+        observedTo: { type: string, format: date }
+
+    Capa:
+      type: object
+      allOf:
+        - $ref: '#/components/schemas/CapaFields'
+        - type: object
+          required: [id, title, sourceReference, dueDate, status, version, companyCode]
+          properties:
+            id: { type: string, format: uuid }
+            status: { type: string, enum: [DRAFT, IN_REVIEW, APPROVED, IN_PROGRESS, EFFECTIVENESS_REVIEW, CLOSED] }
+            actions:
+              type: array
+              items: { $ref: '#/components/schemas/CapaAction' }
+            effectivenessResult: { type: string, enum: [PENDING, EFFECTIVE, NOT_EFFECTIVE] }
+            version: { type: integer, minimum: 0 }
+            companyCode: { type: string, maxLength: 32 }
+      unevaluatedProperties: false
+
+    ApprovalCommand:
+      type: object
+      additionalProperties: false
+      required: [comment]
+      properties:
+        comment: { type: string, minLength: 1, maxLength: 2000 }
+
+    ReviewCommand:
+      type: object
+      additionalProperties: false
+      required: [result, comment]
+      properties:
+        result: { type: string, enum: [APPROVED, CHANGES_REQUESTED] }
+        comment: { type: string, minLength: 1, maxLength: 2000 }
+
+    AnalysisCommand:
+      type: object
+      additionalProperties: false
+      required: [rootCause, method, evidence]
+      properties:
+        rootCause: { type: string, minLength: 1, maxLength: 4000 }
+        method: { type: string, enum: [FIVE_WHY, FISHBONE, FAULT_TREE, OTHER] }
+        evidence: { type: string, minLength: 1, maxLength: 4000 }
+
+    CompleteActionCommand:
+      type: object
+      additionalProperties: false
+      required: [evidenceUri, completedAt]
+      properties:
+        evidenceUri: { type: string, format: uri }
+        completedAt: { type: string, format: date-time }
+
+    CloseCommand:
+      type: object
+      additionalProperties: false
+      required: [closureReason]
+      properties:
+        closureReason: { type: string, minLength: 1, maxLength: 2000 }
+
+    QualityCaseTraceability:
+      type: object
+      additionalProperties: false
+      required: [caseId, companyCode, references, timeline]
+      properties:
+        caseId: { type: string, format: uuid }
+        companyCode: { type: string, maxLength: 32 }
+        references:
+          type: array
+          items: { $ref: '#/components/schemas/ExternalReference' }
+        timeline:
+          type: array
+          items:
+            type: object
+            required: [occurredAt, eventType, entityId]
+            properties:
+              occurredAt: { type: string, format: date-time }
+              eventType: { type: string }
+              entityId: { type: string }
+              summary: { type: string }
+
+    ProblemDetails:
+      type: object
+      additionalProperties: true
+      required: [type, title, status]
+      properties:
+        type: { type: string, format: uri-reference }
+        title: { type: string }
+        status: { type: integer, minimum: 400, maximum: 599 }
+        detail: { type: string }
+        instance: { type: string, format: uri-reference }
+        traceId: { type: string }

@@ -1,0 +1,37 @@
+# CHECKLIST (core)
+
+- [x] 루트·AX-QMS 지침과 통합계획·ADR 재확인
+- [x] 기존 ERP·MES·PLM 품질 자산과 중복 경계 조사
+- [x] QMS 도메인 목표·범위·소유권 후보 작성
+- [x] G0 단계별 개발계획과 검증 기준 작성
+- [x] G0 결정 요청 DEC-QMS-001~006 작성
+- [x] 사용자가 DEC-QMS-001~013 권고안 일괄 승인
+- [x] Claude·EA가 소유권·배포·MVP·구조 추인. 06 ADR-019.
+- [x] 사용자가 상태전이·역할·직무분리 기준선 승인
+- [x] Context Map·Aggregate·Data Model 상세설계 후보 작성
+- [x] OpenAPI·Event Proposal·E2E 계약 작성과 정적 검증
+- [x] DEC-QMS-007~012 상세 승인 항목 작성
+- [x] G0 계약 검증 증적 작성
+- [x] G0 독립 Evaluator 검수와 계약 단절 보강
+- [x] WMS·MES·ERP 실행 완료 회신 Event 최소 계약 제안
+- [x] Claude·EA의 G0 최종 승인과 ADR 편입 여부 결정. 06 ADR-019 편입.
+- [x] G1 `apps/qms` 공통 골격 사용자 착수 승인
+- [x] 사용자가 G1·G2 임시 착수 승인
+- [x] G1·G2 사용자 승인 및 Claude 사후 추인 노트 작성
+- [x] G1 QMS 전용 Prisma·OIDC·오류·멱등성·감사·Outbox·Inbox·Health 구현
+- [x] G2 Backend 검사기준·검사·NCR·CAPA·Traceability 구현
+- [x] G1·G2 Prisma 검증·타입체크·테스트·빌드
+- [ ] G2 `apps/qms-web` Workbench·Queue·Board 화면 구현
+- [x] Claude·EA G0 추인 요청서 작성
+- [x] Platform Team Event Catalog 등록 요청서 작성
+- [x] 사용자 승인 및 Claude 사후 추인 요청 노트 작성
+- [x] G0 User-Authorized Pass 판정 기록
+- [x] G1·G2 Backend 구현과 관련 테스트·타입체크·빌드
+- [x] G0 Evaluator 비간섭·계약·보안·과잉구현 검수
+- [ ] G1 이후 코드 Evaluator 검수
+
+## 2026-07-21 승인 후 Pending 정리
+
+- [x] CRM 소비 Event 오기를 승인 명칭으로 정정.
+- [x] G0 승인 문서의 G1 착수 상태를 실제 승인 기록과 일치시킴.
+- [x] QMS 계약·Backend 회귀검증과 결과 기록.

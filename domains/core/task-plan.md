@@ -1,0 +1,53 @@
+# TASK PLAN (core)
+
+상세 단계와 승인 항목은 `g0-development-plan.md`를 기준으로 한다.
+
+## 작업 등급
+
+T1 전략·설계. QMS와 PLM·MES·WMS·ERP·CRM 사이의 품질 원본 소유권, 품질 판정, 실행 경계를 확정한다.
+
+## G0 계획
+
+1. 승인 ADR과 기존 ERP·MES·PLM 설계자산을 대조해 품질 데이터의 현재·목표 Owner를 정리한다. 검증은 데이터별 Owner·Consumer·금지사항 표로 확인한다.
+2. Quality-to-Resolution 프로세스와 Aggregate·상태전이·역할 후보를 정의한다. 검증은 검사부터 CAPA 효과성 검증까지 추적되는지 확인한다.
+3. MES·WMS·ERP·CRM 연계 경계와 기존 중복 기능의 전환 방식을 설계한다. 검증은 다른 시스템 원본 쓰기와 Dual Write가 없는지 확인한다.
+4. OpenAPI·Event·E2E 계약 후보를 작성한다. 검증은 Contract-First, RFC 9457, CloudEvents, 멱등성 기준으로 확인한다.
+5. G0 승인 체크리스트를 Claude·프로젝트 책임자에게 제출한다. 검증은 승인 전 `apps/qms` 구현이 차단되어 있는지 확인한다.
+
+## G1 이후 제안 순서
+
+G0 승인 전에는 확정하지 않는다.
+
+1. G1 Platform-Native 공통 골격과 인증·오류·멱등성·감사·Outbox·Health.
+2. G2-1 검사기준 Revision과 검사 Lot·측정·판정.
+3. G2-2 NCR·Containment·Disposition과 MES·WMS 실행 연계.
+4. G2-3 CAPA·8D·효과성 검증과 CRM·ERP·SCM 연계.
+5. G3 기존 ERP·MES 품질 데이터 Shadow 대사와 원본 전환.
+6. G4 Quality-to-Resolution E2E, Gate 6와 운영 준비.
+
+## 사용자 승인 후 실행계획
+
+1. G0 추인. 사용자 승인된 DEC-QMS-001~013, 상태전이, 직무분리와 E2E-QMS-001~010을 Claude 주 책임자·EA Board에 제출한다. 검증은 중앙 ADR 편입 또는 서면 G1 착수 승인으로 확인한다.
+2. 플랫폼 계약. QMS 발행 Event 8종과 실행 완료 회신 Event 3종을 Platform Team에 등록 요청한다. 검증은 중앙 Catalog ID와 호환성 검토 결과로 확인한다.
+3. G1 골격. 추인 후 `apps/qms`에 인증·회사경계·오류·멱등성·감사·Outbox·Inbox·Health만 구현한다. 검증은 Prisma, 타입체크, 단위·통합 테스트와 빌드로 확인한다.
+4. G2 수직기능. 검사기준·검사 실행, NCR·처분, CAPA·8D 순으로 계약의 32개 Operation을 구현한다. 검증은 정책 테스트와 E2E-QMS-001~009로 확인한다.
+5. G3 전환과 Gate 6. 활성 건과 핵심 이력만 Shadow 이관하고 두 번의 Dry Run, 100% 대사, Cutover·Rollback 리허설을 수행한다. 검증은 E2E-QMS-010과 Pilot Gate 6 증적으로 확인한다.
+
+G0는 사용자 승인 후 Claude·EA가 06 ADR-019로 비준했다. 사용자 G1·G2 착수 승인 범위의 Backend 구현은 완료됐고 Web·실 Adapter·Pilot Gate는 06 ADR-020 동결을 따른다.
+
+2026-07-18 사용자가 `g1-g2-user-authorization-note.md` 범위로 G1·G2 착수를 승인했다. 구현은 공통 인프라, 핵심 정책, API 수직기능, 검증 순서로 진행하며 중앙 Package와 다른 앱은 변경하지 않는다.
+
+## 현재 완료 조건
+
+- `context.md`와 `g0-development-plan.md`에 업무·소유권·경계·단계·Gate가 기록된다.
+- `checklist.md`와 `context-notes.md`가 현재 승인 상태와 일치한다.
+- 문서 내부 경로와 필수 기준선 참조가 정적 검증된다.
+- Claude 소유 자산, 중앙 packages, 다른 시스템과 제품 코드는 변경되지 않는다.
+
+## G0 상세설계 진행 결과
+
+2026-07-18 Context Map, 4개 업무 Aggregate, 상태전이·역할·결정표 후보를 `g0-domain-design.md`에 작성했다. OpenAPI 3.1 후보 32개 Operation, QMS 발행 Event 8종, 소비 Event 11종, 실행 완료 필수 회신 3종, E2E 시나리오 10종과 DEC-QMS-001~013 승인 체크리스트를 작성했다.
+
+YAML 파싱, operationId·경로 파라미터·쓰기 멱등성·동시성 헤더·RFC 9457·내부 Reference·Event 전달정책 정적 검증이 통과했다. 제품 코드는 G0 승인 전까지 차단한다.
+
+독립 Evaluator 검수에서 CAPA Draft 수정·실행 시작, 측정 정정 의존성, 실행 대상 Reference, 실행 시스템 완료 회신의 누락을 보강했다. 결과는 `g0-evaluator-report.md`에 Conditional Pass로 기록했다.

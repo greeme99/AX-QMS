@@ -1,0 +1,219 @@
+# AX-QMS G0 Event 후보. 중앙 Event Catalog 등록 전 제안 계약이다.
+catalogVersion: 0.1.0-g0-proposal
+cloudEventsVersion: "1.0"
+owner: QMS
+sourceProposal: urn:ax:qms
+
+consumedEvents:
+  - type: com.ax.mdm.item.updated.v1
+    status: REGISTERED
+    use: PLM Cutover 전 Product·품목 Snapshot 갱신.
+  - type: com.ax.plm.revision.released.v1
+    status: PROPOSED_BY_PLM
+    use: Released Product Revision별 검사기준 적용과 영향분석.
+  - type: com.ax.erp.purchase-order.issued.v1
+    status: REGISTERED
+    use: 수입검사의 PO·Partner 상관관계.
+  - type: com.ax.erp.shipment-instruction.issued.v1
+    status: REGISTERED
+    use: 출하검사 대상과 출하 차단 상관관계.
+  - type: com.ax.wms.goods-receipt.recorded.v1
+    status: REGISTERED
+    use: 입고 Lot 기반 수입검사 촉발.
+  - type: com.ax.wms.goods-issue.recorded.v1
+    status: REGISTERED
+    use: 출하 Lot·Serial과 품질 판정 대사.
+  - type: com.ax.mes.production-result.recorded.v1
+    status: REGISTERED
+    use: Work Order·생산실적 기반 공정·최종검사 촉발.
+  - type: com.ax.crm.customer-claim.received.v1
+    status: REGISTERED
+    use: 고객 Claim과 QMS 품질 Case 연결.
+  - type: com.ax.wms.quality-disposition.executed.v1
+    status: PLATFORM_TEAM_PROPOSAL_REQUIRED
+    use: Hold·Release·Sort·Return·Scrap 재고 실행의 완료·실패 회신.
+  - type: com.ax.mes.rework.completed.v1
+    status: PLATFORM_TEAM_PROPOSAL_REQUIRED
+    use: QMS 처분에 따른 재작업·수리 실행 결과 회신.
+  - type: com.ax.erp.supplier-return.completed.v1
+    status: PLATFORM_TEAM_PROPOSAL_REQUIRED
+    use: 공급사 반품의 상업·회계 처리 완료 회신.
+
+requiredConsumerContracts:
+  - type: com.ax.wms.quality-disposition.executed.v1
+    owner: WMS
+    correlationKey: requestId
+    payloadRequired: [requestId, nonconformanceId, action, status, targetReference, executedAt, companyCode]
+    statusValues: [COMPLETED, FAILED]
+  - type: com.ax.mes.rework.completed.v1
+    owner: MES
+    correlationKey: requestId
+    payloadRequired: [requestId, nonconformanceId, reworkWorkOrderId, status, completedAt, companyCode]
+    statusValues: [COMPLETED, FAILED]
+  - type: com.ax.erp.supplier-return.completed.v1
+    owner: ERP
+    correlationKey: requestId
+    payloadRequired: [requestId, nonconformanceId, supplierReturnId, status, completedAt, companyCode]
+    statusValues: [COMPLETED, FAILED]
+
+proposedEvents:
+  - type: com.ax.qms.inspection-specification.activated.v1
+    version: 1
+    trigger: InspectionSpecification이 ACTIVE로 전이할 때.
+    businessKey: "{companyCode}:{specificationCode}:{revision}"
+    payload:
+      required: [specificationId, specificationCode, revision, inspectionType, effectiveFrom, companyCode]
+      properties:
+        specificationId: { type: string, format: uuid }
+        specificationCode: { type: string }
+        revision: { type: string }
+        inspectionType: { type: string, enum: [INCOMING, IN_PROCESS, FINAL, OUTGOING, CUSTOMER_RETURN] }
+        productId: { type: string, format: uuid, optional: true }
+        productRevisionId: { type: string, format: uuid, optional: true }
+        operationId: { type: string, optional: true }
+        partnerId: { type: string, optional: true }
+        effectiveFrom: { type: string, format: date }
+        effectiveTo: { type: string, format: date, optional: true }
+        companyCode: { type: string }
+
+  - type: com.ax.qms.inspection.completed.v1
+    version: 1
+    trigger: InspectionLot이 COMPLETED로 전이하고 품질 판정이 확정될 때.
+    businessKey: "{companyCode}:{inspectionLotId}"
+    payload:
+      required: [inspectionLotId, inspectionType, productId, decision, completedAt, sourceReference, companyCode]
+      properties:
+        inspectionLotId: { type: string, format: uuid }
+        specificationId: { type: string, format: uuid }
+        specificationRevision: { type: string }
+        inspectionType: { type: string, enum: [INCOMING, IN_PROCESS, FINAL, OUTGOING, CUSTOMER_RETURN] }
+        productId: { type: string, format: uuid }
+        productRevisionId: { type: string, format: uuid, optional: true }
+        lotNo: { type: string, optional: true }
+        serialNo: { type: string, optional: true }
+        decision: { type: string, enum: [PASS, FAIL, CONDITIONAL_ACCEPT] }
+        nonconformanceId: { type: string, format: uuid, optional: true }
+        completedAt: { type: string, format: date-time }
+        sourceReference: { $ref: ExternalReference }
+        companyCode: { type: string }
+
+  - type: com.ax.qms.nonconformance.raised.v1
+    version: 1
+    trigger: Nonconformance가 OPEN으로 생성될 때.
+    businessKey: "{companyCode}:{nonconformanceId}"
+    payload:
+      required: [nonconformanceId, sourceType, severity, description, affectedReference, raisedAt, companyCode]
+      properties:
+        nonconformanceId: { type: string, format: uuid }
+        inspectionLotId: { type: string, format: uuid, optional: true }
+        sourceType: { type: string, enum: [INSPECTION, CLAIM, AUDIT, SUPPLIER, PROCESS, TREND] }
+        severity: { type: string, enum: [MINOR, MAJOR, CRITICAL] }
+        description: { type: string }
+        affectedReference: { $ref: ExternalReference }
+        raisedAt: { type: string, format: date-time }
+        companyCode: { type: string }
+
+  - type: com.ax.qms.disposition.decided.v1
+    version: 1
+    trigger: Nonconformance 처분이 승인되어 DISPOSITIONED로 전이할 때.
+    businessKey: "{companyCode}:{nonconformanceId}"
+    payload:
+      required: [nonconformanceId, disposition, targetSystem, targetReference, decidedAt, decidedBy, companyCode]
+      properties:
+        nonconformanceId: { type: string, format: uuid }
+        disposition: { type: string, enum: [USE_AS_IS, REWORK, REPAIR, RETURN_TO_VENDOR, SCRAP, SORT] }
+        reason: { type: string }
+        targetSystem: { type: string, enum: [MES, WMS, ERP] }
+        targetReference: { $ref: ExternalReference }
+        concessionReference: { $ref: ExternalReference, optional: true }
+        decidedAt: { type: string, format: date-time }
+        decidedBy: { type: string }
+        companyCode: { type: string }
+
+  - type: com.ax.qms.quality-hold.requested.v1
+    version: 1
+    trigger: Containment 또는 처분이 WMS·MES 대상 Hold를 요구할 때.
+    businessKey: "{companyCode}:{requestId}"
+    payload:
+      required: [requestId, nonconformanceId, targetSystem, targetReference, reason, requestedAt, companyCode]
+      properties:
+        requestId: { type: string, format: uuid }
+        nonconformanceId: { type: string, format: uuid }
+        targetSystem: { type: string, enum: [MES, WMS] }
+        targetReference: { $ref: ExternalReference }
+        reason: { type: string }
+        requestedAt: { type: string, format: date-time }
+        companyCode: { type: string }
+
+  - type: com.ax.qms.quality-release.requested.v1
+    version: 1
+    trigger: 재검사 PASS 또는 승인된 특채로 기존 Hold 해제를 요청할 때.
+    businessKey: "{companyCode}:{requestId}"
+    payload:
+      required: [requestId, nonconformanceId, targetSystem, targetReference, releaseBasis, requestedAt, companyCode]
+      properties:
+        requestId: { type: string, format: uuid }
+        nonconformanceId: { type: string, format: uuid }
+        targetSystem: { type: string, enum: [MES, WMS] }
+        targetReference: { $ref: ExternalReference }
+        releaseBasis: { type: string, enum: [REINSPECTION_PASS, APPROVED_CONCESSION, NCR_CLOSED] }
+        requestedAt: { type: string, format: date-time }
+        companyCode: { type: string }
+
+  - type: com.ax.qms.capa.opened.v1
+    version: 1
+    trigger: CAPA가 APPROVED로 전이해 실행을 시작할 수 있을 때.
+    businessKey: "{companyCode}:{capaId}"
+    payload:
+      required: [capaId, title, sourceReference, approvedAt, dueDate, companyCode]
+      properties:
+        capaId: { type: string, format: uuid }
+        title: { type: string }
+        sourceReference: { $ref: ExternalReference }
+        approvedAt: { type: string, format: date-time }
+        dueDate: { type: string, format: date }
+        companyCode: { type: string }
+
+  - type: com.ax.qms.capa.completed.v1
+    version: 1
+    trigger: 효과성 검토가 EFFECTIVE이고 CAPA가 CLOSED로 전이할 때.
+    businessKey: "{companyCode}:{capaId}"
+    payload:
+      required: [capaId, sourceReference, effectivenessResult, completedAt, completedBy, companyCode]
+      properties:
+        capaId: { type: string, format: uuid }
+        sourceReference: { $ref: ExternalReference }
+        effectivenessResult: { type: string, const: EFFECTIVE }
+        completedAt: { type: string, format: date-time }
+        completedBy: { type: string }
+        companyCode: { type: string }
+
+definitions:
+  ExternalReference:
+    required: [sourceSystem, referenceType, referenceId]
+    properties:
+      sourceSystem: { type: string }
+      referenceType: { type: string }
+      referenceId: { type: string }
+
+delivery:
+  mode: at-least-once
+  producer:
+    pattern: transactional-outbox
+  consumer:
+    idempotency:
+      keys: [eventId, businessKey, payloadHash]
+  retry:
+    required: true
+  dlq:
+    required: true
+  ordering:
+    key: businessKey
+
+compatibilityRules:
+  - 기존 필수 필드 삭제와 의미 변경을 금지한다.
+  - 선택 필드 가산은 하위호환 검증 후 허용한다.
+  - Event ID는 재시도에서 유지한다.
+  - Decimal 수량과 측정값은 문자열 정밀도를 유지한다.
+  - Hold·Release 요청과 실행 시스템의 완료 Event를 같은 의미로 취급하지 않는다.
+  - 중앙 Catalog 등록과 버전 승격은 Platform Team이 수행한다.
