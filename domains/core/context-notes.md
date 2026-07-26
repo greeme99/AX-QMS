@@ -126,3 +126,8 @@
 - Archive HTTP 503은 상태 갱신 없이 남고, 200 재시도는 `archivedAt`만 갱신하는 테스트로 고정했다. 업무 `publishedAt`·`attempts`에는 Archive 코드가 접근하지 않는다.
 - Prisma validate와 QMS build·테스트 7건이 통과했다.
 - QMS 서비스 계정 IAM 계약 전 운영 활성화는 보류한다. Archive는 P-B9상 소비자가 아니며 C-2 소비자 확정에 영향을 주지 않는다.
+
+## 2026-07-26 R-6 Archive IAM 정합화
+
+- Claude가 확정한 `svc-event-archive` 서비스계정 기준에 맞춰 Archive Relay를 client_credentials 토큰과 exp-30s 캐시 방식으로 정합화했다. QMS 기본 4040은 기동 중인 PLM과 충돌해 런타임 기동은 하지 않았다.
+- Archive는 P-B9상 소비자가 아니며 C-2 소비자 확정에 영향을 주지 않는다.
