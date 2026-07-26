@@ -113,3 +113,16 @@
 - ADR-019 비준과 G1 착수 상태를 Context·Task Plan·승인 문서·체크리스트에 반영했다.
 - QMS Prisma Validate, TypeScript strict, Nest build와 테스트 5건이 통과했다.
 - Web, G1 이후 독립 코드 Evaluator, 실 완료 Event Adapter와 Pilot Gate는 이번 계약 정리 범위 밖의 잔여 항목이다.
+
+## 2026-07-26 R-6 Event Archive QMS 착수
+
+- 문서 26 §3.1·§5를 기준선으로 사용한다. Archive는 QMS 발행 Event의 소비자가 아니며 C-2 소비자 확정·부채 판정에는 반영하지 않는다.
+- QMS의 승인 전 Broker는 계속 `log`다. Archive 전달은 별도 배치에서 `archived_at`만 갱신하고, 업무 전달 상태인 `published_at`와 `attempts`를 공유하지 않는다.
+- Archive 수집은 개발 `AUTH_MODE=dual`에서만 런타임 검증한다. QMS 전용 서비스 계정 계약은 미확정이므로 PLM 전용 자격증명을 재사용하지 않는다.
+
+## 2026-07-26 R-6 Event Archive QMS 정적 검증
+
+- QMS Outbox Prisma에 `archivedAt`을 추가하고, Broker `log` 전달과 분리된 `ArchiveRelay`를 2초 주기로 실행한다. Archive 배치는 `archived_at`만 갱신한다.
+- Archive HTTP 503은 상태 갱신 없이 남고, 200 재시도는 `archivedAt`만 갱신하는 테스트로 고정했다. 업무 `publishedAt`·`attempts`에는 Archive 코드가 접근하지 않는다.
+- Prisma validate와 QMS build·테스트 7건이 통과했다.
+- QMS 서비스 계정 IAM 계약 전 운영 활성화는 보류한다. Archive는 P-B9상 소비자가 아니며 C-2 소비자 확정에 영향을 주지 않는다.

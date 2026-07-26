@@ -63,3 +63,10 @@ YAML 파싱, operationId·경로 파라미터·쓰기 멱등성·동시성 헤�
 1. 소비자 확정 QMS 발행 6종의 Payload와 MES·WMS·ERP·CRM 실행 책임을 대조한다. 검증은 QMS 원본과 실행 완료를 혼동하지 않는 것으로 한다.
 2. 수신 경로, CloudEvents 요청 필드, Inbox 멱등 키와 응답 상태를 초안으로 작성한다. 검증은 다중 대상 Event에서 `targetSystem`이 자기 도메인이 아닌 요청을 422로 거부하는 것으로 한다.
 3. 초안과 승인 필요사항을 QMS Context Notes에 회신한다. 검증은 중앙 Catalog와 타 도메인 코드를 변경하지 않은 것으로 한다.
+
+## 2026-07-26 R-6 Event Archive QMS 배선 계획
+
+1. `qms.outbox`의 `archived_at`과 Prisma 모델을 정합화한다. 검증은 Prisma validate로 한다.
+2. 승인 전 Broker `log` 경계와 분리된 Archive 재시도 배치를 구성한다. 검증은 Archive 실패가 업무 `published_at`·`attempts`를 변경하지 않는 것으로 한다.
+3. `ARCHIVE_URL` 설정과 Readiness 적체 관측을 추가한다. 검증은 production URL 누락 거부와 회귀 테스트로 한다.
+4. P-B9를 유지하고, 중앙 Event Catalog·업무 소비자 계약·타 도메인 코드는 변경하지 않는다.

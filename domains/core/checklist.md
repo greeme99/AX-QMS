@@ -48,3 +48,11 @@
 - [x] QMS 소비자 확정 6종의 Payload와 실행 Owner 경계 대조.
 - [x] 제안 수신 경로·CloudEvents Envelope·Inbox 멱등·응답 상태 작성.
 - [x] P-B9 Archive 비소비자 원칙과 수신 Owner 승인 필요사항 기록.
+
+## 2026-07-26 R-6 Event Archive QMS 배선
+
+- [x] Outbox `archived_at` Prisma 모델 정합화.
+- [x] Broker log 경계와 독립된 Archive 재시도 배치 구현.
+- [x] Archive 실패가 업무 상태·attempts를 변경하지 않는 테스트.
+- [x] 설정·Readiness·Prisma·타입검사·빌드 검증.
+- [x] P-B9 비소비자 원칙 Context Notes 기록.
