@@ -56,3 +56,11 @@
 - [x] Archive 실패가 업무 상태·attempts를 변경하지 않는 테스트.
 - [x] 설정·Readiness·Prisma·타입검사·빌드 검증.
 - [x] P-B9 비소비자 원칙 Context Notes 기록.
+
+## 2026-07-29 R-7 QMS OIDC SoD와 R-8 포트 정정
+
+- [x] QMS 3-actor Keycloak 시드와 분리 sub·회사·역할 클레임 검증.
+- [x] OIDC `submit → review → activate` 업무 경로와 Outbox·Archive 원문 일치 검증.
+- [x] SoD 위반 403 정정과 예기치 않은 500 예외 로그 검증.
+- [x] CRM 4060·QMS 4070 기본 포트 정정과 설정 회귀 검증.
+- [x] Claude 관측 하네스의 OIDC Bearer 주입 누락을 인수 차단으로 기록.

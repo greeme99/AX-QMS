@@ -70,3 +70,11 @@ YAML 파싱, operationId·경로 파라미터·쓰기 멱등성·동시성 헤�
 2. 승인 전 Broker `log` 경계와 분리된 Archive 재시도 배치를 구성한다. 검증은 Archive 실패가 업무 `published_at`·`attempts`를 변경하지 않는 것으로 한다.
 3. `ARCHIVE_URL` 설정과 Readiness 적체 관측을 추가한다. 검증은 production URL 누락 거부와 회귀 테스트로 한다.
 4. P-B9를 유지하고, 중앙 Event Catalog·업무 소비자 계약·타 도메인 코드는 변경하지 않는다.
+
+## 2026-07-29 R-7 QMS OIDC SoD와 R-8 포트 정정 계획
+
+1. Keycloak 개발 realm에 `qms:engineer`·`qms:reviewer`·`qms:approver` 역할과 분리된 세 사용자를 멱등 시드한다. 검증은 세 토큰의 `sub`·`company_code`·업무 역할을 확인하는 것으로 한다.
+2. 검사기준 `submit → review → activate`를 세 OIDC 사용자로 실행한다. 검증은 `com.ax.qms.inspection-specification.activated.v1`이 QMS Outbox에 생성되고 Archive 원문과 event_id·type이 일치하는 것으로 한다.
+3. 동일 사용자의 review·activate는 403으로 거부하고, 예기치 않은 500은 예외 필터가 스택과 요청 정보를 로그에 남기게 한다. 검증은 정책·HTTP 경계 회귀 테스트와 런타임 응답으로 한다.
+4. CRM·QMS의 기본 포트를 문서 20 §3.2 확정값 4060·4070으로 정정한다. 검증은 설정 단위 테스트와 두 앱의 동시 기동으로 한다.
+5. Claude 소유 관측 하네스는 수정하지 않는다. 현재 하네스가 OIDC 업무 요청에 Bearer 토큰을 주입하지 않는 한계는 Context Notes에 인수 차단으로 남긴다.

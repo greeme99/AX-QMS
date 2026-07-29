@@ -131,3 +131,19 @@
 
 - Claude가 확정한 `svc-event-archive` 서비스계정 기준에 맞춰 Archive Relay를 client_credentials 토큰과 exp-30s 캐시 방식으로 정합화했다. QMS 기본 4040은 기동 중인 PLM과 충돌해 런타임 기동은 하지 않았다.
 - Archive는 P-B9상 소비자가 아니며 C-2 소비자 확정에 영향을 주지 않는다.
+
+## 2026-07-29 R-7·R-8 착수
+
+- 문서 24 §5-2·§5-3과 문서 20 §3.2를 기준선으로 확인했다. QMS OIDC 관통은 `qms:engineer`·`qms:reviewer`·`qms:approver`의 서로 다른 `sub`가 필요하며, CRM·QMS 기본 포트는 각각 4060·4070이다.
+- QMS의 상태 전이 발행은 `activateSpecification`에서 발생한다. dual 모드는 단일 `dual-mode` 주체라 review와 activate의 SoD를 통과할 수 없으므로 우회하지 않는다.
+- Claude 소유 `wave-crm-qms-archive-verify.sh`는 QMS가 OIDC로 기동된 경우 업무 API 요청에 Bearer 토큰을 전달하지 않는다. 따라서 하네스 무수정 실행은 401 또는 dual SoD SKIP으로 끝나며, 하네스 PASS는 Claude가 토큰 주입을 추가한 뒤에만 판정할 수 있다.
+- 이번 변경은 QMS 앱과 명시 배정된 Keycloak 개발 시드, CRM·QMS 설정에만 제한한다. Event Archive는 P-B9상 소비자가 아니며 소비자·부채 판정에 반영하지 않는다.
+
+## 2026-07-29 R-7·R-8 검증 결과
+
+- `seed-qms-actors.sh`는 개발 Keycloak에서 `OK 31 · FAIL 0`으로 완료했다. `qms.engineer`·`qms.reviewer`·`qms.approver` 토큰은 모두 `company_code=1000`, 해당 QMS 업무 역할과 서로 다른 `sub`를 가졌다.
+- QMS를 `AUTH_MODE=oidc`, 4070으로 기동하고 업무 API만 사용해 검사기준 생성·submit·review·activate를 실행했다. 생성자의 review는 403이고, 분리된 reviewer·approver 전이는 성공했다. 생성된 `com.ax.qms.inspection-specification.activated.v1`은 `qms.outbox`와 `archive.event_log`가 event_id·type으로 1건 일치했고 미보관은 0건이었다.
+- `assertDifferentActor`는 `ForbiddenException`을 내도록 정정해 SoD 위반이 500이 아닌 403으로 반환된다. 분리 승인자의 DRAFT activate로 예기치 않은 500 경로를 확인했고, 예외 필터는 요청 메서드·경로와 스택을 로그에 남겼다.
+- CRM·QMS 기본 포트를 문서 20 §3.2에 맞춰 4060·4070으로 정정했고 CRM 20건·QMS 8건 회귀 테스트가 통과했다.
+- Claude 소유 `wave-crm-qms-archive-verify.sh`는 수정하지 않고 실행했다. CRM은 통과했으나 OIDC QMS 요청에 Bearer 토큰을 넣지 않아 `PASS 9 · FAIL 1`, `Bearer token is required`가 발생했다. QMS 현재 상태 보관 조인 자체는 1건·type 불일치 0건으로 통과했다. 하네스가 engineer·reviewer·approver 토큰을 각 상태 전이에 주입하기 전에는 "하네스 무수정 PASS" 인수 기준을 만족할 수 없다.
+- Archive는 P-B9상 소비자가 아니며, 위 실보관 결과는 소비자·부채 등급·관통 판정으로 집계하지 않는다.
