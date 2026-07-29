@@ -86,3 +86,8 @@ YAML 파싱, operationId·경로 파라미터·쓰기 멱등성·동시성 헤�
 3. 검사 Lot·NCR·CAPA는 현황 조회만 제공한다. 외부 원본 생성·처분 실행·MES·WMS 조작은 범위 밖으로 유지한다.
 4. 역할별 Keycloak 토큰은 브라우저 세션에만 보관하고, 세 역할의 분리와 SoD 거부는 서버 정책에 위임한다. 검증은 무토큰 요청의 기존 401과 서로 다른 역할 토큰 전환 경로로 한다.
 5. TypeScript strict·Next.js build·QMS Learning Loop 및 로컬 HTTP 상태를 확인하고, 결과를 Context Notes에 기록한다.
+
+## 2026-07-29 MES 룩앤필 정렬 계획
+
+1. 제공된 MES 화면을 기준으로 2단 네이비 헤더, 좌측 QMS 메뉴, 밝은 업무 캔버스와 상태 KPI 카드를 적용한다. 검증은 검사기준 SoD API 호출과 토큰 보관이 변하지 않는 것으로 한다.
+2. 플랫폼 공용 패키지 없이 QMS Web 컴포넌트와 CSS만 수정한다. 검증은 TypeScript strict·Next.js build·로컬 화면 확인으로 한다.

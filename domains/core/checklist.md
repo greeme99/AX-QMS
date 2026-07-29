@@ -71,3 +71,9 @@
 - [x] 검사기준 생성과 SoD `submit → review → activate` 화면 연결.
 - [x] Inspection Lot·NCR·CAPA 현황 읽기 전용 화면 연결.
 - [x] 타입검사·빌드·Learning Loop·로컬 HTTP 검증과 결과 기록.
+
+## 2026-07-29 MES 룩앤필 정렬
+
+- [x] MES 기준 헤더·좌측 메뉴·업무 캔버스·KPI 카드 적용.
+- [x] QMS 검사기준 SoD와 품질 현황 업무 흐름 유지 확인.
+- [x] 타입검사·빌드·로컬 화면 확인과 결과 기록.

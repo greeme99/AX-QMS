@@ -162,3 +162,13 @@
 - Inspection Lot·NCR·CAPA는 읽기 현황만 제공한다. 외부 원본 생성, 처분 실행, MES·WMS 제어, Event 계약·소비자 판정은 변경하지 않았다.
 - `pnpm --filter @ax/qms-web typecheck`, `pnpm --filter @ax/qms-web build`, `Test-LearningLoop.ps1`, `GET http://127.0.0.1:3004/`, `GET /api/qms/health`가 모두 통과했다. Health는 `ax-qms`·`ok`을 반환했고 현 개발 dual 기동에서 검사기준 목록 프록시도 200을 반환했다.
 - Ponytail 검토는 기존 Web 패턴·브라우저 표준 API·고정 프록시만 재사용한 최소 구성으로 확인했다. 신규 의존성, 토큰 저장소, 역할 우회 계층, 외부 업무 실행 화면은 추가하지 않아 `Lean already. Ship.`으로 판정했다.
+
+## 2026-07-29 MES 룩앤필 정렬 착수
+
+- 사용자가 제공한 MES 화면과 동일한 업무 포털 룩앤필을 PLM·WMS·CRM·QMS Web에 적용하도록 명시 승인했다.
+
+## 2026-07-29 MES 룩앤필 정렬 완료
+
+- QMS Web에 2단 네이비 헤더, QMS 좌측 업무 메뉴, 밝은 캔버스와 상태 KPI 카드 스타일을 적용했다. 검사기준 SoD API와 브라우저 세션 토큰 보관 방식은 변경하지 않았다.
+- `pnpm --filter @ax/qms-web typecheck`, 프로덕션 빌드, Learning Loop, 포트 3004 렌더링을 확인했다. Ponytail 검토 결과 신규 의존성·공용 추상화 없이 기존 앱 범위만 바꾼 최소 변경이므로 `Lean already. Ship.`으로 판정했다.
+- 이번 QMS 변경은 Web 레이아웃·CSS에 한정한다. API 프록시, 검사기준 SoD 업무, OIDC 토큰 세션 보관, Event·DB·도메인 계약은 변경하지 않는다.
