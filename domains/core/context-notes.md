@@ -147,3 +147,18 @@
 - CRM·QMS 기본 포트를 문서 20 §3.2에 맞춰 4060·4070으로 정정했고 CRM 20건·QMS 8건 회귀 테스트가 통과했다.
 - Claude 소유 `wave-crm-qms-archive-verify.sh`는 수정하지 않고 실행했다. CRM은 통과했으나 OIDC QMS 요청에 Bearer 토큰을 넣지 않아 `PASS 9 · FAIL 1`, `Bearer token is required`가 발생했다. QMS 현재 상태 보관 조인 자체는 1건·type 불일치 0건으로 통과했다. 하네스가 engineer·reviewer·approver 토큰을 각 상태 전이에 주입하기 전에는 "하네스 무수정 PASS" 인수 기준을 만족할 수 없다.
 - Archive는 P-B9상 소비자가 아니며, 위 실보관 결과는 소비자·부채 등급·관통 판정으로 집계하지 않는다.
+
+## 2026-07-29 QMS Web Workbench 착수
+
+- 사용자가 QMS Web 구축을 별도 작업으로 명시 승인했다. 기존 Wave 1의 Web 동결 기록보다 현재 승인이 우선한다.
+- 범위는 `apps/qms-web`의 검사기준 Workbench와 Inspection Lot·NCR·CAPA 읽기 현황이다. 원본 생성, 처분 실행, MES·WMS 호출과 Event 계약 변경은 포함하지 않는다.
+- 포트 3004와 QMS API `http://127.0.0.1:4070/api/v1`을 사용한다. 서버 토큰·정적 Bearer·사용자 토큰 저장은 금지하고 브라우저 세션에만 토큰을 보관한다.
+- 검토와 활성화는 서로 다른 QMS 역할 토큰을 사용하도록 화면에서 분리 안내한다. SoD 판정은 기존 QMS API가 수행하므로 화면은 우회 경로를 제공하지 않는다.
+
+## 2026-07-29 QMS Web Workbench 완료
+
+- `AX-Platform/platform` 커밋 `867a884`에서 `apps/qms-web`을 포트 3004으로 추가했다. 동일 출처 프록시는 `QMS_API_BASE_URL` 또는 기본 `http://127.0.0.1:4070/api/v1`로만 요청을 전달한다.
+- 화면은 Engineer의 검사기준 생성·제출, Reviewer의 검토, Approver의 활성화를 분리 안내하고 `If-Match-Version`과 Idempotency-Key를 기존 API에 전달한다. 활성화는 검토자가 기록된 기준에만 표시한다.
+- Inspection Lot·NCR·CAPA는 읽기 현황만 제공한다. 외부 원본 생성, 처분 실행, MES·WMS 제어, Event 계약·소비자 판정은 변경하지 않았다.
+- `pnpm --filter @ax/qms-web typecheck`, `pnpm --filter @ax/qms-web build`, `Test-LearningLoop.ps1`, `GET http://127.0.0.1:3004/`, `GET /api/qms/health`가 모두 통과했다. Health는 `ax-qms`·`ok`을 반환했고 현 개발 dual 기동에서 검사기준 목록 프록시도 200을 반환했다.
+- Ponytail 검토는 기존 Web 패턴·브라우저 표준 API·고정 프록시만 재사용한 최소 구성으로 확인했다. 신규 의존성, 토큰 저장소, 역할 우회 계층, 외부 업무 실행 화면은 추가하지 않아 `Lean already. Ship.`으로 판정했다.

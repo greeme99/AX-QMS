@@ -78,3 +78,11 @@ YAML 파싱, operationId·경로 파라미터·쓰기 멱등성·동시성 헤�
 3. 동일 사용자의 review·activate는 403으로 거부하고, 예기치 않은 500은 예외 필터가 스택과 요청 정보를 로그에 남기게 한다. 검증은 정책·HTTP 경계 회귀 테스트와 런타임 응답으로 한다.
 4. CRM·QMS의 기본 포트를 문서 20 §3.2 확정값 4060·4070으로 정정한다. 검증은 설정 단위 테스트와 두 앱의 동시 기동으로 한다.
 5. Claude 소유 관측 하네스는 수정하지 않는다. 현재 하네스가 OIDC 업무 요청에 Bearer 토큰을 주입하지 않는 한계는 Context Notes에 인수 차단으로 남긴다.
+
+## 2026-07-29 QMS Web Workbench 별도 작업 계획
+
+1. 사용자 승인에 따라 `apps/qms-web`을 포트 3004로 신설하고 QMS API 4070을 동일 출처 프록시로만 연결한다. 검증은 Web 서버와 QMS Health 응답으로 한다.
+2. 검사기준 생성과 `submit → review → activate` 업무 경로를 화면에 연결한다. 검증은 기존 QMS 역할과 If-Match-Version 헤더를 그대로 전달하는 것으로 한다.
+3. 검사 Lot·NCR·CAPA는 현황 조회만 제공한다. 외부 원본 생성·처분 실행·MES·WMS 조작은 범위 밖으로 유지한다.
+4. 역할별 Keycloak 토큰은 브라우저 세션에만 보관하고, 세 역할의 분리와 SoD 거부는 서버 정책에 위임한다. 검증은 무토큰 요청의 기존 401과 서로 다른 역할 토큰 전환 경로로 한다.
+5. TypeScript strict·Next.js build·QMS Learning Loop 및 로컬 HTTP 상태를 확인하고, 결과를 Context Notes에 기록한다.

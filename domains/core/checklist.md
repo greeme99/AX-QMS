@@ -64,3 +64,10 @@
 - [x] SoD 위반 403 정정과 예기치 않은 500 예외 로그 검증.
 - [x] CRM 4060·QMS 4070 기본 포트 정정과 설정 회귀 검증.
 - [x] Claude 관측 하네스의 OIDC Bearer 주입 누락을 인수 차단으로 기록.
+
+## 2026-07-29 QMS Web Workbench 별도 작업
+
+- [x] QMS API 4070을 고정 업스트림으로 하는 포트 3004 Web 앱 구성.
+- [x] 검사기준 생성과 SoD `submit → review → activate` 화면 연결.
+- [x] Inspection Lot·NCR·CAPA 현황 읽기 전용 화면 연결.
+- [x] 타입검사·빌드·Learning Loop·로컬 HTTP 검증과 결과 기록.
