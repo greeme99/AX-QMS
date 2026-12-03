@@ -358,3 +358,9 @@
 - 남은 것. openapi.yaml P7 경로 반영, reviewer·security-reviewer, 브라우저 확인. 기존 문제(미수정, 별도 보고): CAPA `completeAction`이 actionId를 capaId·회사로 거르지 않고 `update({ where: { id } })` 한다(타 CAPA 조치 완료 가능성).
 - 협업. PLM 실제 계약(`/parts`·`site_id`·Revision state InWork/Review/Released/Superseded/Obsolete)과 QMS 클라이언트(`/products`·`companyCode`) 불일치 확인 → `AX-EP/collab/qms-plm/decisions/DEC-QP-001` 결정.
 
+
+## 2026-12-03 B-01 QMS PLM 어댑터 → PLM 실제 계약(DEC-QP-001) — 완료
+- 구현. `PlmProductClient`: `/parts/{id}`·`/parts/{id}/revisions`·`/revisions/{id}`·`/search?object_type=PartMaster`, `PLM_SITE_IDS`(`회사=site,site;…`)로 회사-사업장 격리(site_id 없는 part 참조 불가). 단종=리비전 전부 Obsolete(422), 지정 리비전 Obsolete 422·Superseded 허용·리비전 없는 신규 허용. 표시 status RELEASED/최신 state/NO_REVISION/UNKNOWN. 검색 최소 2자. Mock PLM을 실제 계약 모양으로 교체. Web 검색 결과에서 상태 제거·2자 안내. 계약 0.11.1-plm.
+- 검증. API tsc·nest build, web tsc, 단위 83/83(plm-adapter 2 추가)·web 11/11, reference E2E 5/5(4071, Mock PLM), 전 E2E 회귀 10 스위트 통과(4070).
+- 환경. 폴더 이름 변경 후 pnpm node_modules 정션 822개가 옛 경로를 가리켜 빌드 불가 → 정션 대상만 AX-EP로 재연결(패키지 설치 없음).
+- 남은 것. B-03 실 PLM API 관통(로컬 PLM API 기동 + svc 토큰; 실 Keycloak은 H-01/H-08 보류). reference E2E 첫 실행 1회 첫 단계 실패 후 재실행 2회 통과(재기동 직후 일시 현상 추정, 재발 시 조사).

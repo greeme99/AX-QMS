@@ -119,6 +119,7 @@
 - [x] P6 고객 불만·8D 단계·SCAR·협력사 평가(DEC-QMS-WEB-030, 계약 0.10.0-p6). API 11 Operation·Web 5화면, 단위 78/78·P6 E2E 10/10·회귀 통과, reviewer·security-reviewer 반영(2026-12-02). 화면 브라우저 확인 완료(2026-12-03).
 - [x] DEC-QMS-WEB-031 열람 범위·사용자명 표시, DEC-QMS-WEB-032 PLM 제품 마스터 연계(계약 0.11.0-ref, reference E2E 5/5, 2026-12-03). 실 PLM 서비스 계정은 PLM 요청 R1 대기.
 - [x] P7 내부감사 프로그램·통합 조치(DEC-QMS-WEB-033). API 16 Operation·Web 4화면+조치 패널(NCR·불만·SCAR·지적)+Queue 3종, 단위 81/81·P7 E2E 7/7·회귀 통과(2026-12-03). 계약 반영·리뷰 대기.
+- [x] B-01 PLM 어댑터를 PLM 실제 계약으로 전환(DEC-QP-001, 계약 0.11.1-plm). 단위 83/83, reference E2E 5/5, 전 E2E 회귀 통과(2026-12-03). 다음: B-03 실 PLM API 관통.
 - [ ] P8 PFMEA·관리계획·FAI 경량판.
 - [ ] P9 AI Agent(QMS Copilot).
 - [ ] P10 알림, P11 BI.
