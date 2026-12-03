@@ -370,3 +370,21 @@
 - 발견 F-01. PLM `GET /search` DB 모드가 `project_ids` 없는 주체에게 project part를 반환(상세는 404) → REQ-QP-001 R9로 PLM에 요청. QMS는 검색 후보에서 project part 제외(AX-Platform `2a2b372`).
 - 재발 확인(미수정, 별도). reference E2E 첫 단계 500은 API 재기동 직후 `GET supplier-scorecard`의 Prisma 풀 대기 초과(`Timed out fetching a new connection`, pool timeout 10s)로 2회 재현. 병렬 쿼리 + 로컬 내장 PG 콜드스타트 의심. O3 관측/O1 하드닝에서 pool_timeout·쿼리 직렬화 검토.
 - 주의. Windows venv `python.exe`는 런처라 실제 서버가 자식 프로세스 → 시험 종료 시 `taskkill /T`.
+
+## 2026-12-03 인계 (P7 완료 → 결정 ③·② 진행)
+1. 완료
+- B-01·B-03 push(AX-Platform `332728b`·`2a2b372`). P7 리뷰 반영 `f3f419e`, P7 직무분리(감사 판정·지적자 종결 403, 담당·완료자 취소 403, actors q 2-64) `24abca4` push. 리부팅 후 P7 E2E 7/7·회귀 10 스위트·reference 5/5(재기동 직후 1회 실패 후 재실행 통과) 확인.
+- 로컬 mkharry `6039a3a` = 원격 + 웹 5커밋(403, H-10 번들 재생성). collab hold-list H-09(`apc/mkharry-stage` 유지)·H-10 해시 갱신 `971e5d0`.
+- 계약 0.12.1-p7(P7 리뷰·직무분리 문구), checklist P7 줄.
+2. 남은 일(순서)
+1) 결정 ③: secret-scan 후 AX-Platform `.command` 이름 변경·`codex-support/all-in-one-sso/SSO-ACCESS-MODEL.md`만 분할 커밋 push.
+2) 결정 ②: AX-EP 루트 로컬↔원격 main 차이 확인, 로컬 변경 백업 → 덮어쓰기 범위 제시 후 실행 → 원격 공통규칙(CLAUDE.md·HARNESS.md 등)을 AX-QMS·AX-PLM에 반영.
+3) P8 PFMEA·관리계획·FAI 경량판 grill-me로 범위 확정 후 착수.
+3. 결정 대기: 없음.
+4. 환경
+- 리부팅으로 백그라운드 서버 전부 내려감. 재기동 필요: 내장 PG 55432(scratchpad `pg/start.mjs` — 리부팅 후 scratchpad가 지워졌을 수 있음), Mock Keycloak 8081·Mock PLM 4041(`tests/e2e/mock-*.mjs`), API 4070(PLM 없음)·4071(Mock PLM, `PLM_SITE_IDS=1000=SITE-1000-A`), qms-web 3004(preview). 비밀값은 노트에 쓰지 않는다.
+- AX-Platform qms-web 커밋은 사내망 403 → B-PC가 `_bundles/AX-Platform-H-10-2026-12-03.bundle`로 push(H-10).
+5. 주의
+- AX-Platform는 blobless → `git status`·`diff --stat` 금지, read-tree/update-index/commit-tree 분할 사용, 작업 트리 무관 변경 되돌리지 말 것.
+- API 재기동 시 이전 프로세스 종료 확인(EADDRINUSE). 재기동 직후 `supplier-scorecard` Prisma 풀 타임아웃 500(O1/O3 과제).
+- Windows venv python 자식 종료는 `taskkill /T`. 기존 미수정: CAPA `completeAction` 회사·capaId 미필터.
