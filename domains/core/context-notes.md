@@ -371,20 +371,19 @@
 - 재발 확인(미수정, 별도). reference E2E 첫 단계 500은 API 재기동 직후 `GET supplier-scorecard`의 Prisma 풀 대기 초과(`Timed out fetching a new connection`, pool timeout 10s)로 2회 재현. 병렬 쿼리 + 로컬 내장 PG 콜드스타트 의심. O3 관측/O1 하드닝에서 pool_timeout·쿼리 직렬화 검토.
 - 주의. Windows venv `python.exe`는 런처라 실제 서버가 자식 프로세스 → 시험 종료 시 `taskkill /T`.
 
-## 2026-12-03 인계 (P7 완료 → 결정 ③·② 진행)
+## 2026-12-04 인계 (P7·사용자 결정 1~4 완료 → P8 착수 전)
 1. 완료
-- B-01·B-03 push(AX-Platform `332728b`·`2a2b372`). P7 리뷰 반영 `f3f419e`, P7 직무분리(감사 판정·지적자 종결 403, 담당·완료자 취소 403, actors q 2-64) `24abca4` push. 리부팅 후 P7 E2E 7/7·회귀 10 스위트·reference 5/5(재기동 직후 1회 실패 후 재실행 통과) 확인.
-- 로컬 mkharry `6039a3a` = 원격 + 웹 5커밋(403, H-10 번들 재생성). collab hold-list H-09(`apc/mkharry-stage` 유지)·H-10 해시 갱신 `971e5d0`.
-- 계약 0.12.1-p7(P7 리뷰·직무분리 문구), checklist P7 줄.
+- P7 리뷰 `f3f419e`·직무분리 `24abca4` push, P7 E2E 7/7·회귀 10 스위트·reference 5/5. 계약 0.12.1-p7 `1cfd064`.
+- 결정 ③: AX-Platform 런처 `AX-Portal *` → `AX-EP *`(+권한복구), 임시 비밀번호 하드코딩 제거(환경변수 → `platform/.env.dev`의 `AX_TEMP_PASSWORD`, 없으면 안내 후 종료), SSO 문서 가림 `ce8af60`. 이전 커밋 히스토리에 평문 임시 비밀번호가 남아 있음 → 비밀번호 교체 권장.
+- 결정 ②: AX-EP 루트 일반 파일을 원격(main 기준 HEAD)으로 복원(로컬 수정 26개는 `_local-backup/2026-12-04-root`, git 제외). 서브모듈 포인터는 손대지 않음. 경로 길이 초과 1개(`harness_backup` macOS 앱 바이너리) 미복원. 공통 규칙 반영: QMS·PLM `settings.json`에 `*secret*`·`*credential*` 읽기 차단, PLM CLAUDE.md 규칙 색인, QMS cost-engineering 수동 전용(QMS `87c7ac5`, PLM `a301d2c`).
+- 결정 ①: H-09에 `apc/mkharry-stage` 유지 기록. H-10 웹 5커밋 해시 갱신·번들 재생성(collab `35cdd8f`).
 2. 남은 일(순서)
-1) 결정 ③: secret-scan 후 AX-Platform `.command` 이름 변경·`codex-support/all-in-one-sso/SSO-ACCESS-MODEL.md`만 분할 커밋 push.
-2) 결정 ②: AX-EP 루트 로컬↔원격 main 차이 확인, 로컬 변경 백업 → 덮어쓰기 범위 제시 후 실행 → 원격 공통규칙(CLAUDE.md·HARNESS.md 등)을 AX-QMS·AX-PLM에 반영.
-3) P8 PFMEA·관리계획·FAI 경량판 grill-me로 범위 확정 후 착수.
-3. 결정 대기: 없음.
+1) P8 PFMEA·관리계획·FAI 경량판(`g2-web/08-roadmap-v2.md`) grill-me로 범위 확정 후 착수.
+2) B-PC: H-10 번들로 qms-web 5커밋 push, H-09 PLM 스냅샷.
+3. 결정 대기: P8 범위(grill-me).
 4. 환경
-- 리부팅으로 백그라운드 서버 전부 내려감. 재기동 필요: 내장 PG 55432(scratchpad `pg/start.mjs` — 리부팅 후 scratchpad가 지워졌을 수 있음), Mock Keycloak 8081·Mock PLM 4041(`tests/e2e/mock-*.mjs`), API 4070(PLM 없음)·4071(Mock PLM, `PLM_SITE_IDS=1000=SITE-1000-A`), qms-web 3004(preview). 비밀값은 노트에 쓰지 않는다.
-- AX-Platform qms-web 커밋은 사내망 403 → B-PC가 `_bundles/AX-Platform-H-10-2026-12-03.bundle`로 push(H-10).
+- 이 세션 백그라운드: 내장 PG 55432(scratchpad `pg/start.mjs`), Mock Keycloak 8081, Mock PLM 4041, API 4070(PLM 없음)·4071(Mock PLM, `PLM_SITE_IDS=1000=SITE-1000-A`). qms-web preview 3004는 미기동. 비밀값은 노트에 쓰지 않는다.
 5. 주의
-- AX-Platform는 blobless → `git status`·`diff --stat` 금지, read-tree/update-index/commit-tree 분할 사용, 작업 트리 무관 변경 되돌리지 말 것.
-- API 재기동 시 이전 프로세스 종료 확인(EADDRINUSE). 재기동 직후 `supplier-scorecard` Prisma 풀 타임아웃 500(O1/O3 과제).
+- AX-Platform는 blobless → `git status`·`diff --stat` 금지, read-tree/update-index/commit-tree 분할 사용, 작업 트리 무관 변경 되돌리지 말 것. 웹 커밋은 API push마다 재배치 후 번들 재생성.
+- API 재기동 직후 첫 E2E에서 실패 가능(supplier-scorecard Prisma 풀 타임아웃, O1/O3 과제) → 재실행으로 확인.
 - Windows venv python 자식 종료는 `taskkill /T`. 기존 미수정: CAPA `completeAction` 회사·capaId 미필터.
