@@ -364,3 +364,9 @@
 - 검증. API tsc·nest build, web tsc, 단위 83/83(plm-adapter 2 추가)·web 11/11, reference E2E 5/5(4071, Mock PLM), 전 E2E 회귀 10 스위트 통과(4070).
 - 환경. 폴더 이름 변경 후 pnpm node_modules 정션 822개가 옛 경로를 가리켜 빌드 불가 → 정션 대상만 AX-EP로 재연결(패키지 설치 없음).
 - 남은 것. B-03 실 PLM API 관통(로컬 PLM API 기동 + svc 토큰; 실 Keycloak은 H-01/H-08 보류). reference E2E 첫 실행 1회 첫 단계 실패 후 재실행 2회 통과(재기동 직후 일시 현상 추정, 재발 시 조사).
+
+## 2026-12-03 B-03 실 PLM API 관통 — 완료
+- 시험. `AX-EP/collab/qms-plm/tests/b03-e2e.mjs`: 실 AX-PLM(uvicorn, 개발 모드로 시드 후 OIDC 모드 재기동, 임시 SQLite)·스크립트 내 시험용 IdP(8082 realm axplm, client_credentials·site_ids)·PLM 연계 QMS(4072). 7/7(상세·사업장 격리·검색·쓰기 검증·리비전 규칙·토큰 재사용·PLM 중단 503).
+- 발견 F-01. PLM `GET /search` DB 모드가 `project_ids` 없는 주체에게 project part를 반환(상세는 404) → REQ-QP-001 R9로 PLM에 요청. QMS는 검색 후보에서 project part 제외(AX-Platform `2a2b372`).
+- 재발 확인(미수정, 별도). reference E2E 첫 단계 500은 API 재기동 직후 `GET supplier-scorecard`의 Prisma 풀 대기 초과(`Timed out fetching a new connection`, pool timeout 10s)로 2회 재현. 병렬 쿼리 + 로컬 내장 PG 콜드스타트 의심. O3 관측/O1 하드닝에서 pool_timeout·쿼리 직렬화 검토.
+- 주의. Windows venv `python.exe`는 런처라 실제 서버가 자식 프로세스 → 시험 종료 시 `taskkill /T`.
