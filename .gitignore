@@ -22,3 +22,9 @@ venv/
 tmp/
 .DS_Store
 .idea/
+
+# start-qms.bat 로컬 문서 저장소
+.local/
+
+# 로컬 백업
+*.bak.*
