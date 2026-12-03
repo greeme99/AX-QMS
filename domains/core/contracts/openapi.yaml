@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: AX-QMS Domain API G0 Baseline
-  version: 0.11.1-plm
-  description: 2026-07-18 사용자 승인 Contract-First G0 기준선(32 Operation)에 2026-10-12 DEC-QMS-WEB-008 추적 연결 3 Operation, DEC-QMS-WEB-009 문서관리 11 Operation을 추가했다. P6(DEC-QMS-WEB-030) 고객 불만·8D·SCAR·협력사 평가표 11 Operation. DEC-QMS-WEB-031 사용자명 디렉터리·고객·협력사 열람 범위, DEC-QMS-WEB-032 PLM 제품 마스터 연계 3 Operation.
+  version: 0.12.0-p7
+  description: 2026-07-18 사용자 승인 Contract-First G0 기준선(32 Operation)에 2026-10-12 DEC-QMS-WEB-008 추적 연결 3 Operation, DEC-QMS-WEB-009 문서관리 11 Operation을 추가했다. P6(DEC-QMS-WEB-030) 고객 불만·8D·SCAR·협력사 평가표 11 Operation. DEC-QMS-WEB-031 사용자명 디렉터리·고객·협력사 열람 범위, DEC-QMS-WEB-032 PLM 제품 마스터 연계 3 Operation. P7(DEC-QMS-WEB-033) 내부감사·지적·통합 조치 16 Operation.
 servers:
   - url: /
 security:
@@ -22,6 +22,8 @@ tags:
   - name: Documents
   - name: Complaints
   - name: SupplierQuality
+  - name: InternalAudit
+  - name: QualityActions
 
 paths:
   /api/v1/inspection-specifications:
@@ -1671,9 +1673,10 @@ paths:
     get:
       tags: [Reference]
       operationId: listActorNames
-      description: 화면 표시용 사용자명(DEC-QMS-WEB-031). 기록의 행위자 ID(sub)를 쓰기 시점 토큰의 preferred_username으로 바꿔 보여 준다. 같은 회사 디렉터리에 있는 ID만 돌려주며 없는 ID는 생략한다. 업무 판정에 쓰지 않는다. QMS 역할이면 조회 가능.
+      description: 화면 표시용 사용자명(DEC-QMS-WEB-031). 기록의 행위자 ID(sub)를 쓰기 시점 토큰의 preferred_username으로 바꿔 보여 준다. 같은 회사 디렉터리에 있는 ID만 돌려주며 없는 ID는 생략한다. 업무 판정에 쓰지 않는다. QMS 역할이면 조회 가능. q를 주면 ids 대신 이름 부분 일치 검색(대소문자 무시, 이름순 20건, P7 조치 담당자 선택용).
       parameters:
-        - { name: ids, in: query, required: true, description: 쉼표 구분 1~100개, schema: { type: string } }
+        - { name: ids, in: query, required: false, description: 쉼표 구분 1~100개. q가 없으면 필수(400), schema: { type: string } }
+        - { name: q, in: query, required: false, description: 이름 일부, schema: { type: string, minLength: 1, maxLength: 64 } }
       responses:
         '200':
           description: 사용자명
@@ -1712,6 +1715,331 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PlmProductRef' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/audits:
+    get:
+      tags: [InternalAudit]
+      operationId: listAudits
+      description: 내부감사 목록(P7, DEC-QMS-WEB-033). 열람은 qms:engineer·reviewer·approver·effectiveness-reviewer·viewer(검사원 403). 계획일 최신순 최대 200건, 지적 건수 포함.
+      parameters:
+        - { name: status, in: query, required: false, schema: { $ref: '#/components/schemas/AuditStatus' } }
+      responses:
+        '200':
+          description: 감사 목록
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/InternalAuditSummary' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [InternalAudit]
+      operationId: createAudit
+      description: 감사 계획(qms:reviewer, 생성자가 감사 책임자). 규격별 고정 점검표 템플릿(조항 번호 + 자체 요약 질문)이 문항 Q01…로 복사된다. auditNo는 회사 안에서 유일(409).
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateAudit' }
+      responses:
+        '201':
+          description: 계획된 감사(PLANNED)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InternalAudit' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/audits/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [InternalAudit]
+      operationId: getAudit
+      description: 감사 상세(점검표·지적 포함). 열람 역할은 목록과 같다.
+      responses:
+        '200':
+          description: 감사
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InternalAudit' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/audits/{id}/start:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [InternalAudit]
+      operationId: startAudit
+      description: 감사 실시 시작(qms:reviewer). PLANNED에서만(그 외 409) IN_PROGRESS로.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      responses:
+        '201':
+          description: 갱신된 감사
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InternalAudit' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/audits/{id}/checklist/{code}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+      - { name: code, in: path, required: true, schema: { type: string, pattern: '^Q\d{2}$' } }
+    post:
+      tags: [InternalAudit]
+      operationId: answerAuditItem
+      description: 점검 문항 판정(qms:reviewer). IN_PROGRESS에서만(409). 없는 문항 404. NONCONFORM·OBSERVATION은 note 필수(422). 다시 판정하면 덮어쓰고 감사로그에 이전 값을 남긴다.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [result]
+              properties:
+                result: { $ref: '#/components/schemas/AuditItemResult' }
+                note: { type: string, maxLength: 2000 }
+      responses:
+        '201':
+          description: 갱신된 감사
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InternalAudit' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/audits/{id}/findings:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [InternalAudit]
+      operationId: addAuditFinding
+      description: 지적 등록(qms:reviewer). IN_PROGRESS에서만(409). findingNo는 `{auditNo}-F01`부터 자동. checklistCode를 주면 그 문항의 조항을 쓰며(없는 문항 422), 없으면 clause 필수(422).
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateAuditFinding' }
+      responses:
+        '201':
+          description: 갱신된 감사(지적 포함)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InternalAudit' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/audits/{id}/complete:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [InternalAudit]
+      operationId: completeAudit
+      description: 감사 완료·보고(qms:reviewer). IN_PROGRESS에서만(409). 모든 문항이 판정되고, NONCONFORM 문항마다 MAJOR·MINOR 지적이 1건 이상이어야 한다(422).
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      responses:
+        '201':
+          description: 완료된 감사(COMPLETED)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InternalAudit' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/audits/{id}/close:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [InternalAudit]
+      operationId: closeAudit
+      description: 감사 종결(qms:approver). COMPLETED에서만(409). 감사 책임자 본인은 불가(403). 미종결 지적이 있으면 422.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      responses:
+        '201':
+          description: 종결된 감사(CLOSED)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InternalAudit' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/audit-findings:
+    get:
+      tags: [InternalAudit]
+      operationId: listAuditFindings
+      description: 지적 목록(등록 최신순 최대 500건). 감사 번호·제목·상태와 상태별 조치 건수(actionCounts)를 붙인다. 열람 역할은 감사 목록과 같다.
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [OPEN, CLOSED] } }
+      responses:
+        '200':
+          description: 지적 목록
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/AuditFindingListItem' } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/audit-findings/{id}/close:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [InternalAudit]
+      operationId: closeAuditFinding
+      description: 지적 종결(qms:approver). 이미 종결 409, 감사가 COMPLETED가 아니면 409. 지적을 낸 감사원은 불가(403). 미결(OPEN·COMPLETED) 조치가 있으면 422, MAJOR·MINOR는 VERIFIED 조치가 1건 이상 필요(422).
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      responses:
+        '201':
+          description: 종결된 지적
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuditFinding' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/actions:
+    get:
+      tags: [QualityActions]
+      operationId: listQualityActions
+      description: 통합 조치 목록(모든 QMS 역할). QMS 조치(NCR·감사 지적·불만·SCAR 출처)와 CAPA 조치(읽기 전용, readOnly=true, version=null, 상태 OPEN·IN_PROGRESS→OPEN)를 기한순으로 합친다(각 최대 500건). overdue는 OPEN이고 기한이 지난 경우. sourceType=CAPA면 CAPA 조치만.
+      parameters:
+        - { name: sourceType, in: query, required: false, schema: { type: string, enum: [NCR, AUDIT_FINDING, COMPLAINT, SCAR, CAPA] } }
+        - { name: sourceId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: status, in: query, required: false, schema: { $ref: '#/components/schemas/QualityActionStatus' } }
+        - { name: ownerId, in: query, required: false, schema: { type: string, pattern: '^[A-Za-z0-9._:@-]{1,100}$' } }
+      responses:
+        '200':
+          description: 조치 목록
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/QualityActionListItem' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [QualityActions]
+      operationId: createQualityAction
+      description: 조치 지정(qms:engineer·reviewer·approver). 출처는 같은 회사에 있고 종결(CLOSED)되지 않아야 한다(422). 담당자는 이 회사 사용자 디렉터리에 있어야 한다(422). 감사 지적 출처는 지적 종결과 직렬화된다.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateQualityAction' }
+      responses:
+        '201':
+          description: 지정된 조치(OPEN)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QualityAction' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/actions/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [QualityActions]
+      operationId: getQualityAction
+      description: 조치 상세(모든 QMS 역할)와 완료·검증 이력. 감사 지적 출처면 finding(auditId·findingNo)을 붙인다. CAPA 조치는 CAPA API로 조회한다(여기서는 404).
+      responses:
+        '200':
+          description: 조치
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QualityAction' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/actions/{id}/complete:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [QualityActions]
+      operationId: completeQualityAction
+      description: 조치 완료(담당자 본인만, 그 외 403). OPEN에서만(409).
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [note]
+              properties:
+                note: { type: string, minLength: 1, maxLength: 2000 }
+                evidenceUri: { type: string, format: uri, maxLength: 2000 }
+      responses:
+        '201':
+          description: 완료된 조치(COMPLETED)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QualityAction' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/actions/{id}/verify:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [QualityActions]
+      operationId: verifyQualityAction
+      description: 조치 효과 검증(qms:reviewer). COMPLETED에서만(409). 담당자·완료자는 불가(403, 직무분리). VERIFIED는 종료, REJECTED는 comment 필수(422)이며 OPEN으로 돌아가 담당자가 다시 완료한다.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [result]
+              properties:
+                result: { type: string, enum: [VERIFIED, REJECTED] }
+                comment: { type: string, maxLength: 2000 }
+      responses:
+        '201':
+          description: 갱신된 조치
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QualityAction' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/actions/{id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [QualityActions]
+      operationId: cancelQualityAction
+      description: 조치 취소(qms:approver). OPEN·COMPLETED에서만(409). 사유 필수.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 2000 }
+      responses:
+        '201':
+          description: 취소된 조치(CANCELLED)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QualityAction' }
         default: { $ref: '#/components/responses/Problem' }
 
 components:
@@ -1796,6 +2124,158 @@ components:
         id: { type: string, format: uuid, description: PLM PartMaster.id }
         productCode: { type: string, description: PLM part_number }
         productName: { type: string, description: PLM name }
+    AuditStatus: { type: string, enum: [PLANNED, IN_PROGRESS, COMPLETED, CLOSED] }
+    AuditItemResult: { type: string, enum: [CONFORM, NONCONFORM, OBSERVATION, NA] }
+    AuditStandard: { type: string, enum: [ISO9001, IATF16949, VDA63] }
+    CreateAudit:
+      type: object
+      additionalProperties: false
+      required: [auditNo, title, standard, auditType, area, scope, plannedDate]
+      properties:
+        auditNo: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' }
+        title: { type: string, minLength: 1, maxLength: 300 }
+        standard: { $ref: '#/components/schemas/AuditStandard' }
+        auditType: { type: string, enum: [SYSTEM, PROCESS, PRODUCT] }
+        area: { type: string, minLength: 1, maxLength: 128 }
+        scope: { type: string, minLength: 1, maxLength: 2000 }
+        plannedDate: { type: string, format: date }
+    AuditChecklistItem:
+      type: object
+      required: [code, clause, question]
+      properties:
+        code: { type: string, pattern: '^Q\d{2}$' }
+        clause: { type: string }
+        question: { type: string, description: 조항 요약 질문(규격 원문 아님) }
+        result: { $ref: '#/components/schemas/AuditItemResult' }
+        note: { type: string }
+        answeredBy: { type: string }
+        answeredAt: { type: string, format: date-time }
+    InternalAuditSummary:
+      type: object
+      required: [id, auditNo, title, standard, auditType, area, plannedDate, status, leadAuditorId, version]
+      properties:
+        id: { type: string, format: uuid }
+        auditNo: { type: string }
+        title: { type: string }
+        standard: { $ref: '#/components/schemas/AuditStandard' }
+        auditType: { type: string }
+        area: { type: string }
+        plannedDate: { type: string, format: date-time }
+        status: { $ref: '#/components/schemas/AuditStatus' }
+        leadAuditorId: { type: string }
+        version: { type: integer }
+        _count: { type: object, properties: { findings: { type: integer } } }
+    InternalAudit:
+      allOf:
+        - $ref: '#/components/schemas/InternalAuditSummary'
+        - type: object
+          required: [scope, checklist, companyCode]
+          properties:
+            companyCode: { type: string }
+            scope: { type: string }
+            checklist: { type: array, items: { $ref: '#/components/schemas/AuditChecklistItem' } }
+            startedAt: { type: [string, 'null'], format: date-time }
+            completedAt: { type: [string, 'null'], format: date-time }
+            closedAt: { type: [string, 'null'], format: date-time }
+            closedBy: { type: [string, 'null'] }
+            createdAt: { type: string, format: date-time }
+            updatedAt: { type: string, format: date-time }
+            findings: { type: array, items: { $ref: '#/components/schemas/AuditFinding' }, description: 상세 응답에만 포함 }
+    CreateAuditFinding:
+      type: object
+      additionalProperties: false
+      required: [grade, description]
+      properties:
+        checklistCode: { type: string, pattern: '^Q\d{2}$' }
+        clause: { type: string, pattern: '^[A-Za-z0-9.]{1,32}$' }
+        grade: { type: string, enum: [MAJOR, MINOR, OBSERVATION] }
+        description: { type: string, minLength: 1, maxLength: 4000 }
+    AuditFinding:
+      type: object
+      required: [id, auditId, findingNo, clause, grade, description, status, createdBy, version, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        companyCode: { type: string }
+        auditId: { type: string, format: uuid }
+        findingNo: { type: string, description: '{auditNo}-F01부터' }
+        checklistCode: { type: [string, 'null'] }
+        clause: { type: string }
+        grade: { type: string, enum: [MAJOR, MINOR, OBSERVATION] }
+        description: { type: string }
+        status: { type: string, enum: [OPEN, CLOSED] }
+        createdBy: { type: string }
+        closedAt: { type: [string, 'null'], format: date-time }
+        closedBy: { type: [string, 'null'] }
+        version: { type: integer }
+        createdAt: { type: string, format: date-time }
+    AuditFindingListItem:
+      allOf:
+        - $ref: '#/components/schemas/AuditFinding'
+        - type: object
+          required: [audit, actionCounts]
+          properties:
+            audit: { type: object, properties: { auditNo: { type: string }, title: { type: string }, status: { $ref: '#/components/schemas/AuditStatus' }, leadAuditorId: { type: string } } }
+            actionCounts: { type: object, additionalProperties: { type: integer }, description: 조치 상태별 건수 }
+    QualityActionStatus: { type: string, enum: [OPEN, COMPLETED, VERIFIED, CANCELLED] }
+    CreateQualityAction:
+      type: object
+      additionalProperties: false
+      required: [sourceType, sourceId, title, ownerId, dueDate]
+      properties:
+        sourceType: { type: string, enum: [NCR, AUDIT_FINDING, COMPLAINT, SCAR] }
+        sourceId: { type: string, format: uuid }
+        title: { type: string, minLength: 1, maxLength: 300 }
+        description: { type: string, maxLength: 4000 }
+        ownerId: { type: string, pattern: '^[A-Za-z0-9._:@-]{1,100}$' }
+        dueDate: { type: string, format: date }
+    QualityActionListItem:
+      type: object
+      required: [id, sourceType, sourceId, title, ownerId, dueDate, status, readOnly, overdue]
+      properties:
+        id: { type: string, format: uuid }
+        sourceType: { type: string, enum: [NCR, AUDIT_FINDING, COMPLAINT, SCAR, CAPA] }
+        sourceId: { type: string, format: uuid }
+        title: { type: string }
+        ownerId: { type: string }
+        dueDate: { type: string, format: date-time }
+        status: { $ref: '#/components/schemas/QualityActionStatus' }
+        completedBy: { type: [string, 'null'] }
+        version: { type: [integer, 'null'], description: CAPA 조치는 null }
+        readOnly: { type: boolean, description: CAPA 조치는 CAPA 화면에서만 처리 }
+        overdue: { type: boolean }
+    QualityAction:
+      type: object
+      required: [id, sourceType, sourceId, title, ownerId, dueDate, status, history, createdBy, version]
+      properties:
+        id: { type: string, format: uuid }
+        companyCode: { type: string }
+        sourceType: { type: string, enum: [NCR, AUDIT_FINDING, COMPLAINT, SCAR] }
+        sourceId: { type: string, format: uuid }
+        title: { type: string }
+        description: { type: [string, 'null'] }
+        ownerId: { type: string }
+        dueDate: { type: string, format: date-time }
+        status: { $ref: '#/components/schemas/QualityActionStatus' }
+        history:
+          type: array
+          description: 추가만 하는 완료·검증 이력
+          items:
+            type: object
+            required: [kind, note, at, by]
+            properties:
+              kind: { type: string, enum: [COMPLETED, VERIFIED, REJECTED, CANCELLED] }
+              note: { type: string }
+              evidenceUri: { type: string }
+              at: { type: string, format: date-time }
+              by: { type: string }
+        completedBy: { type: [string, 'null'] }
+        verifiedBy: { type: [string, 'null'] }
+        createdBy: { type: string }
+        version: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        finding: { type: [object, 'null'], description: 감사 지적 출처면 화면 링크용, properties: { auditId: { type: string, format: uuid }, findingNo: { type: string } } }
+        overdue: { type: boolean }
     ExternalReference:
       type: object
       additionalProperties: false
