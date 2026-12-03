@@ -1,18 +1,27 @@
 openapi: 3.1.0
 info:
   title: AX-QMS Domain API G0 Baseline
-  version: 0.1.0-g0-user-approved
-  description: 2026-07-18 사용자 승인 Contract-First G0 기준선이며 G1 제품 구현은 별도 착수 승인을 따른다.
+  version: 0.11.0-ref
+  description: 2026-07-18 사용자 승인 Contract-First G0 기준선(32 Operation)에 2026-10-12 DEC-QMS-WEB-008 추적 연결 3 Operation, DEC-QMS-WEB-009 문서관리 11 Operation을 추가했다. P6(DEC-QMS-WEB-030) 고객 불만·8D·SCAR·협력사 평가표 11 Operation. DEC-QMS-WEB-031 사용자명 디렉터리·고객·협력사 열람 범위, DEC-QMS-WEB-032 PLM 제품 마스터 연계 3 Operation.
 servers:
   - url: /
 security:
   - oidc: []
 tags:
+  - name: Reference
+    description: 화면 표시용 참조 조회(사용자명, PLM 제품)
   - name: InspectionSpecifications
   - name: InspectionLots
   - name: Nonconformances
+  - name: SPC
+  - name: Sampling
+  - name: Metrology
   - name: CAPA
   - name: Traceability
+  - name: Genealogy
+  - name: Documents
+  - name: Complaints
+  - name: SupplierQuality
 
 paths:
   /api/v1/inspection-specifications:
@@ -34,6 +43,7 @@ paths:
     post:
       tags: [InspectionSpecifications]
       operationId: createInspectionSpecification
+      description: PLM 연계 시(DEC-QMS-WEB-032) productId·productRevisionId를 PLM에서 확인한다. 없음·타사·단종 제품, 다른 제품의 리비전 422, PLM 장애 503.
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -150,6 +160,11 @@ paths:
         - $ref: '#/components/parameters/StatusQuery'
         - $ref: '#/components/parameters/ProductIdQuery'
         - $ref: '#/components/parameters/ReferenceIdQuery'
+        - name: workCenter
+          in: query
+          required: false
+          description: 작업장 코드 일치 필터(현장 화면 검사 지시, DEC-QMS-WEB-028)
+          schema: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' }
       responses:
         '200':
           description: 검사 Lot 목록
@@ -162,6 +177,7 @@ paths:
     post:
       tags: [InspectionLots]
       operationId: createInspectionLot
+      description: PLM 연계 시(DEC-QMS-WEB-032) productId·productRevisionId를 PLM에서 확인한다(없음·타사·단종 422, PLM 장애 503). supplierCode는 INCOMING만.
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -214,6 +230,7 @@ paths:
     post:
       tags: [InspectionLots]
       operationId: recordInspectionMeasurement
+      description: 측정 기록. equipmentId를 주면 그 계측기가 측정 시각과 기록 시각 모두에서 ACTIVE·최근 교정 합격·만료 전이어야 하며 아니면 422. 특성 gaugeRequired=true면 equipmentId 필수이고 GAUGE여야 한다(아니면 422, DEC-QMS-WEB-019). 보전·수명 게이트와 측정 1건 = 사용 1회(원측정 설비를 이어받은 정정은 미집계)는 DEC-QMS-WEB-029.
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/IfMatchVersion'
@@ -236,6 +253,7 @@ paths:
     post:
       tags: [InspectionLots]
       operationId: completeInspectionLot
+      description: 판정 후 Lot을 완료한다. SPC 설정 action=GATE 특성에 미확인 신호가 있으면 409(DEC-QMS-WEB-018). 샘플링 계획이 있는 Lot은 sampleInspected·nonconformingCount가 필수이며 부적합 수 ≤ Ac면 합격, 결과는 전환 규칙에 반영된다(DEC-QMS-WEB-025).
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/IfMatchVersion'
@@ -613,6 +631,1089 @@ paths:
               schema: { $ref: '#/components/schemas/QualityCaseTraceability' }
         default: { $ref: '#/components/responses/Problem' }
 
+  # DEC-QMS-WEB-008. 외부 식별자(WMS Lot·Serial 등) 간 품질 추적 연결. 물리 Lot·Serial 원본은 소유하지 않는다.
+  /api/v1/trace-links:
+    post:
+      tags: [Genealogy]
+      operationId: createTraceLink
+      description: 상위(완제품 Serial 등)와 하위(투입 부품 Lot 등) 외부 식별자의 연결을 append-only로 기록한다. qms:inspector.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateTraceLink' }
+      responses:
+        '201':
+          description: 추적 연결 기록
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TraceLink' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/trace-links/{id}/void:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Genealogy]
+      operationId: voidTraceLink
+      description: 잘못 기록된 연결을 사유와 함께 무효화한다. 원기록은 보존되고 무효 기록이 계보로 연결된다. qms:engineer.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VoidTraceLink' }
+      responses:
+        '201':
+          description: 무효 기록
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TraceLink' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/trace-links/trace:
+    get:
+      tags: [Genealogy]
+      operationId: traceGenealogy
+      description: 기준 식별자에서 역추적(backward, 투입 부품 방향) 또는 순추적(forward, 사용처 방향)하고 노드별 QMS 검사·NCR 기록을 함께 반환한다.
+      parameters:
+        - { name: sourceSystem, in: query, required: true, schema: { type: string, maxLength: 32 } }
+        - { name: referenceType, in: query, required: true, schema: { type: string, maxLength: 64 } }
+        - { name: referenceId, in: query, required: true, schema: { type: string, maxLength: 128 } }
+        - { name: direction, in: query, required: false, schema: { type: string, enum: [backward, forward], default: backward } }
+        - { name: depth, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 20, default: 10 } }
+      responses:
+        '200':
+          description: 추적 그래프
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TraceGraph' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  # DEC-QMS-WEB-009. 문서관리(Document Control). SOP·작업표준·검사표준의 개정·승인·발효와 전자서명 기록.
+  /api/v1/documents:
+    get:
+      tags: [Documents]
+      operationId: listDocuments
+      description: 문서 목록. 문서 담당 역할(engineer·reviewer·approver)이 아니면 발효본이 있는 문서만 반환한다.
+      parameters:
+        - { name: category, in: query, required: false, schema: { $ref: '#/components/schemas/DocumentCategory' } }
+        - { name: q, in: query, required: false, schema: { type: string, maxLength: 100 } }
+      responses:
+        '200':
+          description: 문서 목록
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/ControlledDocument' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Documents]
+      operationId: createDocument
+      description: 문서와 첫 개정(DRAFT)을 만든다. qms:engineer.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateDocument' }
+      responses:
+        '201':
+          description: 생성된 문서
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ControlledDocument' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/documents/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Documents]
+      operationId: getDocument
+      description: 문서와 개정 이력·서명. 문서 담당 역할이 아니면 발효본만 포함한다.
+      responses:
+        '200':
+          description: 문서 상세
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ControlledDocument' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/documents/{id}/versions:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Documents]
+      operationId: createDocumentVersion
+      description: 새 개정(DRAFT)을 만든다. 진행 중(DRAFT·IN_REVIEW·APPROVED) 개정이 있으면 409. qms:engineer.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateDocumentVersion' }
+      responses:
+        '201':
+          description: 새 개정
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DocumentVersion' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/document-versions/{id}/file:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    put:
+      tags: [Documents]
+      operationId: uploadDocumentFile
+      description: DRAFT 개정의 본문 파일을 올리거나 교체한다(multipart 필드 file). 허용 확장자 pdf·docx·xlsx·pptx·png·jpg·txt, 파일 시그니처 일치, 제어·양방향 문자 없는 파일명. 이전 파일은 내용 해시 경로로 보존된다. qms:engineer.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '200':
+          description: 파일 메타데이터가 갱신된 개정
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DocumentVersion' }
+        default: { $ref: '#/components/responses/Problem' }
+    get:
+      tags: [Documents]
+      operationId: downloadDocumentFile
+      description: 저장된 SHA-256과 대조한 뒤 내려준다. 불일치면 409(위변조·손상). 문서 담당 역할이 아니면 발효본만 허용하고 그 외는 404.
+      responses:
+        '200':
+          description: 문서 파일
+          headers:
+            X-Content-SHA256: { schema: { type: string } }
+            Content-Security-Policy: { schema: { type: string, const: "default-src 'none'; sandbox" } }
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/document-versions/{id}/submit:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Documents]
+      operationId: submitDocumentVersion
+      description: DRAFT → IN_REVIEW. 파일 필수이며 현재 파일을 올린 사용자만 제출한다(작성 서명). AUTHORED 서명. qms:engineer.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SignatureCommand' }
+      responses:
+        '200':
+          description: 제출된 개정
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DocumentVersion' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/document-versions/{id}/review:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Documents]
+      operationId: reviewDocumentVersion
+      description: 작성자와 다른 검토자. APPROVED면 REVIEWED 서명 후 승인 대기, CHANGES_REQUESTED면 DRAFT로 반려. qms:reviewer.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReviewCommand' }
+      responses:
+        '200':
+          description: 검토된 개정
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DocumentVersion' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/document-versions/{id}/approve:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Documents]
+      operationId: approveDocumentVersion
+      description: IN_REVIEW(검토 완료) → APPROVED. 작성자·검토자와 다른 승인자. APPROVED 서명. qms:approver.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SignatureCommand' }
+      responses:
+        '200':
+          description: 승인된 개정
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DocumentVersion' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/document-versions/{id}/release:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Documents]
+      operationId: releaseDocumentVersion
+      description: APPROVED → EFFECTIVE. 작성자·검토자와 다른 사용자. 문서 단위로 직렬화하고 같은 트랜잭션에서 기존 발효본을 SUPERSEDED로 바꾼다. RELEASED 서명. qms:approver.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SignatureCommand' }
+      responses:
+        '200':
+          description: 발효된 개정
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DocumentVersion' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/document-versions/{id}/obsolete:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Documents]
+      operationId: obsoleteDocumentVersion
+      description: EFFECTIVE → OBSOLETE(문서 폐지). 사유 필수. OBSOLETED 서명. qms:approver.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SignatureCommand' }
+      responses:
+        '200':
+          description: 폐지된 개정
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DocumentVersion' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/defect-catalog:
+    get:
+      tags: [Defects]
+      operationId: listDefectCatalog
+      description: 회사 불량 유형(DEFECT)·위치(LOCATION) 코드. 기본은 활성 코드만.
+      parameters:
+        - { name: kind, in: query, required: false, schema: { type: string, enum: [DEFECT, LOCATION] } }
+        - { name: includeInactive, in: query, required: false, schema: { type: string, enum: ['true', 'false'] } }
+      responses:
+        '200':
+          description: 카탈로그
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/DefectCatalogItem' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Defects]
+      operationId: createDefectCatalogItem
+      description: 코드 등록. 같은 kind·code가 있으면 409. qms:engineer.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateDefectCatalogItem' }
+      responses:
+        '201':
+          description: 등록된 코드
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DefectCatalogItem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/defect-catalog/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    patch:
+      tags: [Defects]
+      operationId: updateDefectCatalogItem
+      description: 이름·분류·활성 여부 변경. 코드는 바꿀 수 없고 삭제 대신 비활성화한다. qms:engineer.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                name: { type: string, minLength: 1, maxLength: 200 }
+                category: { type: string, maxLength: 64 }
+                active: { type: boolean }
+      responses:
+        '200':
+          description: 변경된 코드
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DefectCatalogItem' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/nonconformances/bulk:
+    post:
+      tags: [Nonconformances]
+      operationId: bulkCreateNonconformances
+      description: 스캔한 1~200개 대상(Serial·Lot)에 같은 부적합을 한 트랜잭션으로 발행한다. 대상 중복·모르는 코드는 422이고 하나라도 실패하면 아무것도 만들지 않는다. qms:engineer.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BulkCreateNonconformances' }
+      responses:
+        '201':
+          description: 일괄 발행 결과
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [batchId, count, nonconformances]
+                properties:
+                  batchId: { type: string, format: uuid }
+                  count: { type: integer }
+                  nonconformances: { type: array, items: { $ref: '#/components/schemas/Nonconformance' } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/nonconformances/{id}/attachments:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Nonconformances]
+      operationId: listNcrAttachments
+      responses:
+        '200':
+          description: NCR 증적 파일 목록
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/NcrAttachment' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Nonconformances]
+      operationId: uploadNcrAttachment
+      description: 증적 파일 추가(multipart 필드 file, 선택 note). 문서관리와 같은 허용 형식·시그니처 검사. 첨부는 삭제하지 않는다. qms:engineer 또는 qms:inspector.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+                note: { type: string, maxLength: 1000 }
+      responses:
+        '201':
+          description: 추가된 첨부
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NcrAttachment' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/ncr-attachments/{id}/file:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Nonconformances]
+      operationId: downloadNcrAttachment
+      description: 저장된 SHA-256과 대조한 뒤 내려준다. 불일치면 409.
+      responses:
+        '200':
+          description: 첨부 파일
+          headers:
+            X-Content-SHA256: { schema: { type: string } }
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/nonconformance-analytics/pareto:
+    get:
+      tags: [Nonconformances]
+      operationId: getNonconformancePareto
+      description: 기간 내 NCR Pareto. 불량 코드 기준이면 NCR 하나가 코드마다 집계되고 코드 없는 NCR은 UNCODED. 기본 기간 최근 90일, 최대 731일.
+      parameters:
+        - $ref: '#/components/parameters/AnalyticsFrom'
+        - $ref: '#/components/parameters/AnalyticsTo'
+        - $ref: '#/components/parameters/AnalyticsSourceType'
+        - { name: groupBy, in: query, required: false, schema: { type: string, enum: [defectCode, defectLocation, sourceType, severity], default: defectCode } }
+      responses:
+        '200':
+          description: Pareto 항목(건수 내림차순, 누적 백분율)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NcrPareto' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/nonconformance-analytics/trend:
+    get:
+      tags: [Nonconformances]
+      operationId: getNonconformanceTrend
+      description: 기간 내 NCR 추세. Asia/Seoul 기준 일·주(월요일 시작)·월 구간, 빈 구간은 0.
+      parameters:
+        - $ref: '#/components/parameters/AnalyticsFrom'
+        - $ref: '#/components/parameters/AnalyticsTo'
+        - $ref: '#/components/parameters/AnalyticsSourceType'
+        - { name: bucket, in: query, required: false, schema: { type: string, enum: [day, week, month], default: week } }
+      responses:
+        '200':
+          description: 구간별 건수·수량·심각도 분포
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NcrTrend' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/spc/characteristics:
+    get:
+      tags: [SPC]
+      operationId: listSpcCharacteristics
+      description: ACTIVE 검사기준의 수치 특성 목록과 SPC 설정(미설정이면 spc=null).
+      responses:
+        '200':
+          description: SPC 대상 특성
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/SpcCharacteristic' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/spc/variable-chart:
+    get:
+      tags: [SPC]
+      operationId: getSpcVariableChart
+      description: 같은 검사기준 코드(개정 무관)·특성의 최근 100점(부분군) 계량형 관리도. 한계는 창 전체로 계산하고 점이 10개 미만이면 규칙을 판정하지 않는다. 정정된 원 측정은 제외한다.
+      parameters:
+        - { name: specificationCode, in: query, required: true, schema: { type: string, maxLength: 64 } }
+        - { name: characteristicCode, in: query, required: true, schema: { type: string, maxLength: 64 } }
+      responses:
+        '200':
+          description: 관리도 점·한계·공정능력
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SpcVariableChart' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/spc/attribute-chart:
+    get:
+      tags: [SPC]
+      operationId: getSpcAttributeChart
+      description: 기간 내 완료 검사 Lot의 계수형 관리도. P·NP = 불합격 Lot 비율·수, C = Lot들의 NCR 수, U = Lot당 NCR 수. 한계 이탈(Nelson 1)만 판정한다.
+      parameters:
+        - { name: specificationCode, in: query, required: true, schema: { type: string, maxLength: 64 } }
+        - { name: type, in: query, required: true, schema: { type: string, enum: [P, NP, C, U] } }
+        - { name: bucket, in: query, required: false, schema: { type: string, enum: [day, week, month], default: week } }
+        - $ref: '#/components/parameters/AnalyticsFrom'
+        - $ref: '#/components/parameters/AnalyticsTo'
+      responses:
+        '200':
+          description: 구간별 계수형 관리도
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SpcAttributeChart' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/spc-signals:
+    get:
+      tags: [SPC]
+      operationId: listSpcSignals
+      description: 최근 SPC 신호 200건.
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [OPEN, ACKNOWLEDGED] } }
+        - { name: inspectionLotId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: specificationCode, in: query, required: false, schema: { type: string, maxLength: 64 } }
+      responses:
+        '200':
+          description: SPC 신호
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/SpcSignal' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/spc-signals/{id}/acknowledge:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [SPC]
+      operationId: acknowledgeSpcSignal
+      description: qms:engineer가 원인 확인 메모와 함께 신호를 확인한다. OPEN만 가능, 다시 열 수 없다. 확인된 GATE 신호는 Lot 완료를 막지 않는다.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AcknowledgeSpcSignal' }
+      responses:
+        '201':
+          description: 확인된 신호
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SpcSignal' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/sampling/plan:
+    get:
+      tags: [Sampling]
+      operationId: previewSamplingPlan
+      description: KS Q ISO 2859-1 1회 샘플링 계획 미리보기(표 1 샘플 문자, 표 2-A·B·C). 샘플 크기가 Lot 크기 이상이면 전수검사.
+      parameters:
+        - { name: lotSize, in: query, required: true, schema: { type: integer, minimum: 1, maximum: 100000000 } }
+        - { name: level, in: query, required: true, schema: { type: string, enum: [S1, S2, S3, S4, I, II, III] } }
+        - { name: aql, in: query, required: true, schema: { $ref: '#/components/schemas/Aql' } }
+        - { name: severity, in: query, required: false, schema: { type: string, enum: [NORMAL, TIGHTENED, REDUCED], default: NORMAL } }
+      responses:
+        '200':
+          description: 샘플링 계획
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SamplingPlan' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/sampling/schedule:
+    get:
+      tags: [Sampling]
+      operationId: getSamplingSchedule
+      description: 발효 기준의 검사 주기(everyMinutes·everyUnits)로 다음 검사 시점을 계산한다. 생산 수량은 MES 소유라 호출자가 producedSinceLast로 넘긴다.
+      parameters:
+        - { name: specificationCode, in: query, required: true, schema: { type: string, maxLength: 64 } }
+        - { name: producedSinceLast, in: query, required: false, schema: { type: integer, minimum: 0 } }
+      responses:
+        '200':
+          description: 검사 시점
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SamplingSchedule' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/sampling-states:
+    get:
+      tags: [Sampling]
+      operationId: listSamplingStates
+      description: 검사기준 코드별 전환 규칙 상태(엄격도·최근 5 Lot·연속 합격·전환 점수·까다로운 불합격 누계).
+      parameters:
+        - { name: specificationCode, in: query, required: false, schema: { type: string, maxLength: 64 } }
+      responses:
+        '200':
+          description: 전환 상태
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/SamplingState' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/sampling-states/{id}/transition:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Sampling]
+      operationId: transitionSamplingState
+      description: qms:engineer(책임자) 수동 전환. NORMAL→REDUCED(전환 점수 30 이상·생산 안정), REDUCED→NORMAL, DISCONTINUED→TIGHTENED(시정조치 후 재개)만 허용하고 그 외 422. 보통→까다로운·까다로운→보통·중지는 Lot 완료 시 자동.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SamplingTransition' }
+      responses:
+        '201':
+          description: 전환된 상태
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SamplingState' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/equipment:
+    get:
+      tags: [Metrology]
+      operationId: listEquipment
+      description: 계측기 목록(교정 만료 임박 순). dueWithinDays를 주면 그 기간 안에 만료되거나 교정 기록이 없는 계측기만(기본 ACTIVE).
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [ACTIVE, OUT_OF_SERVICE, RETIRED] } }
+        - { name: category, in: query, required: false, schema: { type: string, enum: [GAUGE, PRODUCTION, JIG, FIXTURE] } }
+        - { name: dueWithinDays, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 3650 } }
+      responses:
+        '200':
+          description: 계측기 목록
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Equipment' }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Metrology]
+      operationId: createEquipment
+      description: 계측기 등록(qms:engineer). 코드는 회사 안에서 유일(409).
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateEquipment' }
+      responses:
+        '201':
+          description: 등록된 계측기(교정 기록 전이므로 측정에 사용 불가)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Equipment' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/equipment/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Metrology]
+      operationId: getEquipment
+      description: 계측기 상세와 교정 이력(최근 200건, 정정 계보 포함). 현재 교정이 불합격이면 직전 합격 교정 이후 이 계측기로 기록한 측정 영향 범위(impact)를 함께 반환한다(ISO 9001 7.1.5.2).
+      responses:
+        '200':
+          description: 계측기 상세
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EquipmentDetail' }
+        default: { $ref: '#/components/responses/Problem' }
+    patch:
+      tags: [Metrology]
+      operationId: updateEquipment
+      description: 이름·유형·위치·분해능·교정 주기·상태 변경(qms:engineer). 상태 변경은 reason 필수, RETIRED는 이후 변경 불가 422. 코드는 바꿀 수 없다.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateEquipment' }
+      responses:
+        '200':
+          description: 변경된 계측기
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Equipment' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/equipment/{id}/calibrations:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Metrology]
+      operationId: recordCalibration
+      description: 교정 기록 추가(qms:engineer, append-only). 오류 정정은 correctsRecordId·correctionReason을 함께 주는 새 기록이며 원기록은 보존된다(같은 기록 재정정 409). 등록 후 정정되지 않은 최근 교정으로 계측기 calibrationResult·calibrationDueAt을 다시 계산한다. dueAt 생략 시 교정일 + 교정 주기, FAIL이면 만료일 없음. 새 기록(정정 아님)의 교정일이 현재 유효 교정보다 이르면 422(과거 기록 수정은 정정으로만). 정정은 원기록의 순서를 바꾸지 못하며(다른 기록을 앞지르면 422), FAIL 기록을 합격으로 바꾸는 정정은 그 FAIL을 기록한 사람이 아닌 다른 엔지니어만 할 수 있다(403, DEC-QMS-WEB-026). GAUGE가 아닌 설비는 교정 등록 422(보전 기록 사용).
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateCalibration' }
+      responses:
+        '201':
+          description: 교정 기록. 현재 교정이 불합격이면 impact 포함.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/CalibrationRecord' }
+                  - type: object
+                    properties:
+                      impact:
+                        oneOf:
+                          - { $ref: '#/components/schemas/CalibrationImpact' }
+                          - { type: 'null' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/equipment/{id}/maintenances:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Metrology]
+      operationId: recordMaintenance
+      description: 예방보전 기록 추가(qms:engineer, append-only). 교정과 같은 정정 계보(correctsRecordId·correctionReason 함께, 원기록당 한 번). 보전 주기가 설정된 설비만 가능(없으면 422). 유효 보전으로 설비 maintenanceResult·maintenanceDueAt을 다시 계산한다. FAIL이면 측정 사용 불가. 보전 만료 또는 기록 없음이면 측정 422. 정정은 원기록의 순서를 바꾸지 못한다(422), FAIL→양호 정정은 다른 엔지니어만(403).
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateMaintenance' }
+      responses:
+        '201':
+          description: 보전 기록
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MaintenanceRecord' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/msa-studies:
+    get:
+      tags: [Metrology]
+      operationId: listMsaStudies
+      description: MSA 연구 목록(요약, 최근 200건).
+      parameters:
+        - { name: equipmentId, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: 연구 요약
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/MsaStudySummary' }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Metrology]
+      operationId: createMsaStudy
+      description: MSA 연구 계산·저장(qms:engineer, append-only). TYPE1은 Cg = 0.2T/6s, Cgk = (0.1T − |x̄ − 기준|)/3s, n ≥ 25, 둘 다 1.33 이상이면 CAPABLE. GRR은 교차 설계 ANOVA(AIAG MSA 4판), 상호작용 p > 0.25면 오차에 합침, %StudyVar·%Tolerance 중 나쁜 쪽으로 10% 이하 ACCEPTABLE(ndc ≥ 5 조건)·30% 이하 CONDITIONAL·초과 UNACCEPTABLE. 불균형 설계·표본 부족 422.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateMsaStudy' }
+      responses:
+        '201':
+          description: 저장된 연구
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MsaStudy' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/msa-studies/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Metrology]
+      operationId: getMsaStudy
+      description: MSA 연구 입력과 결과.
+      responses:
+        '200':
+          description: 연구
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MsaStudy' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/complaints:
+    get:
+      tags: [Complaints]
+      operationId: listComplaints
+      description: 열람은 qms:engineer·reviewer·approver·effectiveness-reviewer·viewer(검사원 403, DEC-QMS-WEB-031). 고객 불만 목록(접수 최신순, 최대 500건). current는 진행 중 단계와 기한 초과 여부(종결·묶인 자식은 stage null). overdue=true면 기한 초과만.
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [OPEN, IN_PROGRESS, CLOSED] } }
+        - { name: customerCode, in: query, required: false, schema: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' } }
+        - { name: overdue, in: query, required: false, schema: { type: string, enum: ['true'] } }
+      responses:
+        '200':
+          description: 불만 목록
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ComplaintSummary' }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Complaints]
+      operationId: createComplaint
+      description: 고객 불만 접수(qms:engineer). productId는 PLM 연계 시 PLM 제품 확인(없음·타사·단종 422, PLM 장애 503). complaintNo는 회사 안에서 유일(409). 미래 접수일 422, 미등록·비활성 불량 코드 422, 없는 NCR 422.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateComplaint' }
+      responses:
+        '201':
+          description: 접수된 불만(OPEN)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Complaint' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/complaints/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Complaints]
+      operationId: getComplaint
+      description: 열람은 qms:engineer·reviewer·approver·effectiveness-reviewer·viewer(검사원 403, DEC-QMS-WEB-031). 불만 상세와 8D 타임라인(단계별 기한·완료·기한 초과), 묶인 자식 불만, 부모 불만.
+      responses:
+        '200':
+          description: 불만 상세
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ComplaintDetail' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/complaints/{id}/stages/{stage}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+      - { name: stage, in: path, required: true, schema: { type: string, enum: [D0, D1, D2, D3, D4, D5, D6, D7, D8] } }
+    post:
+      tags: [Complaints]
+      operationId: completeComplaintStage
+      description: 8D 단계 완료(qms:engineer). 단계는 D0부터 순서대로 한 번만(앞지르기·재완료 422). D8 완료가 종결이며 묶인 자식 불만도 함께 CLOSED. 종결된 불만 409, 묶인 자식 불만 422(부모의 8D를 따름).
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [summary]
+              properties:
+                summary: { type: string, minLength: 1, maxLength: 4000 }
+      responses:
+        '201':
+          description: 갱신된 불만 상세
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ComplaintDetail' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/complaints/{id}/group:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Complaints]
+      operationId: groupComplaints
+      description: 같은 원인의 불만을 이 불만(부모)의 8D로 묶는다(qms:engineer). 자식은 8D를 시작하지 않은 OPEN 불만이며 다른 묶음·부모가 아니어야 한다(422). 자기 자신 422, 종결된 부모 409.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [complaintIds]
+              properties:
+                complaintIds: { type: array, minItems: 1, maxItems: 50, uniqueItems: true, items: { type: string, format: uuid } }
+      responses:
+        '201':
+          description: 갱신된 부모 불만 상세
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ComplaintDetail' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/scars:
+    get:
+      tags: [SupplierQuality]
+      operationId: listScars
+      description: 열람은 qms:engineer·reviewer·approver·effectiveness-reviewer·viewer(검사원 403, DEC-QMS-WEB-031). SCAR 목록(발행 최신순, 최대 500건). overdue는 ISSUED이고 기한이 지난 경우.
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [ISSUED, RESPONDED, CLOSED] } }
+        - { name: supplierCode, in: query, required: false, schema: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' } }
+      responses:
+        '200':
+          description: SCAR 목록
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Scar' }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [SupplierQuality]
+      operationId: issueScar
+      description: 협력사 시정조치 요청 발행(qms:engineer). scarNo는 회사 안에서 유일(409). 기한은 미래·1년 이내(422). 없는 NCR·불만 422.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateScar' }
+      responses:
+        '201':
+          description: 발행된 SCAR(ISSUED)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Scar' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/scars/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [SupplierQuality]
+      operationId: getScar
+      description: 열람은 qms:engineer·reviewer·approver·effectiveness-reviewer·viewer(검사원 403, DEC-QMS-WEB-031). SCAR 상세와 응답·검토 이력.
+      responses:
+        '200':
+          description: SCAR
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Scar' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/scars/{id}/response:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [SupplierQuality]
+      operationId: respondScar
+      description: 협력사 응답 대리 입력(qms:engineer, 협력사 포털 없음). ISSUED에서만(그 외 409), RESPONDED로 전이. 이 SCAR를 검토한 적 있는 사람은 입력 불가(403). 응답은 이력에 추가되며 첫 응답 시각을 기한 내 응답률에 쓴다.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ScarResponseInput' }
+      responses:
+        '201':
+          description: 갱신된 SCAR
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Scar' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/scars/{id}/review:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [SupplierQuality]
+      operationId: reviewScar
+      description: 응답 검토(qms:reviewer). RESPONDED에서만(그 외 409). 발행자와 응답을 한 번이라도 입력한 사람은 검토 불가(403, 직무분리). ACCEPTED는 CLOSED, REJECTED는 comment 필수(422)이며 ISSUED로 돌아가 재응답을 받는다. 반려는 SCAR당 최대 10회, 11번째 반려는 422(새 SCAR로 에스컬레이션).
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [result]
+              properties:
+                result: { type: string, enum: [ACCEPTED, REJECTED] }
+                comment: { type: string, maxLength: 2000 }
+      responses:
+        '201':
+          description: 갱신된 SCAR
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Scar' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/supplier-scorecard:
+    get:
+      tags: [SupplierQuality]
+      operationId: getSupplierScorecard
+      description: 열람은 qms:engineer·reviewer·approver·effectiveness-reviewer·viewer(검사원 403, DEC-QMS-WEB-031). 협력사 평가표. 기간 [from, to)(to는 배타 상한, 기본 최근 90일, 최대 366일이며 종료일 포함 선택을 위해 폭 367일까지 허용, from < to 아니면 422) 안에 생성된 supplierCode 있는 수입검사 Lot과 발행된 SCAR로 집계. PPM = Lot 연결 NCR 수량 / 수입 수량 × 10⁶. 등급 A(≤ 500ppm·종결율 ≥ 90%), C(> 5000ppm 또는 기한 내 응답률 < 50%, 응답률 분모 scarsDue는 응답했거나 기한이 지난 SCAR), 그 외 B, 수입 수량 없으면 null. PPM 높은 순.
+      parameters:
+        - { name: from, in: query, required: false, schema: { type: string, format: date-time } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date-time } }
+      responses:
+        '200':
+          description: 평가표
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SupplierScorecard' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/actors:
+    get:
+      tags: [Reference]
+      operationId: listActorNames
+      description: 화면 표시용 사용자명(DEC-QMS-WEB-031). 기록의 행위자 ID(sub)를 쓰기 시점 토큰의 preferred_username으로 바꿔 보여 준다. 같은 회사 디렉터리에 있는 ID만 돌려주며 없는 ID는 생략한다. 업무 판정에 쓰지 않는다. QMS 역할이면 조회 가능.
+      parameters:
+        - { name: ids, in: query, required: true, description: 쉼표 구분 1~100개, schema: { type: string } }
+      responses:
+        '200':
+          description: 사용자명
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: object, required: [actorId, displayName], properties: { actorId: { type: string }, displayName: { type: string } } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/plm/products:
+    get:
+      tags: [Reference]
+      operationId: searchPlmProducts
+      description: PLM 제품 마스터 검색 프록시(DEC-QMS-WEB-032). QMS 서비스 계정으로 PLM `GET /products?q`를 호출하고 요청자 회사 제품만 최대 20건 돌려준다. PLM 미연계·장애면 503.
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string, minLength: 1, maxLength: 64 } }
+      responses:
+        '200':
+          description: 제품 목록
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/PlmProductRef' } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/plm/products/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Reference]
+      operationId: getPlmProduct
+      description: PLM 제품 표시 정보(DEC-QMS-WEB-032). 5분 캐시. 없거나 타사 제품, PLM 미연계·장애(캐시 없음)면 404이며 화면은 ID로 표시한다.
+      responses:
+        '200':
+          description: 제품
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlmProductRef' }
+        default: { $ref: '#/components/responses/Problem' }
+
 components:
   securitySchemes:
     oidc:
@@ -620,6 +1721,21 @@ components:
       openIdConnectUrl: https://iam.ax.local/realms/ax/.well-known/openid-configuration
 
   parameters:
+    AnalyticsFrom:
+      name: from
+      in: query
+      required: false
+      schema: { type: string, format: date }
+    AnalyticsTo:
+      name: to
+      in: query
+      required: false
+      schema: { type: string, format: date }
+    AnalyticsSourceType:
+      name: sourceType
+      in: query
+      required: false
+      schema: { type: string, enum: [INSPECTION, CLAIM, AUDIT, SUPPLIER, PROCESS, TREND] }
     ResourceId:
       name: id
       in: path
@@ -664,6 +1780,15 @@ components:
           schema: { $ref: '#/components/schemas/ProblemDetails' }
 
   schemas:
+    PlmProductRef:
+      type: object
+      required: [id, productCode, productName, status]
+      properties:
+        id: { type: string, format: uuid }
+        productCode: { type: string }
+        productName: { type: string }
+        status: { type: string, enum: [DRAFT, ACTIVE, INACTIVE, OBSOLETE] }
+        currentRevisionId: { type: [string, 'null'], format: uuid }
     ExternalReference:
       type: object
       additionalProperties: false
@@ -688,6 +1813,8 @@ components:
         allowedValues:
           type: array
           items: { type: string }
+        spc: { $ref: '#/components/schemas/SpcConfig' }
+        gaugeRequired: { type: boolean, description: true면 측정에 교정 유효 계측기 필수(DEC-QMS-WEB-019) }
 
     InspectionSpecificationFields:
       type: object
@@ -702,6 +1829,12 @@ components:
         effectiveFrom: { type: string, format: date }
         effectiveTo: { type: string, format: date }
         samplingPlanCode: { type: string, maxLength: 64 }
+        sampling: { $ref: '#/components/schemas/SamplingConfig' }
+        workInstructions:
+          description: 현장 화면에 바로 보여줄 작업표준 문서 번호(발효본 조회). 중복은 하나로 저장(DEC-QMS-WEB-028)
+          type: array
+          maxItems: 10
+          items: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' }
         characteristics:
           type: array
           minItems: 1
@@ -721,6 +1854,12 @@ components:
         effectiveFrom: { type: string, format: date }
         effectiveTo: { type: string, format: date }
         samplingPlanCode: { type: string, maxLength: 64 }
+        sampling: { $ref: '#/components/schemas/SamplingConfig' }
+        workInstructions:
+          description: 현장 화면에 바로 보여줄 작업표준 문서 번호(발효본 조회). 중복은 하나로 저장(DEC-QMS-WEB-028)
+          type: array
+          maxItems: 10
+          items: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' }
         characteristics:
           type: array
           minItems: 1
@@ -748,6 +1887,14 @@ components:
         lotNo: { type: string, maxLength: 128 }
         serialNo: { type: string, maxLength: 128 }
         quantity: { type: string, pattern: '^[0-9]+(?:\.[0-9]+)?$' }
+        workCenter:
+          description: 검사를 수행할 작업장 코드(작업장 마스터는 MES 소유)
+          type: [string, 'null']
+          pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$'
+        supplierCode:
+          description: 협력사 코드(협력사 마스터는 SCM 소유). 수입검사 Lot의 협력사 평가표 PPM 집계에 쓴다(P6). INCOMING이 아닌 Lot에 주면 422.
+          type: [string, 'null']
+          pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$'
         sourceReference: { $ref: '#/components/schemas/ExternalReference' }
         additionalReferences:
           type: array
@@ -774,6 +1921,12 @@ components:
         measuredBy: { type: string, maxLength: 128 }
         correctsMeasurementId: { type: string, format: uuid }
         correctionReason: { type: string, maxLength: 1000 }
+        equipmentId: { type: [string, 'null'], format: uuid }
+        spcSignal:
+          description: 기록 응답에만 포함. 이 측정으로 SPC 규칙 위반이 판정되면 신호, 아니면 null.
+          oneOf:
+            - { $ref: '#/components/schemas/SpcSignal' }
+            - { type: 'null' }
 
     RecordMeasurement:
       type: object
@@ -794,6 +1947,7 @@ components:
         measuredAt: { type: string, format: date-time }
         correctsMeasurementId: { type: string, format: uuid }
         correctionReason: { type: string, maxLength: 1000 }
+        equipmentId: { type: string, format: uuid }
 
     CompleteInspectionLot:
       type: object
@@ -804,6 +1958,8 @@ components:
       properties:
         conditionalAcceptanceReason: { type: string, maxLength: 2000 }
         approvedExceptionReference: { $ref: '#/components/schemas/ExternalReference' }
+        sampleInspected: { type: integer, minimum: 0, maximum: 100000000, description: 샘플링 Lot에서 실제 검사한 수(≥ 계획 n) }
+        nonconformingCount: { type: integer, minimum: 0, maximum: 100000000, description: 샘플링 Lot의 부적합 수(≥ 기록된 규격 이탈 측정 수) }
 
     InspectionLot:
       type: object
@@ -815,12 +1971,31 @@ components:
             id: { type: string, format: uuid }
             specificationId: { type: string, format: uuid }
             specificationRevision: { type: string }
+            specificationSnapshot:
+              description: Lot 생성 시 고정한 검사기준 특성과 작업표준 문서 번호. 이후 기준 개정과 무관하게 판정에 쓴다.
+              type: object
+              properties:
+                characteristics:
+                  type: array
+                  items: { $ref: '#/components/schemas/InspectionCharacteristic' }
+                workInstructions:
+                  type: array
+                  items: { type: string }
             status: { type: string, enum: [PLANNED, READY, IN_PROGRESS, COMPLETED, CANCELLED] }
             decision: { type: string, enum: [PENDING, PASS, FAIL, CONDITIONAL_ACCEPT] }
             measurements:
               type: array
               items: { $ref: '#/components/schemas/Measurement' }
             nonconformanceId: { type: string, format: uuid }
+            sampling:
+              description: Lot 생성 시 고정한 샘플링 계획. 완료 후 result 포함. 샘플링 미설정 기준이면 null.
+              oneOf:
+                - { $ref: '#/components/schemas/SamplingPlan' }
+                - { type: 'null' }
+            specification:
+              type: object
+              properties:
+                code: { type: string }
             version: { type: integer, minimum: 0 }
             companyCode: { type: string, maxLength: 32 }
       unevaluatedProperties: false
@@ -836,6 +2011,14 @@ components:
         additionalReferences:
           type: array
           items: { $ref: '#/components/schemas/ExternalReference' }
+        defectCodes:
+          type: array
+          maxItems: 10
+          uniqueItems: true
+          description: 활성 DEFECT 카탈로그 코드. 모르는 코드는 422.
+          items: { $ref: '#/components/schemas/CatalogCode' }
+        defectLocation: { $ref: '#/components/schemas/CatalogCode' }
+        quantity: { type: string, pattern: '^-?[0-9]+(?:\.[0-9]+)?$', description: 영향 수량 }
 
     CreateNonconformance:
       type: object
@@ -1025,6 +2208,863 @@ components:
               entityId: { type: string }
               summary: { type: string }
 
+    CreateTraceLink:
+      type: object
+      additionalProperties: false
+      required: [parent, child]
+      properties:
+        parent: { $ref: '#/components/schemas/ExternalReference' }
+        child: { $ref: '#/components/schemas/ExternalReference' }
+        quantity: { type: string, pattern: '^-?\d+(\.\d+)?$', description: Decimal 문자열 }
+        note: { type: string, maxLength: 1000 }
+
+    VoidTraceLink:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 1, maxLength: 1000 }
+
+    TraceLink:
+      type: object
+      required: [id, companyCode, parent, child, recordedBy, recordedAt]
+      properties:
+        id: { type: string, format: uuid }
+        companyCode: { type: string, maxLength: 32 }
+        parent: { $ref: '#/components/schemas/ExternalReference' }
+        child: { $ref: '#/components/schemas/ExternalReference' }
+        quantity: { type: [string, 'null'] }
+        note: { type: [string, 'null'] }
+        voidsLinkId: { type: [string, 'null'], format: uuid }
+        voidReason: { type: [string, 'null'] }
+        recordedBy: { type: string }
+        recordedAt: { type: string, format: date-time }
+
+    TraceNode:
+      type: object
+      required: [reference, depth, inspectionLots, nonconformances]
+      properties:
+        reference: { $ref: '#/components/schemas/ExternalReference' }
+        depth: { type: integer, minimum: 0 }
+        inspectionLots:
+          type: array
+          items:
+            type: object
+            required: [id, inspectionType, status, decision, inspectors]
+            properties:
+              id: { type: string, format: uuid }
+              inspectionType: { type: string }
+              status: { type: string }
+              decision: { type: string }
+              lotNo: { type: [string, 'null'] }
+              serialNo: { type: [string, 'null'] }
+              specificationRevision: { type: string }
+              inspectors: { type: array, items: { type: string } }
+              completedAt: { type: [string, 'null'], format: date-time }
+        nonconformances:
+          type: array
+          items:
+            type: object
+            required: [id, severity, status]
+            properties:
+              id: { type: string, format: uuid }
+              severity: { type: string }
+              status: { type: string }
+              description: { type: string }
+
+    TraceGraph:
+      type: object
+      required: [root, direction, maxDepth, truncated, nodes, links]
+      properties:
+        root: { $ref: '#/components/schemas/ExternalReference' }
+        direction: { type: string, enum: [backward, forward] }
+        maxDepth: { type: integer }
+        truncated: { type: boolean, description: 깊이 상한으로 잘린 연결이 있으면 true }
+        nodes: { type: array, items: { $ref: '#/components/schemas/TraceNode' } }
+        links: { type: array, items: { $ref: '#/components/schemas/TraceLink' } }
+
+    DocumentCategory:
+      type: string
+      enum: [SOP, WORK_INSTRUCTION, INSPECTION_STANDARD, FORM, MANUAL, OTHER]
+
+    DocumentStatus:
+      type: string
+      enum: [DRAFT, IN_REVIEW, APPROVED, EFFECTIVE, SUPERSEDED, OBSOLETE]
+
+    CreateDocument:
+      type: object
+      additionalProperties: false
+      required: [docNo, title, category, revision, changeSummary]
+      properties:
+        docNo: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' }
+        title: { type: string, minLength: 1, maxLength: 300 }
+        category: { $ref: '#/components/schemas/DocumentCategory' }
+        revision: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,15}$' }
+        changeSummary: { type: string, minLength: 1, maxLength: 2000 }
+
+    CreateDocumentVersion:
+      type: object
+      additionalProperties: false
+      required: [revision, changeSummary]
+      properties:
+        revision: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,15}$' }
+        changeSummary: { type: string, minLength: 1, maxLength: 2000 }
+
+    SignatureCommand:
+      type: object
+      additionalProperties: false
+      required: [comment]
+      properties:
+        comment: { type: string, minLength: 1, maxLength: 2000, description: 서명 의견 또는 폐지 사유 }
+
+    DocumentSignature:
+      type: object
+      required: [id, signerId, signerName, role, meaning, contentSha256, signedAt]
+      properties:
+        id: { type: string, format: uuid }
+        signerId: { type: string }
+        signerName: { type: string }
+        role: { type: string }
+        meaning: { type: string, enum: [AUTHORED, REVIEWED, CHANGES_REQUESTED, APPROVED, RELEASED, OBSOLETED] }
+        contentSha256: { type: string, description: 서명 시점 본문 파일 SHA-256 }
+        comment: { type: [string, 'null'] }
+        signedAt: { type: string, format: date-time }
+
+    DocumentVersion:
+      type: object
+      required: [id, documentId, revision, changeSummary, status, version, signatures]
+      properties:
+        id: { type: string, format: uuid }
+        documentId: { type: string, format: uuid }
+        revision: { type: string }
+        changeSummary: { type: string }
+        status: { $ref: '#/components/schemas/DocumentStatus' }
+        fileName: { type: [string, 'null'] }
+        fileMime: { type: [string, 'null'] }
+        fileSize: { type: [integer, 'null'] }
+        fileSha256: { type: [string, 'null'] }
+        uploadedBy: { type: [string, 'null'], description: 현장 역할 응답에서는 null }
+        authoredBy: { type: [string, 'null'], description: 현장 역할 응답에서는 null }
+        reviewedBy: { type: [string, 'null'] }
+        approvedBy: { type: [string, 'null'] }
+        releasedBy: { type: [string, 'null'] }
+        effectiveAt: { type: [string, 'null'], format: date-time }
+        supersededAt: { type: [string, 'null'], format: date-time }
+        obsoletedAt: { type: [string, 'null'], format: date-time }
+        version: { type: integer }
+        signatures: { type: array, items: { $ref: '#/components/schemas/DocumentSignature' } }
+
+    ControlledDocument:
+      type: object
+      required: [id, companyCode, docNo, title, category, versions]
+      properties:
+        id: { type: string, format: uuid }
+        companyCode: { type: string }
+        docNo: { type: string }
+        title: { type: string }
+        category: { $ref: '#/components/schemas/DocumentCategory' }
+        createdBy: { type: string }
+        effectiveRevision: { type: [string, 'null'], description: 현재 발효 개정 }
+        versions: { type: array, items: { $ref: '#/components/schemas/DocumentVersion' } }
+
+    CatalogCode: { type: string, pattern: '^[A-Z0-9][A-Z0-9_-]{0,63}$' }
+
+    DefectCatalogItem:
+      type: object
+      required: [id, companyCode, kind, code, name, active, version]
+      properties:
+        id: { type: string, format: uuid }
+        companyCode: { type: string }
+        kind: { type: string, enum: [DEFECT, LOCATION] }
+        code: { $ref: '#/components/schemas/CatalogCode' }
+        name: { type: string }
+        category: { type: [string, 'null'] }
+        active: { type: boolean }
+        version: { type: integer }
+
+    CreateDefectCatalogItem:
+      type: object
+      additionalProperties: false
+      required: [kind, code, name]
+      properties:
+        kind: { type: string, enum: [DEFECT, LOCATION] }
+        code: { $ref: '#/components/schemas/CatalogCode' }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        category: { type: string, maxLength: 64 }
+
+    BulkCreateNonconformances:
+      type: object
+      additionalProperties: false
+      required: [sourceType, severity, description, references]
+      properties:
+        sourceType: { type: string, enum: [INSPECTION, CLAIM, AUDIT, SUPPLIER, PROCESS, TREND] }
+        severity: { type: string, enum: [MINOR, MAJOR, CRITICAL] }
+        description: { type: string, minLength: 1, maxLength: 4000 }
+        inspectionLotId: { type: string, format: uuid }
+        defectCodes: { type: array, maxItems: 10, uniqueItems: true, items: { $ref: '#/components/schemas/CatalogCode' } }
+        defectLocation: { $ref: '#/components/schemas/CatalogCode' }
+        quantity: { type: string, pattern: '^-?[0-9]+(?:\.[0-9]+)?$', description: 대상별 영향 수량 }
+        references: { type: array, minItems: 1, maxItems: 200, items: { $ref: '#/components/schemas/ExternalReference' } }
+
+    NcrAttachment:
+      type: object
+      required: [id, nonconformanceId, fileName, fileMime, fileSize, fileSha256, uploadedBy, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        nonconformanceId: { type: string, format: uuid }
+        fileName: { type: string }
+        fileMime: { type: string }
+        fileSize: { type: integer }
+        fileSha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+        note: { type: [string, 'null'] }
+        uploadedBy: { type: string }
+        uploadedByName: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }
+
+    NcrPareto:
+      type: object
+      required: [groupBy, from, to, total, items]
+      properties:
+        groupBy: { type: string }
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time }
+        total: { type: integer, description: 기간 내 NCR 건수 }
+        items:
+          type: array
+          items:
+            type: object
+            required: [key, label, count, quantity, percent, cumulativePercent]
+            properties:
+              key: { type: string }
+              label: { type: string }
+              count: { type: integer }
+              quantity: { type: number }
+              percent: { type: number }
+              cumulativePercent: { type: number }
+
+    NcrTrend:
+      type: object
+      required: [bucket, from, to, total, points]
+      properties:
+        bucket: { type: string, enum: [day, week, month] }
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time }
+        total: { type: integer }
+        points:
+          type: array
+          items:
+            type: object
+            required: [bucket, count, quantity, bySeverity]
+            properties:
+              bucket: { type: string }
+              count: { type: integer }
+              quantity: { type: number }
+              bySeverity: { type: object, additionalProperties: { type: integer } }
+
+    SpcConfig:
+      type: object
+      additionalProperties: false
+      description: 수치 특성 전용. X̄-R은 같은 Lot 안 연속 측정 subgroupSize개를 부분군으로 본다. action=NCR이면 sourceType=TREND NCR을 Lot·특성당 1건 자동 발행, GATE면 미확인 신호가 Lot 완료를 막는다.
+      required: [enabled, chart, action]
+      properties:
+        enabled: { type: boolean }
+        chart: { type: string, enum: [IMR, XBAR_R] }
+        subgroupSize: { type: integer, minimum: 2, maximum: 10 }
+        action: { type: string, enum: [WARN, NCR, GATE] }
+        rules:
+          type: array
+          description: 판정할 Nelson 규칙 번호. 생략하면 1~8 전부.
+          minItems: 1
+          maxItems: 8
+          items: { type: integer, minimum: 1, maximum: 8 }
+    SpcCharacteristic:
+      type: object
+      required: [specificationId, specificationCode, revision, characteristicCode, name]
+      properties:
+        specificationId: { type: string, format: uuid }
+        specificationCode: { type: string }
+        revision: { type: string }
+        characteristicCode: { type: string }
+        name: { type: string }
+        unit: { type: [string, 'null'] }
+        lowerSpecLimit: { type: [string, 'null'] }
+        upperSpecLimit: { type: [string, 'null'] }
+        spc:
+          oneOf:
+            - { $ref: '#/components/schemas/SpcConfig' }
+            - { type: 'null' }
+    SpcLimits:
+      type: object
+      required: [center, ucl, lcl]
+      properties:
+        center: { type: number }
+        ucl: { type: number }
+        lcl: { type: number }
+    SpcCapability:
+      type: object
+      description: Cp·Cpk는 군내 σ(MR̄/d2 또는 R̄/d2), Pp·Ppk는 전체 표본 표준편차. 한쪽 규격만 있으면 Cp·Pp는 null.
+      properties:
+        n: { type: integer }
+        mean: { type: number }
+        sigmaWithin: { type: number }
+        sigmaOverall: { type: number }
+        cp: { type: [number, 'null'] }
+        cpk: { type: [number, 'null'] }
+        pp: { type: [number, 'null'] }
+        ppk: { type: [number, 'null'] }
+    SpcVariableChart:
+      type: object
+      required: [specificationCode, characteristicCode, chart, points]
+      properties:
+        specificationCode: { type: string }
+        revision: { type: string }
+        characteristicCode: { type: string }
+        name: { type: string }
+        unit: { type: [string, 'null'] }
+        chart: { type: string, enum: [IMR, XBAR_R] }
+        subgroupSize: { type: integer }
+        spcEnabled: { type: boolean }
+        action: { type: [string, 'null'], enum: [WARN, NCR, GATE, null] }
+        lowerSpecLimit: { type: [number, 'null'] }
+        upperSpecLimit: { type: [number, 'null'] }
+        minPoints: { type: integer }
+        rulesEvaluated: { type: boolean }
+        limits:
+          oneOf:
+            - { $ref: '#/components/schemas/SpcLimits' }
+            - { type: 'null' }
+        spreadLimits:
+          description: 이동범위(MR) 또는 범위(R) 관리도 한계
+          oneOf:
+            - { $ref: '#/components/schemas/SpcLimits' }
+            - { type: 'null' }
+        capability:
+          oneOf:
+            - { $ref: '#/components/schemas/SpcCapability' }
+            - { type: 'null' }
+        points:
+          type: array
+          items:
+            type: object
+            required: [index, value, measuredAt, inspectionLotId, measurementId, rules]
+            properties:
+              index: { type: integer }
+              value: { type: number, description: 개별값 또는 부분군 평균 }
+              spread: { type: [number, 'null'], description: 이동범위 또는 부분군 범위 }
+              measuredAt: { type: string, format: date-time }
+              inspectionLotId: { type: string, format: uuid }
+              measurementId: { type: string, format: uuid, description: 부분군이면 마지막 측정 }
+              rules: { type: array, items: { type: integer } }
+    SpcAttributeChart:
+      type: object
+      required: [specificationCode, type, bucket, center, points]
+      properties:
+        specificationCode: { type: string }
+        type: { type: string, enum: [P, NP, C, U] }
+        bucket: { type: string, enum: [day, week, month] }
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time }
+        lots: { type: integer }
+        center: { type: number }
+        points:
+          type: array
+          items:
+            type: object
+            required: [bucket, n, count, value, ucl, lcl, outOfControl]
+            properties:
+              bucket: { type: string }
+              n: { type: integer, description: 완료 Lot 수 }
+              count: { type: integer, description: 불합격 Lot 수(P·NP) 또는 NCR 수(C·U) }
+              value: { type: number }
+              ucl: { type: number }
+              lcl: { type: number }
+              outOfControl: { type: boolean }
+    SpcSignal:
+      type: object
+      required: [id, specificationCode, characteristicCode, inspectionLotId, measurementId, chart, rules, value, centerLine, ucl, lcl, action, status, version, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        companyCode: { type: string }
+        specificationCode: { type: string }
+        characteristicCode: { type: string }
+        inspectionLotId: { type: string, format: uuid }
+        measurementId: { type: string, format: uuid }
+        chart: { type: string, enum: [IMR, XBAR_R] }
+        rules: { type: array, items: { type: integer, minimum: 1, maximum: 8 } }
+        value: { type: number }
+        centerLine: { type: number }
+        ucl: { type: number }
+        lcl: { type: number }
+        action: { type: string, enum: [WARN, NCR, GATE] }
+        status: { type: string, enum: [OPEN, ACKNOWLEDGED] }
+        nonconformanceId: { type: [string, 'null'], format: uuid }
+        acknowledgedBy: { type: [string, 'null'] }
+        acknowledgedAt: { type: [string, 'null'], format: date-time }
+        acknowledgementNote: { type: [string, 'null'] }
+        version: { type: integer }
+        createdAt: { type: string, format: date-time }
+    AcknowledgeSpcSignal:
+      type: object
+      additionalProperties: false
+      required: [note]
+      properties:
+        note: { type: string, minLength: 1, maxLength: 2000 }
+    Aql:
+      type: string
+      description: 0.010~10만 지원(10 초과 열 미지원).
+      enum: ['0.010', '0.015', '0.025', '0.040', '0.065', '0.10', '0.15', '0.25', '0.40', '0.65', '1.0', '1.5', '2.5', '4.0', '6.5', '10']
+    SamplingConfig:
+      type: object
+      additionalProperties: false
+      description: KS Q ISO 2859-1 1회 샘플링. 부적합 수는 정정 원기록을 뺀 규격 이탈 측정 수 이상으로 신고한다(100항목당 부적합수 해석).
+      required: [scheme, level, aql]
+      properties:
+        scheme: { type: string, enum: [ISO2859_1] }
+        level: { type: string, enum: [S1, S2, S3, S4, I, II, III] }
+        aql: { $ref: '#/components/schemas/Aql' }
+        everyMinutes: { type: integer, minimum: 1, maximum: 10080, description: 순회·공정 검사 시간 주기 }
+        everyUnits: { type: integer, minimum: 1, maximum: 10000000, description: 순회·공정 검사 수량 주기 }
+    SamplingPlan:
+      type: object
+      required: [scheme, level, aql, severity, lotSize, codeLetter, planLetter, sampleSize, ac, re, fullInspection]
+      properties:
+        scheme: { type: string, enum: [ISO2859_1] }
+        level: { type: string }
+        aql: { type: string }
+        severity: { type: string, enum: [NORMAL, TIGHTENED, REDUCED] }
+        lotSize: { type: integer }
+        codeLetter: { type: string, description: 표 1 샘플 문자 }
+        planLetter: { type: string, description: 화살표를 따라 실제 사용한 계획의 문자 }
+        sampleSize: { type: integer, description: 검사할 수(Lot 크기 이하로 제한) }
+        ac: { type: integer }
+        re: { type: integer }
+        fullInspection: { type: boolean }
+        result:
+          type: object
+          description: Lot 완료 후에만 존재
+          properties:
+            inspected: { type: integer }
+            nonconforming: { type: integer }
+            accepted: { type: boolean }
+            switchingApplied: { type: boolean, description: Lot 계획의 엄격도가 완료 시점 상태와 같아 전환 규칙에 반영됐는지 }
+            severityAfter: { type: string, enum: [NORMAL, TIGHTENED, REDUCED, DISCONTINUED] }
+    SamplingState:
+      type: object
+      required: [id, specificationCode, severity, recent, consecutiveAccepted, switchingScore, tightenedRejected, version]
+      properties:
+        id: { type: string, format: uuid }
+        companyCode: { type: string }
+        specificationCode: { type: string }
+        severity: { type: string, enum: [NORMAL, TIGHTENED, REDUCED, DISCONTINUED] }
+        recent: { type: array, items: { type: boolean }, maxItems: 5, description: 보통 검사 최근 5 Lot 합격 여부 }
+        consecutiveAccepted: { type: integer }
+        switchingScore: { type: integer, description: 보통→수월한 전환 점수(30 이상이면 수동 전환 가능) }
+        tightenedRejected: { type: integer, description: 까다로운 검사 진입 후 불합격 누계(5면 검사 중지) }
+        version: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    SamplingTransition:
+      type: object
+      additionalProperties: false
+      required: [to, reason]
+      properties:
+        to: { type: string, enum: [NORMAL, TIGHTENED, REDUCED, DISCONTINUED] }
+        reason: { type: string, minLength: 1, maxLength: 2000 }
+    SamplingSchedule:
+      type: object
+      required: [specificationCode, due, dueByTime, dueByUnits]
+      properties:
+        specificationCode: { type: string }
+        everyMinutes: { type: [integer, 'null'] }
+        everyUnits: { type: [integer, 'null'] }
+        lastAt: { type: [string, 'null'], format: date-time }
+        nextDueAt: { type: [string, 'null'], format: date-time }
+        dueByTime: { type: boolean }
+        dueByUnits: { type: boolean }
+        due: { type: boolean }
+        unitsRemaining: { type: [integer, 'null'] }
+    Equipment:
+      type: object
+      required: [id, code, name, equipmentCategory, calibrationIntervalDays, status, usageCount, version]
+      properties:
+        id: { type: string, format: uuid }
+        companyCode: { type: string }
+        code: { type: string, pattern: '^[A-Z0-9][A-Z0-9_.-]{0,63}$' }
+        name: { type: string, maxLength: 200 }
+        equipmentCategory: { type: string, enum: [GAUGE, PRODUCTION, JIG, FIXTURE], description: 'P4b 구분. GAUGE만 교정 필수' }
+        maintenanceIntervalDays: { type: [integer, 'null'], minimum: 1, maximum: 3650, description: 예방보전 주기. 설정된 설비만 보전 게이트 적용 }
+        maintenanceResult: { type: [string, 'null'], enum: [PASS, FAIL, null], description: 유효 보전 결과(캐시) }
+        maintenanceDueAt: { type: [string, 'null'], format: date-time, description: 유효 보전 만료일(캐시) }
+        usageLimit: { type: [integer, 'null'], minimum: 1, maximum: 1000000, description: 사용 횟수 한도(지그·치공구 수명). null이면 무제한 }
+        usageCount: { type: integer, minimum: 0, description: 측정 1건 = 1회 사용 }
+        equipmentType: { type: [string, 'null'], maxLength: 64 }
+        location: { type: [string, 'null'], maxLength: 128 }
+        resolution: { type: [string, 'null'], description: 분해능(Type 1에서 공차 5% 이하 확인) }
+        calibrationIntervalDays: { type: integer, minimum: 0, maximum: 3650, description: GAUGE가 아니면 0 }
+        status: { type: string, enum: [ACTIVE, OUT_OF_SERVICE, RETIRED] }
+        calibrationResult: { type: [string, 'null'], enum: [PASS, ADJUSTED, FAIL, null], description: 유효 교정 결과(캐시) }
+        calibrationDueAt: { type: [string, 'null'], format: date-time, description: 유효 교정 만료일(캐시) }
+        createdBy: { type: string }
+        version: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    EquipmentDetail:
+      allOf:
+        - { $ref: '#/components/schemas/Equipment' }
+        - type: object
+          properties:
+            calibrations:
+              type: array
+              items: { $ref: '#/components/schemas/CalibrationRecord' }
+            maintenances:
+              type: array
+              maxItems: 200
+              description: 보전 기록 최근 200건(정정 계보 포함)
+              items: { $ref: '#/components/schemas/MaintenanceRecord' }
+            impact:
+              description: 현재 유효 교정이 FAIL일 때 그 영향 범위
+              oneOf:
+                - { $ref: '#/components/schemas/CalibrationImpact' }
+                - { type: 'null' }
+            failureImpacts:
+              type: array
+              maxItems: 20
+              description: 정정되지 않은 FAIL 기록별 영향 범위(최신 순). 재교정 합격 뒤에도 남는다.
+              items: { $ref: '#/components/schemas/CalibrationImpact' }
+    CreateEquipment:
+      type: object
+      additionalProperties: false
+      required: [code, name]
+      properties:
+        code: { type: string, pattern: '^[A-Z0-9][A-Z0-9_.-]{0,63}$' }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        equipmentCategory: { type: string, enum: [GAUGE, PRODUCTION, JIG, FIXTURE], description: '생략 시 GAUGE' }
+        equipmentType: { type: string, maxLength: 64 }
+        location: { type: string, maxLength: 128 }
+        resolution: { type: string, pattern: '^[0-9]{1,14}(?:\.[0-9]{1,10})?$' }
+        calibrationIntervalDays: { type: integer, minimum: 1, maximum: 3650, description: GAUGE에서 필수(없으면 422) }
+        maintenanceIntervalDays: { type: integer, minimum: 1, maximum: 3650 }
+        usageLimit: { type: integer, minimum: 1, maximum: 1000000 }
+    UpdateEquipment:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        equipmentType: { type: string, maxLength: 64 }
+        location: { type: string, maxLength: 128 }
+        resolution: { type: string, pattern: '^[0-9]{1,14}(?:\.[0-9]{1,10})?$' }
+        calibrationIntervalDays: { type: integer, minimum: 1, maximum: 3650, description: GAUGE만(그 외 422) }
+        maintenanceIntervalDays: { type: integer, minimum: 1, maximum: 3650, description: 다음 보전 기록의 만료일 계산부터 적용. 설정 즉시 보전 게이트 대상이 된다 }
+        usageLimit: { type: integer, minimum: 1, maximum: 1000000, description: 현재 usageCount 미만이면 422 }
+        status: { type: string, enum: [ACTIVE, OUT_OF_SERVICE, RETIRED] }
+        reason: { type: string, maxLength: 1000, description: 상태 변경 시 필수 }
+    MaintenanceRecord:
+      type: object
+      required: [id, equipmentId, maintainedAt, result, performedBy, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        equipmentId: { type: string, format: uuid }
+        maintainedAt: { type: string, format: date-time }
+        result: { type: string, enum: [PASS, FAIL] }
+        dueAt: { type: [string, 'null'], format: date-time }
+        note: { type: [string, 'null'], maxLength: 2000 }
+        performedBy: { type: string }
+        correctsRecordId: { type: [string, 'null'], format: uuid }
+        correctionReason: { type: [string, 'null'], maxLength: 1000 }
+        createdAt: { type: string, format: date-time }
+    CreateMaintenance:
+      type: object
+      additionalProperties: false
+      required: [maintainedAt, result]
+      dependentRequired:
+        correctsRecordId: [correctionReason]
+        correctionReason: [correctsRecordId]
+      properties:
+        maintainedAt: { type: string, format: date-time, description: 현재 + 5분 이후면 422 }
+        result: { type: string, enum: [PASS, FAIL] }
+        dueAt: { type: string, format: date-time, description: '생략 시 점검일 + 보전 주기. 점검일 + 주기 + 1일 초과·FAIL에 주면 422' }
+        note: { type: string, maxLength: 2000 }
+        correctsRecordId: { type: string, format: uuid }
+        correctionReason: { type: string, maxLength: 1000 }
+    CalibrationRecord:
+      type: object
+      required: [id, equipmentId, calibratedAt, result, performedBy, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        equipmentId: { type: string, format: uuid }
+        calibratedAt: { type: string, format: date-time }
+        result: { type: string, enum: [PASS, ADJUSTED, FAIL] }
+        dueAt: { type: [string, 'null'], format: date-time }
+        certificateReference:
+          oneOf:
+            - { $ref: '#/components/schemas/ExternalReference' }
+            - { type: 'null' }
+        note: { type: [string, 'null'], maxLength: 2000 }
+        performedBy: { type: string }
+        correctsRecordId: { type: [string, 'null'], format: uuid }
+        correctionReason: { type: [string, 'null'], maxLength: 1000 }
+        createdAt: { type: string, format: date-time }
+    CreateCalibration:
+      type: object
+      additionalProperties: false
+      required: [calibratedAt, result]
+      dependentRequired:
+        correctsRecordId: [correctionReason]
+        correctionReason: [correctsRecordId]
+      properties:
+        calibratedAt: { type: string, format: date-time, description: 현재 + 5분 이후면 422 }
+        result: { type: string, enum: [PASS, ADJUSTED, FAIL] }
+        dueAt: { type: string, format: date-time, description: '생략 시 교정일 + 교정 주기. 교정일 이전이거나 교정일 + 교정 주기 + 1일을 넘으면 422, FAIL에 주면 422' }
+        certificateReference: { $ref: '#/components/schemas/ExternalReference' }
+        note: { type: string, maxLength: 2000 }
+        correctsRecordId: { type: string, format: uuid }
+        correctionReason: { type: string, maxLength: 1000 }
+    CalibrationImpact:
+      type: object
+      description: 불합격 교정 영향 범위. since(직전 유효 PASS·ADJUSTED 교정일, 없으면 처음부터) 이상 until(다음 유효 합격 교정일, 없으면 현재) 미만에 측정 시각 또는 기록 시각이 있는, 이 계측기로 기록한 측정.
+      required: [recordId, failedAt, measurementCount, inspectionLotIds, truncated]
+      properties:
+        recordId: { type: string, format: uuid, description: FAIL 교정 기록 }
+        failedAt: { type: string, format: date-time }
+        since: { type: [string, 'null'], format: date-time }
+        until: { type: [string, 'null'], format: date-time }
+        measurementCount: { type: integer }
+        inspectionLotIds: { type: array, maxItems: 200, items: { type: string, format: uuid } }
+        truncated: { type: boolean }
+    CreateMsaStudy:
+      type: object
+      additionalProperties: false
+      required: [studyType, equipmentId]
+      properties:
+        studyType: { type: string, enum: [TYPE1, GRR] }
+        equipmentId: { type: string, format: uuid }
+        characteristicCode: { type: string, maxLength: 64 }
+        tolerance: { type: number, exclusiveMinimum: 0, description: USL − LSL. TYPE1 필수, GRR 선택(%Tolerance) }
+        reference: { type: number, description: TYPE1 기준 시편 참값 }
+        values: { type: array, minItems: 25, maxItems: 1000, items: { type: number }, description: TYPE1 반복 측정값 }
+        observations:
+          type: array
+          maxItems: 3000
+          description: GRR 균형 교차 설계(부품 ≥ 2, 평가자 ≥ 2, 반복 ≥ 2)
+          items:
+            type: object
+            additionalProperties: false
+            required: [part, operator, value]
+            properties:
+              part: { type: string, maxLength: 64 }
+              operator: { type: string, maxLength: 64 }
+              value: { type: number }
+    MsaStudySummary:
+      type: object
+      required: [id, equipmentId, studyType, verdict, createdBy, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        equipmentId: { type: string, format: uuid }
+        studyType: { type: string, enum: [TYPE1, GRR] }
+        characteristicCode: { type: [string, 'null'] }
+        verdict: { type: string, enum: [CAPABLE, NOT_CAPABLE, ACCEPTABLE, CONDITIONAL, UNACCEPTABLE] }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+    MsaStudy:
+      allOf:
+        - { $ref: '#/components/schemas/MsaStudySummary' }
+        - type: object
+          properties:
+            companyCode: { type: string }
+            input: { type: object, description: 제출 입력(감사 재현용) }
+            result:
+              type: object
+              description: TYPE1은 n·mean·stdDev·bias·cg·cgk·resolutionOk·capable, GRR은 anova(SS·MS·F·p·interactionPooled)·components(repeatability·reproducibility·operator·interaction·grr·part·total 각 variance·stdDev·contributionPct·studyVarPct·tolerancePct)·ndc·verdict
+    CreateComplaint:
+      type: object
+      additionalProperties: false
+      required: [complaintNo, customerCode, description, severity, receivedAt]
+      properties:
+        complaintNo: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' }
+        customerCode: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$', description: 고객 마스터는 CRM 소유 }
+        customerReference: { type: string, maxLength: 128 }
+        productId: { type: string, format: uuid }
+        lotNo: { type: string, maxLength: 128 }
+        defectCodes: { type: array, maxItems: 10, items: { type: string, pattern: '^(?!UNCODED$)[A-Z0-9][A-Z0-9_-]{0,63}$' } }
+        description: { type: string, minLength: 1, maxLength: 4000 }
+        quantity: { type: string, pattern: '^[0-9]{1,12}(?:\.[0-9]{1,6})?$' }
+        severity: { type: string, enum: [MINOR, MAJOR, CRITICAL] }
+        receivedAt: { type: string, format: date-time, description: 현재 + 5분 이후면 422 }
+        nonconformanceId: { type: string, format: uuid }
+    Complaint:
+      type: object
+      required: [id, companyCode, complaintNo, customerCode, description, severity, receivedAt, status, stages, version, createdBy, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        companyCode: { type: string }
+        complaintNo: { type: string }
+        customerCode: { type: string }
+        customerReference: { type: [string, 'null'] }
+        productId: { type: [string, 'null'], format: uuid }
+        lotNo: { type: [string, 'null'] }
+        defectCodes: { type: array, items: { type: string } }
+        description: { type: string }
+        quantity: { type: [string, 'null'] }
+        severity: { type: string, enum: [MINOR, MAJOR, CRITICAL] }
+        receivedAt: { type: string, format: date-time }
+        status: { type: string, enum: [OPEN, IN_PROGRESS, CLOSED] }
+        stages:
+          type: object
+          description: 완료된 8D 단계만. 키 D0~D8.
+          additionalProperties: { $ref: '#/components/schemas/EightDStageRecord' }
+        parentComplaintId: { type: [string, 'null'], format: uuid }
+        nonconformanceId: { type: [string, 'null'], format: uuid }
+        createdBy: { type: string }
+        closedAt: { type: [string, 'null'], format: date-time }
+        closedBy: { type: [string, 'null'] }
+        version: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    ComplaintSummary:
+      allOf:
+        - { $ref: '#/components/schemas/Complaint' }
+        - type: object
+          required: [current]
+          properties:
+            current:
+              type: object
+              required: [stage, dueAt, overdue]
+              properties:
+                stage: { type: [string, 'null'], enum: [D0, D1, D2, D3, D4, D5, D6, D7, D8, null] }
+                dueAt: { type: [string, 'null'], format: date-time }
+                overdue: { type: boolean }
+    ComplaintDetail:
+      allOf:
+        - { $ref: '#/components/schemas/Complaint' }
+        - type: object
+          required: [timeline, children]
+          properties:
+            timeline:
+              type: array
+              items:
+                type: object
+                required: [stage, name, dueAt, completed, overdue]
+                properties:
+                  stage: { type: string, enum: [D0, D1, D2, D3, D4, D5, D6, D7, D8] }
+                  name: { type: string }
+                  dueAt: { type: string, format: date-time, description: 접수일 + 단계 기한(D0~D3 1일, D4 10, D5 15, D6 30, D7 45, D8 60일) }
+                  completed:
+                    oneOf:
+                      - { $ref: '#/components/schemas/EightDStageRecord' }
+                      - { type: 'null' }
+                  overdue: { type: boolean, description: 완료 시각(미완료면 현재)이 기한을 넘음 }
+            children: { type: array, items: { $ref: '#/components/schemas/ComplaintBrief' } }
+            parent:
+              oneOf:
+                - { $ref: '#/components/schemas/ComplaintBrief' }
+                - { type: 'null' }
+    ComplaintBrief:
+      type: object
+      required: [id, complaintNo, customerCode, status, receivedAt]
+      properties:
+        id: { type: string, format: uuid }
+        complaintNo: { type: string }
+        customerCode: { type: string }
+        status: { type: string, enum: [OPEN, IN_PROGRESS, CLOSED] }
+        receivedAt: { type: string, format: date-time }
+    EightDStageRecord:
+      type: object
+      required: [summary, completedAt, completedBy]
+      properties:
+        summary: { type: string }
+        completedAt: { type: string, format: date-time }
+        completedBy: { type: string }
+    CreateScar:
+      type: object
+      additionalProperties: false
+      required: [scarNo, supplierCode, title, description, dueAt]
+      properties:
+        scarNo: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' }
+        supplierCode: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' }
+        title: { type: string, minLength: 1, maxLength: 300 }
+        description: { type: string, minLength: 1, maxLength: 4000 }
+        nonconformanceId: { type: string, format: uuid }
+        complaintId: { type: string, format: uuid }
+        dueAt: { type: string, format: date-time, description: 미래이고 1년 이내 }
+    ScarResponseInput:
+      type: object
+      additionalProperties: false
+      required: [containment, rootCause, correctiveAction]
+      properties:
+        containment: { type: string, minLength: 1, maxLength: 4000 }
+        rootCause: { type: string, minLength: 1, maxLength: 4000 }
+        correctiveAction: { type: string, minLength: 1, maxLength: 4000 }
+        preventiveAction: { type: string, maxLength: 4000 }
+    Scar:
+      type: object
+      required: [id, companyCode, scarNo, supplierCode, title, description, dueAt, status, responses, reviews, issuedBy, version, createdAt, overdue]
+      properties:
+        id: { type: string, format: uuid }
+        companyCode: { type: string }
+        scarNo: { type: string }
+        supplierCode: { type: string }
+        title: { type: string }
+        description: { type: string }
+        nonconformanceId: { type: [string, 'null'], format: uuid }
+        complaintId: { type: [string, 'null'], format: uuid }
+        dueAt: { type: string, format: date-time }
+        status: { type: string, enum: [ISSUED, RESPONDED, CLOSED] }
+        responses:
+          type: array
+          items:
+            type: object
+            required: [containment, rootCause, correctiveAction, respondedAt, enteredBy]
+            properties:
+              containment: { type: string }
+              rootCause: { type: string }
+              correctiveAction: { type: string }
+              preventiveAction: { type: string }
+              respondedAt: { type: string, format: date-time }
+              enteredBy: { type: string, description: 대리 입력한 사내 엔지니어 }
+        reviews:
+          type: array
+          items:
+            type: object
+            required: [result, comment, reviewedAt, reviewedBy]
+            properties:
+              result: { type: string, enum: [ACCEPTED, REJECTED] }
+              comment: { type: [string, 'null'] }
+              reviewedAt: { type: string, format: date-time }
+              reviewedBy: { type: string }
+        firstRespondedAt: { type: [string, 'null'], format: date-time }
+        issuedBy: { type: string }
+        closedAt: { type: [string, 'null'], format: date-time }
+        closedBy: { type: [string, 'null'] }
+        version: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        overdue: { type: boolean }
+    SupplierScorecard:
+      type: object
+      required: [from, to, suppliers]
+      properties:
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time }
+        suppliers:
+          type: array
+          items:
+            type: object
+            required: [supplierCode, receivedQty, nonconformingQty, lotsInspected, lotsRejected, scarsIssued, scarsDue, scarsOnTime, scarsClosed, ppm, scarOnTimeRate, scarClosureRate, grade]
+            properties:
+              supplierCode: { type: string }
+              receivedQty: { type: number }
+              nonconformingQty: { type: number }
+              lotsInspected: { type: integer }
+              lotsRejected: { type: integer }
+              scarsIssued: { type: integer }
+              scarsDue: { type: integer, description: 기한 내 응답률 분모(응답했거나 기한이 지난 SCAR) }
+              scarsOnTime: { type: integer }
+              scarsClosed: { type: integer }
+              ppm: { type: [number, 'null'] }
+              scarOnTimeRate: { type: [number, 'null'], description: 0~1 }
+              scarClosureRate: { type: [number, 'null'], description: 0~1 }
+              grade: { type: [string, 'null'], enum: [A, B, C, null] }
     ProblemDetails:
       type: object
       additionalProperties: true
