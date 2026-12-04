@@ -77,3 +77,52 @@
 - [x] MES 기준 헤더·좌측 메뉴·업무 캔버스·KPI 카드 적용.
 - [x] QMS 검사기준 SoD와 품질 현황 업무 흐름 유지 확인.
 - [x] 타입검사·빌드·로컬 화면 확인과 결과 기록.
+
+## 2026-09-10 G2 Web 확장 기획 (domains/core/g2-web)
+
+- [x] 01 SRS. 이해관계자·REQ-W-001~011·NFR·범위 제외 정의.
+- [x] 02 PRD/FS. F1~F8 기능 상세·예외·역할 매트릭스 정의.
+- [x] 03 IA. 포탈 메뉴 체계·화면 경로·URL 규약 정의.
+- [x] 04 와이어프레임. 핵심 7화면 레이아웃과 인터랙션 규칙.
+- [x] 05 UI 디자인 가이드. MES 룩앤필 기반 색상·타이포·컴포넌트 규칙.
+- [x] 06 개발 계획. W1~W7 수직 슬라이스·리스크·DoD.
+- [x] 07 테스트 계획. 수준별 케이스·결함 관리·판정 기준.
+- [x] 문서 상호 참조 정적 검증.
+- [x] 사용자 DEC-QMS-WEB-001~006 승인. 2026-09-11, `g2-web/g2-web-approval.md`.
+- [x] 승인 후 W1~W7 구현 착수.
+
+## 2026-09-11 신규 구축 계획 (포탈 연동 + 단독실행, DEC-QMS-WEB-007~013)
+
+- [x] Phase 0. `seed-qms-actors.sh` 5-actor 확장(DEC-QMS-WEB-006)과 승인 기록.
+- [x] Phase 1 구현. W1~W7 화면 18개 경로, typecheck·build 통과, Mock API 경유 화면 동작 확인.
+- [ ] Phase 1 실 백엔드 검증. Postgres·Keycloak 기동 환경에서 5-actor 시드 후 07-test-plan·E2E-QMS-001~006 Web 경로 재현. (2026-12-02 실 Keycloak 부분 유보, context-notes 참조)
+- [x] Phase 2 구현. `ax-qms-web` PKCE 클라이언트 시드·3-티어 SSO 인수·개별 재인증·Refresh·로그아웃·API azp 검증, Mock IdP로 6개 시나리오 통과.
+- [ ] Phase 2 실 Keycloak 검증. 시드 3종 실행 후 `AX_SSO_CLIENT=ax-qms-web check-sso-login.sh`, 포탈(:3010) 로그인 → QMS 무입력 진입, QMS API `OIDC_ALLOWED_AZP` 적용 확인. (2026-12-02 회사 네트워크 정책으로 유보, context-notes 참조)
+- [x] Phase 3. 바코드/QR + 제품 이력. TraceLink(외부 식별자 연결, append-only)·재귀 CTE 추적 API 3종·라벨 인쇄·스캔·Genealogy 화면, 실 PostgreSQL API E2E 12/12.
+- [ ] Phase 3 후속. 기존 상태전이 감사로그 공백 보완(별도 결정), 실 Keycloak·실 태블릿 카메라·라벨 프린터 실물 확인.
+- [x] Phase 4. 문서관리. ControlledDocument·DocumentVersion·DocumentSignature, 11 Operation, 3자 서명·SHA-256 결속·변조 감지·발효본 한정 노출, Web 목록·상세·Queue 연동, 실 PostgreSQL 문서 E2E 11/11, 보안 검토 반영.
+- [ ] Phase 5. 교정 관리 모듈(Equipment·CalibrationRecord·만기 감지).
+- [ ] Phase 6. 알림 디스패처(Slack·Telegram, Outbox 구독).
+- [ ] Phase 7. BI/SPC. 읽기전용 뷰 + `qms_readonly` 롤 + Metabase 구성.
+- [ ] Phase 8. 단독실행/데모 패키징(Mode B, docker-compose standalone 프로파일).
+- [ ] Phase 9. 모의감사 드릴(5분 역추적 3연속) + 독립 Evaluator 검수 의뢰.
+
+## 2026-11-05 개발계획 v2 (Opcenter 보완 + AI Agent + 운영 전환, DEC-QMS-WEB-014~024)
+
+- [x] `g2-web/08-roadmap-v2.md` 작성과 DEC-QMS-WEB-014~024 기록.
+- [x] P1 부적합 입력 고도화(불량 코드·첨부·Pareto·일괄 NCR). 보안 검토 반영 포함.
+- [x] P2 실시간 SPC(관리도·Nelson 규칙·Cpk·TREND NCR·품질 게이트).
+- [x] P3 샘플링(ISO 2859-1)·검사 주기. 까다로운·수월한 표 값 KS 원문 대조는 O4.
+- [x] P4 계측기·교정·MSA.
+- [x] P5 현장 작업자 화면. kiosk-e2e 2/2·태블릿 키보드 흐름·Web 빌드·리뷰. 보안 후속(유휴 타이머 범위·id_token_hint)은 O1.
+- [x] P4b 설비·지그·치공구(DEC-QMS-WEB-029). p4b-e2e 7/7·회귀 E2E 7종·리뷰 반영. 4-eyes 복구 정책 3건은 결정 대기(context-notes).
+- [x] P6 고객 불만·8D 단계·SCAR·협력사 평가(DEC-QMS-WEB-030, 계약 0.10.0-p6). API 11 Operation·Web 5화면, 단위 78/78·P6 E2E 10/10·회귀 통과, reviewer·security-reviewer 반영(2026-12-02). 화면 브라우저 확인 완료(2026-12-03).
+- [x] DEC-QMS-WEB-031 열람 범위·사용자명 표시, DEC-QMS-WEB-032 PLM 제품 마스터 연계(계약 0.11.0-ref, reference E2E 5/5, 2026-12-03). 실 PLM 서비스 계정은 PLM 요청 R1 대기.
+- [x] P7 내부감사 프로그램·통합 조치(DEC-QMS-WEB-033). API 16 Operation·Web 4화면+조치 패널(NCR·불만·SCAR·지적)+Queue 3종, 단위 81/81·P7 E2E 7/7·회귀 통과(2026-12-03). 계약 0.12.1-p7 반영, reviewer·security-reviewer 반영(검사원 본인 조치만·점검표-지적 정합·증빙 http(s)), 직무분리 확대(감사 판정·지적자 종결 불가·담당/완료자 취소 불가·담당자 검색 2자), 브라우저 확인 완료(2026-12-03).
+- [x] B-01 PLM 어댑터를 PLM 실제 계약으로 전환(DEC-QP-001, 계약 0.11.1-plm). 단위 83/83, reference E2E 5/5, 전 E2E 회귀 통과(2026-12-03).
+- [x] B-03 실 AX-PLM API 관통 7/7(`collab/qms-plm/tests/b03-e2e.mjs`). F-01 PLM 검색 project 범위 불일치 → REQ-QP-001 R9, QMS 검색 후보 project part 제외. 실 Keycloak은 B-02(B-PC).
+- [x] P8 PFMEA·관리계획·FAI 경량판(DEC-QMS-WEB-034). API 21 Operation(AIAG-VDA AP 서버 산정, 관리계획 특성⊆ACTIVE 검사기준 승인 검사, FAI 서버 판정)·Web 3화면, 단위 90/90·P8 E2E 12/12·p7·api 회귀 통과, 계약 0.13.0-p8, 브라우저 확인(2026-12-04). Web은 H-10 번들.
+- [x] P9 QMS AI-assistant(구 Copilot, DEC-QMS-WEB-035) 1차. API 4 Operation(상태·질의·본인 대화 목록·상세), 공급자 Codex CLI(read-only·ephemeral·빈 임시 폴더, env 제한)·mock, 역할별 열람 범위 기록 최대 20건 발췌, 전달 ref만 인용 인정, 질문·답변·인용 추가 전용 저장, 단위 99/99·P9 E2E 8/8·p8·p7·api 회귀, 계약 0.14.0-p9, 브라우저(비활성 화면) 확인(2026-12-04). Codex 실호출 미검증. Web은 H-10 번들.
+- [ ] P10 알림, P11 BI.
+- [ ] O1 하드닝, O2 패키징, O3 관측·백업, O4 검증, O5 전환.
+

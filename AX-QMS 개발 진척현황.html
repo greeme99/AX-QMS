@@ -1,0 +1,547 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>:root{color-scheme:light}body{margin:0;font-size:14px}img{max-width:100%}[hidden]{display:none!important}</style>
+</head>
+<body>
+<title>AX-QMS 개발 진척 현황</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<style>
+/* 레이아웃: 단일 컬럼 보고서. 상단 버전 바 → 요약 → 단계표 → 모듈 → 경쟁 비교 → 격차 → 이력. 표는 각자 가로 스크롤. */
+:root {
+  --bg: #f5f6f8; --surface: #ffffff; --ink: #18202c; --muted: #5b6678; --line: #dde1e8;
+  --accent: #1f5fbf; --accent-soft: #e6eefb;
+  --ok: #1d7a4a; --ok-soft: #e3f3ea; --warn: #9a6200; --warn-soft: #fbf0dc; --todo: #6b7586; --todo-soft: #eef0f3;
+  --fail: #b3261e; --fail-soft: #fbe6e4; --chg: #fff4c2;
+  --sans: "IBM Plex Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #11151c; --surface: #19202a; --ink: #e6eaf0; --muted: #9aa5b6; --line: #2b3441;
+  --accent: #7aa7f0; --accent-soft: #1e2c44;
+  --ok: #6fd19c; --ok-soft: #173326; --warn: #f0b45c; --warn-soft: #3a2c14; --todo: #9aa5b6; --todo-soft: #242c37;
+  --fail: #f28b82; --fail-soft: #3d1f1d; --chg: #3b3415; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #11151c; --surface: #19202a; --ink: #e6eaf0; --muted: #9aa5b6; --line: #2b3441;
+  --accent: #7aa7f0; --accent-soft: #1e2c44;
+  --ok: #6fd19c; --ok-soft: #173326; --warn: #f0b45c; --warn-soft: #3a2c14; --todo: #9aa5b6; --todo-soft: #242c37;
+  --fail: #f28b82; --fail-soft: #3d1f1d; --chg: #3b3415; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 14px; line-height: 1.55; }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 28px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 28px; }
+h1, h2, h3 { margin: 0; text-wrap: balance; font-weight: 600; }
+h1 { font-size: 1.75rem; letter-spacing: -0.01em; }
+h2 { font-size: 1.15rem; }
+p { margin: 0; }
+.eyebrow { font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.muted { color: var(--muted); }
+.num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+header.top { display: grid; gap: 14px; }
+.lede { color: var(--muted); max-width: 70ch; }
+.vbar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: end; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+.field { display: grid; gap: 4px; min-width: 0; }
+.field label { font-size: 0.75rem; color: var(--muted); font-weight: 600; }
+select, input, textarea, button { font: inherit; color: inherit; }
+select, input, textarea { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; min-width: 0; }
+textarea { resize: vertical; width: 100%; }
+button { cursor: pointer; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); padding: 6px 12px; font-weight: 500; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.spacer { flex: 1; }
+.status-line { font-size: 0.8rem; color: var(--muted); }
+section.block { display: grid; gap: 12px; }
+.block-head { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; justify-content: space-between; }
+.summary { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(0, 2fr); gap: 16px; }
+@media (max-width: 760px) { .summary { grid-template-columns: 1fr; } }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px; min-width: 0; }
+.big { font-family: var(--mono); font-size: 3rem; font-weight: 500; line-height: 1; font-variant-numeric: tabular-nums; }
+.big small { font-size: 1.2rem; color: var(--muted); }
+.delta { font-family: var(--mono); font-size: 0.85rem; font-weight: 500; }
+.delta.up { color: var(--ok); } .delta.down { color: var(--fail); } .delta.same { color: var(--muted); }
+.bars { display: grid; gap: 12px; }
+.bar-row { display: grid; grid-template-columns: 11rem 1fr 4.5rem; gap: 10px; align-items: center; }
+@media (max-width: 520px) { .bar-row { grid-template-columns: 1fr 4rem; } .bar-row .track { grid-column: 1 / -1; grid-row: 2; } }
+.track { height: 10px; border-radius: 5px; background: var(--todo-soft); overflow: hidden; display: flex; }
+.track i { display: block; height: 100%; }
+.track .d { background: var(--ok); } .track .p { background: var(--warn); }
+.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-top: 14px; }
+.metric { border-top: 1px solid var(--line); padding-top: 8px; display: grid; gap: 2px; }
+.metric b { font-family: var(--mono); font-size: 1.3rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+.metric span { font-size: 0.78rem; color: var(--muted); }
+.scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; vertical-align: top; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+th { font-size: 0.75rem; color: var(--muted); font-weight: 600; letter-spacing: 0.02em; background: var(--surface); white-space: nowrap; }
+tbody tr:last-child td { border-bottom: 0; }
+tr.group td { background: var(--bg); font-weight: 600; font-size: 0.8rem; color: var(--muted); letter-spacing: 0.03em; }
+tr.changed td { background: var(--chg); }
+.stage-id { font-family: var(--mono); font-weight: 500; white-space: nowrap; }
+.feat { color: var(--muted); font-size: 0.85rem; }
+.pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
+.pill.done { background: var(--ok-soft); color: var(--ok); }
+.pill.partial { background: var(--warn-soft); color: var(--warn); }
+.pill.doing { background: var(--accent-soft); color: var(--accent); }
+.pill.todo { background: var(--todo-soft); color: var(--todo); }
+.pill.next { background: var(--accent-soft); color: var(--accent); }
+.was { font-size: 0.72rem; color: var(--muted); display: block; margin-top: 3px; }
+.modules { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.module { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px; display: grid; gap: 8px; }
+.module .head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.module .head b { font-weight: 600; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.chip { font-family: var(--mono); font-size: 0.72rem; padding: 1px 6px; border-radius: 4px; }
+.chip.done { background: var(--ok-soft); color: var(--ok); } .chip.partial { background: var(--warn-soft); color: var(--warn); }
+.chip.todo, .chip.next, .chip.doing { background: var(--todo-soft); color: var(--todo); }
+.lvl { font-size: 1.05rem; line-height: 1; letter-spacing: 0.04em; white-space: nowrap; }
+.lvl-cell { text-align: center; }
+td.ax { background: var(--accent-soft); }
+.gap-neg { color: var(--fail); font-family: var(--mono); font-weight: 500; }
+.gap-zero { color: var(--muted); font-family: var(--mono); }
+.gap-pos { color: var(--ok); font-family: var(--mono); font-weight: 500; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.8rem; color: var(--muted); }
+.note { font-size: 0.8rem; color: var(--muted); max-width: 90ch; }
+.gaps { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+.gaps ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+.history { display: grid; gap: 10px; }
+.ver { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; display: grid; gap: 6px; }
+.ver.sel { border-color: var(--accent); }
+.ver .h { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.ver .h b { font-family: var(--mono); font-weight: 500; }
+.ver ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 0.88rem; }
+.empty { padding: 18px; border: 1px dashed var(--line); border-radius: 8px; color: var(--muted); background: var(--surface); }
+.draft-bar { position: sticky; bottom: 0; background: var(--surface); border: 1px solid var(--accent); border-radius: 8px; padding: 12px 14px; display: grid; gap: 10px; box-shadow: 0 -4px 16px rgba(0,0,0,0.08); padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+.draft-grid { display: grid; grid-template-columns: 8rem 10rem minmax(0, 1fr); gap: 10px; }
+@media (max-width: 640px) { .draft-grid { grid-template-columns: 1fr 1fr; } .draft-grid .wide { grid-column: 1 / -1; } }
+.draft-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.err { color: var(--fail); font-size: 0.85rem; }
+select.inline { padding: 2px 4px; font-size: 0.8rem; }
+@media (prefers-reduced-motion: no-preference) { .track i { transition: width .4s ease; } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="eyebrow">AX-QMS · 중견 전자 제품·부품 제조기업용 품질경영시스템</div>
+    <h1>AX-QMS 개발 진척 현황</h1>
+    <p class="lede">개발계획 v2(08-roadmap-v2) 전 단계 기준의 진척, 모듈·주요 기능별 구현 범위, 글로벌·국내 QMS 4종과의 구현 수준 차이를 버전별로 기록한다. 버전은 추가만 하고 덮어쓰지 않는다.</p>
+    <div class="vbar" id="vbar">
+      <div class="field"><label for="selVersion">보고 버전</label><select id="selVersion" disabled><option>불러오는 중</option></select></div>
+      <div class="field"><label for="selCompare">비교 기준</label><select id="selCompare" disabled><option value="">비교 안 함</option></select></div>
+      <div class="spacer"></div>
+      <span class="status-line" id="dbStatus">버전 기록을 불러오는 중입니다.</span>
+      <button id="btnDraft" type="button" hidden>새 버전 기록</button>
+    </div>
+  </header>
+
+  <section class="block" aria-labelledby="h-summary">
+    <div class="block-head"><h2 id="h-summary">종합 진척</h2><span class="muted" id="sumMeta"></span></div>
+    <div class="summary">
+      <div class="panel">
+        <div class="eyebrow">전체 진척률 (25개 단계)</div>
+        <div class="big" id="pctAll">—<small>%</small></div>
+        <div class="delta same" id="pctDelta"></div>
+        <p class="note" style="margin-top:10px">완료 1, 부분 완료 0.5, 미착수 0으로 계산한 단계 수 기준 단순 진척률이다(공수 가중치 없음).</p>
+      </div>
+      <div class="panel">
+        <div class="bars" id="bars"></div>
+        <div class="metrics" id="metrics"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="h-stages">
+    <div class="block-head"><h2 id="h-stages">개발 단계별 현황</h2><span class="legend"><span class="pill done">완료</span><span class="pill partial">부분 완료</span><span class="pill next">다음 착수</span><span class="pill todo">미착수</span></span></div>
+    <div class="scroll"><table>
+      <thead><tr><th>단계</th><th>모듈</th><th>주요 기능</th><th>완료 판정·증적</th><th>상태</th></tr></thead>
+      <tbody id="stageBody"></tbody>
+    </table></div>
+  </section>
+
+  <section class="block" aria-labelledby="h-modules">
+    <div class="block-head"><h2 id="h-modules">모듈별 현황</h2><span class="muted">모듈별 완료 단계 수 / 전체 단계 수</span></div>
+    <div class="modules" id="modules"></div>
+  </section>
+
+  <section class="block" aria-labelledby="h-compare">
+    <div class="block-head"><h2 id="h-compare">경쟁 솔루션 대비 구현 수준</h2>
+      <span class="legend"><span><span class="lvl">●●●</span> 표준 기능</span><span><span class="lvl">●●○</span> 부분·경량</span><span><span class="lvl">●○○</span> 연계·애드온·기초</span><span><span class="lvl">○○○</span> 없음</span></span></div>
+    <div class="scroll"><table>
+      <thead><tr><th>모듈</th><th>기능</th><th class="lvl-cell">Hexagon<br>ETQ Reliance</th><th class="lvl-cell">Siemens<br>Opcenter Quality</th><th class="lvl-cell">미라콤아이앤씨<br>Nexplat QMS</th><th class="lvl-cell">엑스엔솔루션<br>visual Quality</th><th class="lvl-cell">AX-QMS<br><span id="axVer"></span></th><th class="lvl-cell">격차<br>(최고 대비)</th><th>AX-QMS 현황·계획</th></tr></thead>
+      <tbody id="cmpBody"></tbody>
+    </table></div>
+    <p class="note">경쟁 제품 4종의 수준은 각 사의 공개 제품 소개 자료를 바탕으로 한 추정치다. 2026-12 기준으로 웹 재확인을 하지 않았으므로(네트워크 작업 보류) 도입 검토에 쓰기 전에 각 사의 최신 기능 목록과 견적 범위로 확인해야 한다. 모듈 구성은 버전·라이선스 패키지에 따라 다르다. AX-QMS 수준은 실 PostgreSQL E2E로 검증된 구현만 반영한다.</p>
+  </section>
+
+  <section class="block" aria-labelledby="h-gaps">
+    <div class="block-head"><h2 id="h-gaps">격차 요약</h2><span class="muted">경쟁 4종 최고 수준보다 낮은 기능</span></div>
+    <div class="gaps" id="gaps"></div>
+  </section>
+
+  <section class="block" aria-labelledby="h-history">
+    <div class="block-head"><h2 id="h-history">버전 이력</h2><span class="muted" id="histMeta"></span></div>
+    <div class="history" id="history"><div class="empty">버전 기록을 불러오는 중입니다.</div></div>
+  </section>
+
+  <div class="draft-bar" id="draftBar" hidden>
+    <div class="eyebrow">새 버전 기록 · 단계 상태와 AX-QMS 수준을 표에서 바꾼 뒤 저장한다</div>
+    <div class="draft-grid">
+      <div class="field"><label for="dVersion">버전</label><input id="dVersion" placeholder="v1.2"></div>
+      <div class="field"><label for="dDate">기준일</label><input id="dDate" type="date"></div>
+      <div class="field wide"><label for="dTitle">제목</label><input id="dTitle" placeholder="P6 고객 불만·8D 완료"></div>
+      <div class="field wide" style="grid-column:1/-1"><label for="dNotes">변경 내용 (한 줄에 하나)</label><textarea id="dNotes" rows="3"></textarea></div>
+    </div>
+    <div class="draft-actions"><button class="primary" id="btnSave" type="button">버전 저장</button><button id="btnCancel" type="button">취소</button><span class="err" id="draftErr" role="alert"></span></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const STATUS = { done: "완료", partial: "부분 완료", doing: "진행 중", next: "다음 착수", todo: "미착수" };
+  const SCORE = { done: 1, partial: 0.5, doing: 0.5, next: 0, todo: 0 };
+  const GROUPS = [
+    { id: "base", name: "기반 구축 (G0~Phase 4)" },
+    { id: "v2", name: "개발계획 v2 기능 (P1~P13)" },
+    { id: "ops", name: "운영 전환 (O1~O5)" },
+  ];
+  // 단계 정의(08-roadmap-v2, checklist.md). 상태는 버전 기록에서 온다.
+  const STAGES = [
+    ["base", "G0", "플랫폼", "도메인 범위·Context Map·OpenAPI·이벤트 계약, DEC-QMS-001~013", "독립 Evaluator 검수, ADR-019 편입"],
+    ["base", "G1", "플랫폼", "QMS 전용 Prisma·OIDC·RFC 9457 오류·멱등성·감사로그·Outbox/Inbox·Health", "타입체크·단위 테스트·빌드"],
+    ["base", "G2", "검사·부적합", "검사기준(SoD 작성·검토·승인)·검사 Lot·측정·자동 판정·NCR·CAPA·추적 연결", "api-e2e 12/12 (실 PostgreSQL·OIDC)"],
+    ["base", "Phase 1", "검사·부적합", "품질 Workbench Web 18개 화면(W1~W7), Queue·Board, MES 룩앤필", "화면 구현·빌드 완료, 실 Keycloak 5-actor 경로 재현은 대기"],
+    ["base", "Phase 2", "플랫폼", "포탈 SSO 3-티어(PKCE·SSO 인수·개별 재인증·Refresh·로그아웃·azp 검증)", "Mock IdP 6개 시나리오, 실 Keycloak 검증은 대기"],
+    ["base", "Phase 3", "추적성", "바코드·QR, TraceLink(append-only), 재귀 CTE 역·순추적, 라벨 인쇄, Genealogy 화면", "실 PostgreSQL E2E 12/12"],
+    ["base", "Phase 4", "문서·교육", "관리문서 제·개정, 작성·검토·승인 3자 서명, SHA-256 결속·변조 감지, 발효본 한정 노출", "document-e2e 11/11, 보안 검토 반영"],
+    ["v2", "P1", "검사·부적합", "불량 유형·위치 코드 카탈로그, NCR 첨부(SHA-256), Pareto·추세, 스캔 기반 일괄 NCR", "defect-e2e 8, 보안 검토 반영"],
+    ["v2", "P2", "SPC·샘플링", "실시간 관리도 X̄-R·I-MR·p·np·c·u, Nelson 8규칙, Cp·Cpk·Pp·Ppk, TREND NCR, 품질 게이트", "spc-e2e 11, 통계 기준값 대조"],
+    ["v2", "P3", "SPC·샘플링", "KS Q ISO 2859-1 샘플 문자·AQL, 보통·까다로운·수월한 전환, 검사 주기", "sampling-e2e 7 (표 원문 대조는 O4)"],
+    ["v2", "P4", "계측·설비", "계측기 마스터, 교정 기록 정정 계보, 만기·불합격 측정 차단 422, MSA Type 1·Gage R&R", "metrology-e2e 8, AIAG 예제 %GRR 대조"],
+    ["v2", "P5", "현장", "사원증 세션 바인딩, 작업장별 검사 큐, 특성 1건씩 입력·규격 색상, SPC 미니뷰, 작업표준 보기", "kiosk-e2e 2, 태블릿 키보드·스캐너 흐름, Web 빌드·리뷰"],
+    ["v2", "P4b", "계측·설비", "설비 구분(계측기·생산설비·지그·치공구), 예방보전 기록·정정 4-eyes, 사용 수명 한도 차단", "p4b-e2e 7, 회귀 E2E 7종, 리뷰 반영"],
+    ["v2", "P6", "고객·협력사", "고객 불만 접수·D0~D8 단계 기한, 다건 묶기, SCAR·협력사 응답, 협력사 평가표(PPM·납기·종결율)", "8D 기한 초과 표시, SCAR SoD, 평가표 집계 E2E"],
+    ["v2", "P7", "감사·품질계획", "내부감사 계획·점검표(ISO 9001·IATF 16949·VDA 6.3)·지적사항, 통합 조치(NCR·CAPA·감사·불만·SCAR)", "지적→조치→종결 E2E, Queue 통합"],
+    ["v2", "P8", "감사·품질계획", "PFMEA(S·O·D, AP)→관리계획→검사기준 특성 연결, 초도품 검사(FAI)", "관리계획 특성 ⊆ 검사기준 무결성 테스트"],
+    ["v2", "P9", "AI·알림·BI", "QMS Copilot: 권한 상속 읽기 도구, NCR 코드 추천·8D·CAPA 원인 초안, SPC 해석, 기록 인용, 대화 감사로그", "권한 밖 데이터 0건, 쓰기 도구 0건, 인용 무결성"],
+    ["v2", "P10", "AI·알림·BI", "Outbox 구독 Slack·Telegram 발송·이력·재시도", "실패 재시도·중복 발송 0건"],
+    ["v2", "P11", "AI·알림·BI", "읽기 전용 뷰 v_*·qms_readonly 롤, Metabase 대시보드", "원본 테이블 접근 거부 테스트"],
+    ["v2", "P12", "신뢰성", "ORT·환경·수명 시험 계획, 시험 결과·고장 기록, 불합격→NCR, 고장 모드 Pareto", "주기 도래 표시, 불합격→NCR E2E"],
+    ["v2", "P13", "문서·교육", "역할·작업장별 필수 교육, 문서 개정 연동 재교육, 자격 만료 시 검사 차단 옵션", "개정→재교육 대상 생성, 자격 만료 차단 E2E"],
+    ["ops", "O1", "플랫폼", "상태전이 오류 409 정정, 상태전이 감사로그 공백, Idempotency actor 범위, prisma migrate 기준선, 키오스크 보안 후속", "회귀 전체 통과, 감사로그 누락 0건"],
+    ["ops", "O2", "플랫폼", "Mode A(포탈)·Mode B(단독) docker-compose, 환경변수 표, 비밀값 외부 주입", "compose 정적 검증, 기동 재현"],
+    ["ops", "O3", "플랫폼", "readiness·구조화 로그·요청 ID, pg_dump 백업·복구 리허설", "복구 후 E2E 재통과"],
+    ["ops", "O4", "플랫폼", "모의감사 드릴(5분 역추적 3연속), UAT, 독립 Evaluator, 동시성 부하 테스트", "드릴 3/3, 지적 반영"],
+    ["ops", "O5", "플랫폼", "Go-live 체크리스트, 데이터 이관, 롤백 계획, 하이퍼케어 2주", "체크리스트 전 항목 판정"],
+  ].map(([group, id, module, features, criteria]) => ({ group, id, module, features, criteria }));
+  const MODULE_ORDER = ["검사·부적합", "SPC·샘플링", "계측·설비", "현장", "추적성", "문서·교육", "고객·협력사", "감사·품질계획", "신뢰성", "AI·알림·BI", "플랫폼"];
+
+  // 경쟁 4종 수준(0~3): ETQ, Siemens, 미라콤, 엑스엔. 공개 자료 기반 추정. AX-QMS 수준은 버전 기록에서 온다.
+  const FEATURES = [
+    ["doc", "문서·교육", "문서관리(제·개정·전자서명·배포 통제)", [3, 2, 2, 3], "Phase 4. 3자 서명·SHA-256 변조 감지. Siemens는 Teamcenter 연계 비중이 큼"],
+    ["training", "문서·교육", "교육·자격 관리", [3, 1, 1, 2], "P13 계획. 문서 개정 연동 재교육·자격 만료 차단"],
+    ["inspection", "검사·부적합", "수입·공정·출하 검사(검사기준·Lot·자동 판정)", [1, 3, 3, 3], "G2. 검사기준 SoD 3-actor 승인"],
+    ["sampling", "SPC·샘플링", "샘플링 검사(ISO 2859-1 AQL·전환 규칙)", [1, 3, 3, 3], "P3. 표 값 KS 원문 대조는 O4"],
+    ["spc", "SPC·샘플링", "실시간 SPC(관리도·Nelson 규칙·공정능력)", [2, 3, 3, 3], "P2. 이상 신호 TREND NCR·품질 게이트"],
+    ["ncr", "검사·부적합", "부적합(NCR)·불량 코드·Pareto", [3, 3, 3, 3], "P1. 첨부 변조 감지·일괄 NCR"],
+    ["capa", "검사·부적합", "CAPA·8D", [3, 3, 2, 3], "CAPA·8D 화면 구현. 8D 단계 기한·다건 묶기는 P6"],
+    ["complaint", "고객·협력사", "고객 불만·클레임", [3, 3, 3, 3], "P6 계획"],
+    ["supplier", "고객·협력사", "협력사 품질(SCAR·평가표)", [3, 3, 2, 3], "P6 계획"],
+    ["audit", "감사·품질계획", "내부감사 프로그램·지적 조치", [3, 3, 1, 2], "감사 대응 역추적 조회만 있음. 감사 프로그램은 P7"],
+    ["calibration", "계측·설비", "계측기 교정·MSA(Gage R&R)", [2, 3, 2, 3], "P4. 불합격 교정 영향 범위 추적"],
+    ["maintenance", "계측·설비", "설비 예방보전·지그 수명", [2, 1, 2, 1], "P4b 경량판. 보전 주기·수명 게이트, 보전 작업지시는 범위 외(설비관리 시스템 연계)"],
+    ["fmea", "감사·품질계획", "PFMEA·관리계획", [3, 3, 1, 2], "P8 계획"],
+    ["apqp", "감사·품질계획", "APQP·PPAP·초도품(FAI)", [3, 3, 1, 2], "P8에서 FAI 경량판만. APQP·PPAP 전체는 로드맵 외"],
+    ["trace", "추적성", "제품 추적성(역·순추적·Genealogy)", [1, 2, 3, 2], "Phase 3. 부품 200종 역추적 응답 시간 검증"],
+    ["kiosk", "현장", "현장 작업자 화면(태블릿·스캐너)", [1, 3, 3, 2], "P5. 키보드·스캐너만으로 검사 완료"],
+    ["reliability", "신뢰성", "신뢰성 시험(ORT·환경·수명)", [1, 1, 3, 2], "P12 계획"],
+    ["change", "감사·품질계획", "변경관리(4M·ECN)", [3, 2, 2, 3], "로드맵 외. PLM·MES 변경 이벤트 소비로 검토 필요"],
+    ["copq", "AI·알림·BI", "품질비용(COPQ)", [2, 1, 2, 3], "로드맵 외. P11 BI에서 NCR·클레임 비용 집계로 검토"],
+    ["notify", "AI·알림·BI", "알림·에스컬레이션", [3, 3, 3, 3], "P10 계획"],
+    ["bi", "AI·알림·BI", "대시보드·BI", [3, 3, 3, 3], "KPI 카드·Pareto 화면 수준. 대시보드는 P11"],
+    ["ai", "AI·알림·BI", "AI 지원(초안·추천·질의)", [2, 2, 1, 1], "P9 계획. 권한 상속 읽기 전용·초안 한정"],
+    ["compliance", "플랫폼", "SSO·직무분리·감사로그(전자기록)", [3, 3, 2, 2], "G1·Phase 2. 모든 쓰기에 감사로그·멱등성·버전 충돌 409"],
+    ["integration", "플랫폼", "ERP·MES·PLM 연계", [2, 3, 3, 2], "Outbox 이벤트 9종 계약·Archive. 소비자 배선은 Wave 4"],
+  ].map(([id, module, name, rivals, note]) => ({ id, module, name, rivals, note }));
+  const RIVALS = ["Hexagon ETQ Reliance", "Siemens Opcenter Quality", "미라콤 Nexplat QMS", "엑스엔 visual Quality"];
+  const METRICS = [
+    ["e2eCases", "실 DB E2E 케이스"], ["e2eSuites", "E2E 스위트"], ["unitTests", "단위 테스트(API+Web)"],
+    ["models", "데이터 모델"], ["apiRoutes", "API 엔드포인트"], ["webScreens", "Web 화면"],
+  ];
+
+  // 기준 버전: 근거 문서(checklist.md·context-notes.md)로 확인된 기록. 페이지와 함께 고정되며, 이후 버전은 저장소(snapshots)에 추가된다.
+  const COMMON = { doc: 3, training: 0, inspection: 3, sampling: 3, spc: 3, ncr: 3, capa: 2, complaint: 0, supplier: 0, audit: 1, calibration: 3, fmea: 0, apqp: 0, trace: 3, reliability: 0, change: 0, copq: 0, notify: 0, bi: 1, ai: 0, compliance: 3, integration: 2 };
+  const BASE_STAGES = { G0: "done", G1: "done", G2: "done", "Phase 1": "partial", "Phase 2": "partial", "Phase 3": "done", "Phase 4": "done", P1: "done", P2: "done", P3: "done", P4: "done" };
+  const BASELINE = [
+    { id: "v1-0", baseline: true, version: "v1.0", date: "2026-11-05", title: "개발계획 v2 수립 · P1~P4 완료",
+      summary: "Opcenter 비교 보완 제안을 반영한 개발계획 v2(DEC-QMS-WEB-014~024) 수립 시점. 기반 구축과 P1~P4 구현·E2E·보안 검토 완료.",
+      notes: ["08-roadmap-v2 작성, P1~P13·O1~O5 순서 확정", "P1 부적합 입력 고도화, P2 실시간 SPC, P3 샘플링, P4 계측기·교정·MSA 완료", "Phase 1 Web·Phase 2 SSO는 실 Keycloak 검증 대기"],
+      stages: { ...BASE_STAGES }, next: "P5", features: { ...COMMON, maintenance: 0, kiosk: 1 },
+      metrics: { e2eCases: 57, e2eSuites: 6, models: 21, apiRoutes: 75, webScreens: 28 } },
+    { id: "v1-1", baseline: true, version: "v1.1", date: "2026-12-01", title: "P5 현장 화면 · P4b 설비·지그 완료",
+      summary: "현장 작업자 키오스크와 설비·지그·치공구 관리를 완료하고 reviewer·security-reviewer 지적을 반영했다. 다음 착수는 P6.",
+      notes: ["P5 키오스크: kiosk-e2e 2/2, Web 프로덕션 빌드, 리뷰 완료", "P4b 설비 구분·예방보전·사용 수명: p4b-e2e 7/7", "리뷰 반영: 계측기 필수 특성 GAUGE 한정, 보전 정정 순서 검사, 보전 만료일 상한, 한도 < 사용 횟수 422", "회귀 E2E 7종 전체 통과(로컬 PostgreSQL 17·OIDC 모드)", "결정 대기: FAIL 후 새 PASS의 4-eyes, FAIL→FAIL 정정 체인, 한도 상향 사유"],
+      stages: { ...BASE_STAGES, P5: "done", P4b: "done" }, next: "P6", features: { ...COMMON, maintenance: 2, kiosk: 3 },
+      metrics: { e2eCases: 66, e2eSuites: 8, unitTests: 83, models: 22, apiRoutes: 76, webScreens: 30, contract: "0.9.0-p4b" } },
+  ];
+
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
+  const dots = (n) => "●".repeat(n) + "○".repeat(3 - n);
+
+  let db = null, canWrite = false, snapshots = [], currentId = "", compareId = "", draft = null, saving = false;
+
+  const byId = (id) => snapshots.find((s) => s.id === id) || null;
+  const stageStatus = (snap, id) => (snap?.stages?.[id]) || "todo";
+  const axLevel = (snap, id) => { const v = snap?.features?.[id]; return Number.isInteger(v) && v >= 0 && v <= 3 ? v : 0; };
+  const view = () => draft || byId(currentId);
+  const progress = (snap, group) => {
+    const list = STAGES.filter((s) => !group || s.group === group);
+    const done = list.filter((s) => stageStatus(snap, s.id) === "done").length;
+    const partial = list.filter((s) => ["partial", "doing"].includes(stageStatus(snap, s.id))).length;
+    return { total: list.length, done, partial, pct: Math.round(((done + partial * 0.5) / list.length) * 1000) / 10 };
+  };
+
+  function deltaText(now, before, unit = "") {
+    if (before === undefined || before === null || now === undefined || now === null) return { text: "", cls: "same" };
+    const d = Math.round((now - before) * 10) / 10;
+    if (d === 0) return { text: "변동 없음", cls: "same" };
+    return { text: `${d > 0 ? "+" : ""}${d}${unit}`, cls: d > 0 ? "up" : "down" };
+  }
+
+  function renderControls() {
+    const sv = $("selVersion"), sc = $("selCompare");
+    sv.replaceChildren(); sc.replaceChildren(new Option("비교 안 함", ""));
+    if (!snapshots.length) { sv.append(new Option("버전 없음", "")); sv.disabled = sc.disabled = true; return; }
+    for (const s of snapshots) {
+      const label = `${s.version} · ${s.date}`;
+      sv.append(new Option(label, s.id)); sc.append(new Option(label, s.id));
+    }
+    sv.value = currentId; sc.value = compareId; sv.disabled = sc.disabled = Boolean(draft);
+    $("btnDraft").hidden = !canWrite || Boolean(draft);
+  }
+
+  function renderSummary() {
+    const snap = view(), base = draft ? byId(currentId) : byId(compareId);
+    const all = progress(snap), allBase = base ? progress(base) : null;
+    $("pctAll").replaceChildren(document.createTextNode(snap ? String(all.pct) : "—"), el("small", "", "%"));
+    const d = deltaText(snap ? all.pct : null, allBase?.pct, "%p");
+    $("pctDelta").className = `delta ${d.cls}`;
+    $("pctDelta").textContent = d.text ? `${draft ? "현재 버전" : base.version} 대비 ${d.text}` : "";
+    $("sumMeta").textContent = snap ? `${draft ? "작성 중인 새 버전" : snap.version} · 기준일 ${draft ? $("dDate").value || "-" : snap.date}` : "";
+    const bars = $("bars"); bars.replaceChildren();
+    for (const g of GROUPS) {
+      const p = progress(snap, g.id), pb = base ? progress(base, g.id) : null;
+      const row = el("div", "bar-row");
+      row.append(el("span", "", g.name));
+      const track = el("div", "track"); track.setAttribute("role", "img"); track.setAttribute("aria-label", `${g.name} 완료 ${p.done}, 부분 ${p.partial}, 전체 ${p.total}`);
+      const di = el("i", "d"); di.style.width = `${(p.done / p.total) * 100}%`;
+      const pi = el("i", "p"); pi.style.width = `${(p.partial / p.total) * 100}%`;
+      track.append(di, pi);
+      const right = el("span", "num", `${p.done}/${p.total}`);
+      if (pb && pb.done !== p.done) right.append(el("span", "delta up", ` +${p.done - pb.done}`));
+      row.append(track, right); bars.append(row);
+    }
+    const m = $("metrics"); m.replaceChildren();
+    for (const [key, label] of METRICS) {
+      const v = snap?.metrics?.[key], bv = base?.metrics?.[key];
+      const box = el("div", "metric");
+      const b = el("b", "", v ?? "—");
+      const dd = deltaText(v, bv);
+      if (dd.text && dd.cls !== "same") b.append(el("span", `delta ${dd.cls}`, ` ${dd.text}`));
+      box.append(b, el("span", "", label)); m.append(box);
+    }
+    if (snap?.metrics?.contract) { const box = el("div", "metric"); box.append(el("b", "", snap.metrics.contract), el("span", "", "OpenAPI 계약 버전")); m.append(box); }
+  }
+
+  function statusCell(stage, snap, base) {
+    const td = el("td");
+    const st = stageStatus(snap, stage.id);
+    if (draft) {
+      const sel = el("select", "inline"); sel.id = `st-${stage.id}`; sel.setAttribute("aria-label", `${stage.id} 상태`);
+      for (const [k, v] of Object.entries(STATUS)) sel.append(new Option(v, k));
+      sel.value = st;
+      sel.addEventListener("change", () => { draft.stages[stage.id] = sel.value; renderAll(); });
+      td.append(sel);
+    } else {
+      const shown = st === "todo" && snap?.next === stage.id ? "next" : st;
+      td.append(el("span", `pill ${shown}`, STATUS[shown]));
+    }
+    if (base && stageStatus(base, stage.id) !== st) td.append(el("span", "was", `이전: ${STATUS[stageStatus(base, stage.id)]}`));
+    return td;
+  }
+
+  function renderStages() {
+    const snap = view(), base = draft ? byId(currentId) : byId(compareId);
+    const body = $("stageBody"); body.replaceChildren();
+    for (const g of GROUPS) {
+      const gr = el("tr", "group"); const gtd = el("td", "", g.name); gtd.colSpan = 5; gr.append(gtd); body.append(gr);
+      for (const s of STAGES.filter((x) => x.group === g.id)) {
+        const tr = el("tr", base && stageStatus(base, s.id) !== stageStatus(snap, s.id) ? "changed" : "");
+        tr.append(el("td", "stage-id", s.id), el("td", "", s.module), el("td", "feat", s.features), el("td", "feat", s.criteria), statusCell(s, snap, base));
+        body.append(tr);
+      }
+    }
+  }
+
+  function renderModules() {
+    const snap = view(), box = $("modules"); box.replaceChildren();
+    for (const mod of MODULE_ORDER) {
+      const list = STAGES.filter((s) => s.module === mod);
+      const done = list.filter((s) => stageStatus(snap, s.id) === "done").length;
+      const card = el("div", "module");
+      const head = el("div", "head"); head.append(el("b", "", mod), el("span", "num muted", `${done}/${list.length}`));
+      const track = el("div", "track"); const di = el("i", "d"); di.style.width = `${(done / list.length) * 100}%`;
+      const pi = el("i", "p"); pi.style.width = `${(list.filter((s) => ["partial", "doing"].includes(stageStatus(snap, s.id))).length / list.length) * 100}%`;
+      track.append(di, pi);
+      const chips = el("div", "chips");
+      for (const s of list) chips.append(el("span", `chip ${stageStatus(snap, s.id)}`, s.id));
+      card.append(head, track, chips); box.append(card);
+    }
+  }
+
+  function renderCompare() {
+    const snap = view(), base = draft ? byId(currentId) : byId(compareId);
+    $("axVer").textContent = draft ? "(작성 중)" : snap ? snap.version : "";
+    const body = $("cmpBody"); body.replaceChildren();
+    for (const mod of MODULE_ORDER) {
+      const rows = FEATURES.filter((f) => f.module === mod);
+      rows.forEach((f, i) => {
+        const ax = axLevel(snap, f.id), best = Math.max(...f.rivals), gap = ax - best;
+        const changed = base && axLevel(base, f.id) !== ax;
+        const tr = el("tr", changed ? "changed" : "");
+        const mtd = el("td", "", i === 0 ? mod : ""); if (i === 0) mtd.style.fontWeight = "600";
+        tr.append(mtd, el("td", "", f.name));
+        f.rivals.forEach((lv, k) => { const td = el("td", "lvl-cell"); const s = el("span", "lvl", dots(lv)); s.setAttribute("aria-label", `${RIVALS[k]} ${lv}단계`); td.append(s); tr.append(td); });
+        const axTd = el("td", "lvl-cell ax");
+        if (draft) {
+          const sel = el("select", "inline"); sel.id = `ax-${f.id}`; sel.setAttribute("aria-label", `${f.name} AX-QMS 수준`);
+          [0, 1, 2, 3].forEach((n) => sel.append(new Option(dots(n), String(n))));
+          sel.value = String(ax);
+          sel.addEventListener("change", () => { draft.features[f.id] = Number(sel.value); renderAll(); });
+          axTd.append(sel);
+        } else axTd.append(el("span", "lvl", snap ? dots(ax) : "—"));
+        if (changed) axTd.append(el("span", "was", `이전 ${dots(axLevel(base, f.id))}`));
+        const gtd = el("td", "lvl-cell", snap ? (gap === 0 ? "0" : gap > 0 ? `+${gap}` : String(gap)) : "—");
+        gtd.className = `lvl-cell ${gap < 0 ? "gap-neg" : gap > 0 ? "gap-pos" : "gap-zero"}`;
+        tr.append(axTd, gtd, el("td", "feat", f.note));
+        body.append(tr);
+      });
+    }
+  }
+
+  function renderGaps() {
+    const snap = view(), box = $("gaps"); box.replaceChildren();
+    if (!snap) { box.append(el("div", "empty", "버전 기록을 불러오면 격차를 계산한다.")); return; }
+    const planned = new Set(["training", "complaint", "supplier", "audit", "fmea", "capa", "reliability", "notify", "bi", "ai", "apqp", "maintenance", "calibration", "integration", "doc"]);
+    const gaps = FEATURES.map((f) => ({ f, gap: axLevel(snap, f.id) - Math.max(...f.rivals) })).filter((x) => x.gap < 0).sort((a, b) => a.gap - b.gap);
+    const groups = [
+      ["로드맵에 반영된 격차 (P6~P13·O단계)", gaps.filter((x) => planned.has(x.f.id))],
+      ["로드맵 외 격차 (추가 결정 필요)", gaps.filter((x) => !planned.has(x.f.id))],
+    ];
+    const lead = FEATURES.filter((f) => axLevel(snap, f.id) >= Math.max(...f.rivals));
+    for (const [title, list] of groups) {
+      const p = el("div", "panel"); p.append(el("b", "", `${title} · ${list.length}건`));
+      const ul = el("ul");
+      if (!list.length) ul.append(el("li", "muted", "없음"));
+      for (const { f, gap } of list) { const li = el("li"); li.append(el("span", "", `${f.name} `), el("span", "gap-neg", String(gap)), el("span", "muted", ` · ${f.note}`)); ul.append(li); }
+      p.append(ul); box.append(p);
+    }
+    const p = el("div", "panel"); p.append(el("b", "", `경쟁 최고 수준과 같거나 앞선 기능 · ${lead.length}건`));
+    const ul = el("ul"); for (const f of lead) ul.append(el("li", "", f.name)); p.append(ul); box.append(p);
+  }
+
+  function renderHistory() {
+    const box = $("history"); box.replaceChildren();
+    $("histMeta").textContent = snapshots.length ? `${snapshots.length}개 버전 · 추가만 가능` : "";
+    if (!snapshots.length) { box.append(el("div", "empty", db ? "기록된 버전이 없습니다. 편집 권한이 있으면 ‘새 버전 기록’으로 첫 버전을 남긴다." : "버전 기록 저장소에 연결하지 못했다. claude.ai에 로그인한 상태에서 열면 버전 목록과 비교가 표시된다.")); return; }
+    for (const s of [...snapshots].reverse()) {
+      const card = el("div", `ver${s.id === currentId ? " sel" : ""}`);
+      const h = el("div", "h"); h.append(el("b", "", s.version), el("span", "muted num", s.date), el("span", "", s.title || ""));
+      if (s.baseline) h.append(el("span", "pill todo", "기준 버전"));
+      const pct = progress(s).pct; h.append(el("span", "muted num", `진척 ${pct}%`));
+      card.append(h);
+      if (s.summary) card.append(el("p", "feat", s.summary));
+      if (Array.isArray(s.notes) && s.notes.length) { const ul = el("ul"); for (const n of s.notes) ul.append(el("li", "", String(n))); card.append(ul); }
+      const btn = el("button", "", s.id === currentId ? "보고 중" : "이 버전 보기"); btn.type = "button"; btn.disabled = s.id === currentId || Boolean(draft);
+      btn.addEventListener("click", () => { currentId = s.id; if (compareId === s.id) compareId = ""; renderAll(); window.scrollTo({ top: 0, behavior: "smooth" }); });
+      const row = el("div"); row.append(btn); card.append(row);
+      box.append(card);
+    }
+  }
+
+  function renderAll() { renderControls(); renderSummary(); renderStages(); renderModules(); renderCompare(); renderGaps(); renderHistory(); $("draftBar").hidden = !draft; }
+
+  function normalize(raw) {
+    const list = Array.isArray(raw) ? raw : raw?.docs || [];
+    const stored = list.map((d) => {
+      const data = typeof d.data === "function" ? d.data() : d.data && typeof d.data === "object" ? d.data : d;
+      return { ...data, id: d.id ?? data.id };
+    }).filter((s) => s && s.version && s.date && !BASELINE.some((b) => b.id === s.id));
+    return [...BASELINE, ...stored].sort((a, b) => (a.date === b.date ? String(a.version).localeCompare(String(b.version), undefined, { numeric: true }) : a.date < b.date ? -1 : 1));
+  }
+
+  let loaded = false;
+  function onData(raw, fromStore = true) {
+    if (fromStore) clearTimeout(loadTimer);
+    const prevLatest = snapshots.at(-1)?.id, firstLoad = !loaded;
+    snapshots = normalize(raw);
+    const latest = snapshots.at(-1)?.id;
+    if (!byId(currentId) || firstLoad || currentId === prevLatest) currentId = latest || "";
+    if ((firstLoad || !compareId) && snapshots.length > 1) compareId = snapshots.at(-2).id;
+    if (compareId && (!byId(compareId) || compareId === currentId)) compareId = "";
+    if (fromStore) { loaded = true; $("dbStatus").textContent = `${snapshots.length}개 버전 (기준 ${BASELINE.length} · 추가 ${snapshots.length - BASELINE.length})`; }
+    renderAll();
+  }
+
+  $("selVersion").addEventListener("change", (e) => { currentId = e.target.value; if (compareId === currentId) compareId = ""; renderAll(); });
+  $("selCompare").addEventListener("change", (e) => { compareId = e.target.value === currentId ? "" : e.target.value; renderAll(); });
+  $("btnDraft").addEventListener("click", () => {
+    const cur = byId(currentId) || snapshots.at(-1) || {};
+    draft = { stages: { ...(cur.stages || {}) }, features: { ...(cur.features || {}) }, metrics: { ...(cur.metrics || {}) }, next: cur.next || "" };
+    $("dVersion").value = ""; $("dTitle").value = ""; $("dNotes").value = ""; $("draftErr").textContent = "";
+    $("dDate").value = new Date().toISOString().slice(0, 10);
+    renderAll(); $("dVersion").focus();
+  });
+  $("btnCancel").addEventListener("click", () => { draft = null; renderAll(); });
+  $("dDate").addEventListener("input", renderSummary);
+  $("btnSave").addEventListener("click", async () => {
+    if (saving || !draft) return;
+    const version = $("dVersion").value.trim(), date = $("dDate").value, title = $("dTitle").value.trim();
+    const id = version.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    const err = (m) => { $("draftErr").textContent = m; };
+    if (!/^v\d+(\.\d+){0,2}$/i.test(version)) return err("버전은 v1.2 같은 형식으로 입력한다.");
+    if (byId(id)) return err(`${version}은(는) 이미 기록된 버전이다. 버전은 덮어쓰지 않는다.`);
+    if (!date) return err("기준일을 입력한다.");
+    if (!title) return err("제목을 입력한다.");
+    const doc = { version, date, title, summary: "", notes: $("dNotes").value.split("\n").map((s) => s.trim()).filter(Boolean), stages: draft.stages, features: draft.features, metrics: draft.metrics, next: draft.next, createdAt: new Date().toISOString() };
+    saving = true; $("btnSave").disabled = true; err("");
+    try {
+      await db.doc(`snapshots/${id}`).set(doc);
+      draft = null; currentId = id; compareId = snapshots.at(-1)?.id || "";
+      $("dbStatus").textContent = `${version} 저장됨`;
+      renderAll();
+    } catch (e) {
+      err(e?.code === "not_granted" || e?.code === "permission_denied" ? "이 artifact의 편집 권한이 있어야 버전을 기록할 수 있다." : `저장하지 못했다(${e?.code || e?.message || "오류"}). 잠시 뒤 다시 저장한다.`);
+    } finally { saving = false; $("btnSave").disabled = false; }
+  });
+
+  const loadTimer = setTimeout(() => { if (!loaded) $("dbStatus").textContent = "기준 버전만 표시 중 (버전 저장소 연결 안 됨)"; }, 10000);
+  onData([], false);
+  (async () => {
+    const use = (name) => (window.claude?.use ? window.claude.use(name) : Promise.resolve(null));
+    db = await use("db");
+    if (!db) { clearTimeout(loadTimer); $("dbStatus").textContent = "기준 버전만 표시 중 (새 버전 기록은 로그인 필요)"; return; }
+    const user = await use("user");
+    try { canWrite = Boolean(user && (await user.canEdit())); } catch { canWrite = false; }
+    try {
+      db.collection("snapshots").onSnapshot(onData, (e) => { clearTimeout(loadTimer); $("dbStatus").textContent = `버전 기록을 읽지 못했다(${e?.code || "오류"}).`; });
+    } catch (e) { clearTimeout(loadTimer); $("dbStatus").textContent = "버전 기록을 읽지 못했다."; }
+    renderControls();
+  })();
+})();
+</script>
+
+</body>
+</html>

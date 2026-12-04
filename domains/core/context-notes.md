@@ -172,3 +172,221 @@
 - QMS Web에 2단 네이비 헤더, QMS 좌측 업무 메뉴, 밝은 캔버스와 상태 KPI 카드 스타일을 적용했다. 검사기준 SoD API와 브라우저 세션 토큰 보관 방식은 변경하지 않았다.
 - `pnpm --filter @ax/qms-web typecheck`, 프로덕션 빌드, Learning Loop, 포트 3004 렌더링을 확인했다. Ponytail 검토 결과 신규 의존성·공용 추상화 없이 기존 앱 범위만 바꾼 최소 변경이므로 `Lean already. Ship.`으로 판정했다.
 - 이번 QMS 변경은 Web 레이아웃·CSS에 한정한다. API 프록시, 검사기준 SoD 업무, OIDC 토큰 세션 보관, Event·DB·도메인 계약은 변경하지 않는다.
+
+## 2026-09-10 G2 Web 확장 기획 산출물 작성
+
+- 사용자가 7단계 절차(SRS → PRD/FS → IA → 와이어프레임 → UI 디자인 → 개발 → 테스트) 준수와 풀 세트 산출물 작성을 지시했다. 대상은 체크리스트 잔여 항목인 QMS 포탈 Web(G2 Web 확장: 검사실행·NCR·CAPA 업무 화면, Queue·Board·Traceability·Audit 증빙)이다.
+- `domains/core/g2-web/01-srs.md ~ 07-test-plan.md` 7종을 작성했다. G0 기준선(06 ADR-019)·`g0-domain-design.md` 불변식·기존 Web 규약(포트 3004, 동일 출처 프록시, 세션 토큰, MES 룩앤필)을 상위 기준으로 유지했다.
+- 화면은 판정·SoD·불변식을 복제하지 않고 서버 판정을 안내·전달만 한다. Queue·Board는 신규 서버 API 없이 기존 목록 API 필터·클라이언트 집계로 1차 구현한다(YAGNI).
+- Mock 실행 회신은 "개발 데이터" 배지로 구분해 Audit 증빙과의 혼동을 차단한다. P-B5·P-B6 준수를 테스트 판정 기준에 명시했다.
+- 승인 요청 DEC-QMS-WEB-001~006을 신설했다. 승인 전 `apps/qms-web` 확장 구현에 착수하지 않는다. Backend·중앙 packages·Event Catalog·타 도메인은 변경하지 않았다.
+- 문서 상호 참조(REQ·DEC·F1~F8·파일명) 정적 검증이 통과했고 checklist.md에 진행 상태를 동기화했다.
+
+## 2026-09-10 프로젝트 폴더 이동
+
+- 사용자 지시로 `C:\Users\harry.kim\Downloads\Workspace\AX-QMS`를 상위 워크스페이스 `C:\Users\harry.kim\Downloads\AX-Portal\AX-QMS`로 전체 이동했다(73개 파일, diff 무결성 검증 통과).
+- 이동 위치는 AX-Portal `.gitmodules`에 등록된 AX-QMS 서브모듈 경로와 일치한다. 이동한 사본에는 `.git`이 없으므로 서브모듈로 커밋하려면 `git clone https://github.com/greeme99/AX-QMS.git` 후 작업본 반영 또는 폴더 내 `git init`+원격 연결이 별도로 필요하다.
+- 폴더 내 모든 설정(.claude, .claude-plugin, .Codex)과 문서는 상대 경로만 사용해 수정 없이 유효하다. 문서가 참조하는 `../CLAUDE.md`, `../AGENTS.md`는 이동 후 정상 해석된다.
+- `../Project_document`, `../AX-Platform`은 서브모듈 미초기화로 비어 있고 `../AX-PLM`은 폴더가 없다. 기준선 문서 참조는 `git submodule update --init` 후 유효해진다. 경로 자체는 정합하므로 문서 수정은 불필요하다.
+
+## 2026-09-11 신규 구축 계획 승인과 Phase 0 완료
+
+- 사용자가 DEC-QMS-WEB-001~006 권고안을 일괄 승인하고, 오픈소스 기반 자체 QMS 확장 구축 계획(포탈 연동 Mode A + 단독실행 Mode B)을 승인했다. 신규 결정은 DEC-QMS-WEB-007~013으로 `g2-web/g2-web-approval.md`에 기록했다.
+- 확장 비전. IQC→공정→OQC, MRB(수리·재작업·폐기)+출하 차단, 시리얼 Traceability(재귀 CTE), ISO 9001/IATF 16949 감사 대응(문서관리·전자서명 레코드), 바코드/QR(bwip-js·jsQR), 교정 관리, Slack/Telegram 무료 알림, Metabase BI/SPC, 5분 모의감사 드릴.
+- 아키텍처 결정. 신규 앱 없이 `apps/qms`·`apps/qms-web` 확장(형제 모듈 document·calibration·notification·labeling). Camunda 도입 안 함(YAGNI, 정책 계층 교체 경로 유지). 데모 인증은 mock이 아닌 데모 realm import Keycloak. 신규 이벤트는 카탈로그 확장 승인 전 발행 보류.
+- Phase 0 완료. `seed-qms-actors.sh`를 5-actor(qms.inspector·qms.effectiveness-reviewer 추가)로 확장하고 SoD 고유 sub 판정을 5로 정정했다. Keycloak 재기동 시 재실행으로 검증 예정.
+
+## 2026-10-12 Phase 1 W1~W7 웹 화면 구현
+
+- `apps/qms-web`을 단일 Workbench에서 IA(03-ia.md) 기준 다중 화면 포탈로 전환했다. 경로는 `/`(Board)·`/my-work`·`/specifications[/id]`·`/inspection-lots[/id]`·`/nonconformances[/new|/id]`·`/capas[/new|/id|/id/8d]`·`/traceability[/caseId]`·`/audit[/case/caseId]`·`/session`이다. 기존 `qms-workbench.tsx`는 화면 분리로 대체되어 삭제했다.
+- W1 공통. `lib/api.ts`(세션 토큰·Idempotency-Key·If-Match-Version·RFC 9457 파싱 일원화), `lib/status.ts`(상태 라벨·색 단일 매핑, ExecutionStatus는 문자열 충돌로 별도 라벨), `components/ui.tsx`(뱃지·Stepper·오류 배너·타임라인·포커스 트랩 모달·개발 데이터 배지), `components/portal-shell.tsx`(MES 룩앤필 공통 프레임, 인쇄 경로는 프레임 제외).
+- 승인 결정 반영. Queue·Board·Traceability 검색은 기존 목록 API 클라이언트 집계(DEC-002·003), 증빙은 print CSS(DEC-004), Mock 실행 회신은 개발 데이터 배지(DEC-005). 신규 런타임 의존성 0건, 미니차트는 자체 SVG.
+- 프록시에 PATCH(검사기준·CAPA 수정 Operation)를 추가했고 502 응답에 detail을 넣었다. 그 외 헤더 화이트리스트·업스트림 고정은 변경하지 않았다.
+- 검증. `pnpm --filter @ax/qms-web typecheck`·`build`(20 라우트) 통과, Backend 회귀 8/8 통과. 로컬에 Postgres·Keycloak·Docker가 없어 scratchpad의 Mock API(4070)로 프록시 경로를 검증했다. NCR 종결 차단(실행 회신 미완료), 역할 미보유 버튼 비활성+사유, 필수 측정 누락 시 완료 차단, 정정 계보 원기록 보존 표시, 409 재조회 배너, 403 SoD 배너, Idempotency-Key·If-Match-Version 전달, 증빙 팩 7항목·쓰기 버튼 0건을 확인했다.
+- 한계. 실 백엔드 E2E(07-test-plan 전체)는 미검증이다. 판정·SoD 서버 동작은 G1·G2에서 검증된 기존 API에 위임하며, 화면 단독 PASS로 간주하지 않는다(P-B6). Audit 7번 항목은 AuditLog 조회 API가 없어 엔티티 시각·행위자 요약으로 갈음했다.
+
+## 2026-10-12 Phase 2 포탈 SSO(Mode A) 구현
+
+- Keycloak. `seed-web-sso-clients.sh`에 공개 클라이언트 `ax-qms-web`(:3004, PKCE S256, ax-claims 기본 scope)을 추가했다. 포탈 판정 매퍼(`entitled-systems`·`portal-roles`)는 `ax-platform-web` 클라이언트 전용이었으므로 `seed-portal-rbac.sh`가 `ax-qms-web`에도 같은 매퍼를 붙이도록 확장했다. `check-sso-login.sh`는 `AX_SSO_CLIENT`로 검사 대상 클라이언트를 지정할 수 있게 했다(기본값 유지).
+- Web. `lib/sso.ts`가 포탈 `sso.js`의 PKCE 흐름을 이식했다. 진입 시 `prompt=none` → 3-티어 판정(`lib/sso-policy.ts`) → SSO 대상이 아니면 `prompt=login` 재인증(개별 로그인, 자체 인증 없이 Keycloak 재인증으로 구현). 탭 단위 silent 1회 가드로 리다이렉트 루프를 막고, StrictMode 이중 effect에서 code를 두 번 교환하지 않도록 1회 실행을 보장했다. `components/sso-gate.tsx`가 인수 완료 전 업무 화면 렌더링을 막는다. 수동 토큰 붙여넣기는 제거하고 `/session`을 사용자 전환·로그아웃 화면으로 바꿨다.
+- API. `OIDC_ALLOWED_AZP`(쉼표 목록)를 설정하면 QMS API가 허용 클라이언트 토큰만 받는다. `@ax/auth` parseClaims가 azp를 보존하지 않아 서명 검증 통과 후 payload에서 직접 읽는다. 미설정 시 기존 동작 그대로다. 권장값은 `ax-qms-web,ax-qms-api`(하네스 direct grant 호환).
+- 계획 대비 단순화 2건. (1) Refresh Token을 httpOnly 쿠키·라우트 핸들러 대신 메모리에만 둔다. 리로드 시에는 Keycloak 세션으로 silent 재인수되므로 서버 측 토큰 처리가 불필요하고 NFR-W-003(서버 토큰 저장 금지)과도 충돌하지 않는다. (2) 프록시의 `@ax/auth` 재검증 대신 API에서 azp를 검증한다. API가 신뢰 경계이며 ERP·R&D P0-2 패턴과 같고, qms-web에 jose 의존을 추가하지 않는다.
+- 검증. Backend 11/11(azp 3건 추가), Web 단위 7/7(Node 타입 스트리핑, 신규 의존성 0), typecheck·build 통과. 실 Keycloak이 없어 scratchpad Mock IdP(8081)+Mock API(4070)로 브라우저 E2E를 확인했다. 세션 없음 → 로그인 안내(딥링크·쿼리 보존), 티어1·티어2 무입력 진입, 티어3 재인증 후 개별 로그인 표시, PKCE verifier·redirect_uri 일치, API Bearer azp=ax-qms-web, 401 → refresh → 동일 요청 재시도, 로그아웃 후 토큰 제거·로그인 안내 복귀.
+- 한계. 실 Keycloak 26에서의 매퍼·CORS·logout 확인 페이지 동작은 미검증이다. Keycloak logout은 id_token_hint 없이 호출하므로 확인 화면이 한 번 표시될 수 있다.
+
+## 2026-10-12 Phase 2 보안 검토(security-reviewer)와 반영
+
+- High 없음. 이번 변경분 4건을 반영했다. (1) 운영(`NODE_ENV=production`, `AUTH_MODE=oidc`)에서 `OIDC_ALLOWED_AZP`가 비면 기동을 거부한다(fail-open 방지). (2) `?error=` 콜백도 pending state와 대조해 이 탭이 시작한 요청만 처리하고, 외부 입력인 `error_description`은 표시하지 않고 형식 검증된 error 코드만 쓴다. (3) 프록시가 빈·`.`·`..` 세그먼트를 400으로 거부한다(Next 정규화와 별개의 이중 방어). (4) 토큰 교환 전에 콜백 URL을 정리하고 `Referrer-Policy: no-referrer`를 적용했다.
+- 재검증. Backend 12/12, Web 7/7, typecheck·build 통과. Mock IdP로 위조 오류 링크 무시 후 정상 SSO 진입, `..` 경로 업스트림 미도달, Referrer-Policy 헤더를 확인했다.
+- 미반영(후속 결정 필요). aud 검증(`ax-qms-web` audience mapper + `OIDC_AUDIENCE` 필수화), redirect_uri 고정 콜백 경로와 Keycloak redirectUris 정확 URI 축소(`seed_client` 공용 함수가 모든 클라이언트에 `origin/*`을 쓰므로 플랫폼 공통 변경), CSP 도입(Next 인라인 스크립트 nonce 필요), Refresh Token 회전(동시 갱신 직렬화 동반).
+- 기존 이슈(이번 변경 범위 밖, 보고만). `seed-portal-rbac.sh`의 임시 통일 계정 기본 비밀번호와 portal-admin 부여, Keycloak 관리자 `admin/admin` 기본값(루트 checklist의 임시 자격증명 정리 항목과 동일 계열), `platform.ts` Idempotency scope에 actor(sub) 미포함.
+- 설계 확인. 3-티어 판정은 SSO UX 정책이며 API는 `entitled_systems`를 강제하지 않는다. 최종 권한 경계는 QMS 역할(`qms:*`)과 서버 SoD다.
+
+## 2026-10-12 Phase 3 바코드/QR + 제품 이력(Genealogy) 구현
+
+- 경계 결정. 계획의 `SerialUnit`(QMS 시리얼 마스터)은 G0 기준선(context.md "WMS의 Lot·Serial 원본 변경 금지", 외부 식별자 참조만 허용)과 충돌하므로 채택하지 않았다. 대신 `TraceLink`(상위 ← 하위 투입, `sourceSystem/referenceType/referenceId` 값 참조만, append-only)를 두고 정정은 `voidsLinkId` 무효 기록으로 남긴다. 외부 FK·JOIN·Dual Write 없음.
+- 계약. OpenAPI를 `0.2.0-genealogy`로 올리고 3 Operation을 추가했다(`POST /trace-links` inspector, `POST /trace-links/{id}/void` engineer, `GET /trace-links/trace`). 기존 32 Operation 계약 테스트는 그대로이며 별도 `GenealogyController`로 분리했다. 신규 이벤트는 중앙 카탈로그 미등록이라 발행하지 않는다.
+- 동작. 재귀 CTE가 활성 연결만 따라가며 경로 배열로 순환을 끊고 depth 상한+1까지 조회해 `truncated`를 알린다(기본 10, 최대 20). 등록 시 자기참조·구분자 422, 활성 중복 409, 순환 422. 노드마다 lotNo·serialNo 값으로 검사 Lot(판정·기준 개정·검사원)을, 영향 참조 ID 또는 해당 검사 Lot으로 NCR을 상관 연결한다. 연결·무효화는 같은 트랜잭션에서 AuditLog에 남는다.
+- 계획 대비 변경. 라벨 페이로드는 원본 시스템을 담도록 `QMS1|시스템|유형|번호`로 확장했다. 바코드 해석 API는 YAGNI로 두지 않고 클라이언트에서 형식을 해석한다. 카메라는 내장 BarcodeDetector 우선, 미지원 시 jsQR(QR 전용) 지연 로딩. 의존성은 DEC-QMS-WEB-007 승인분 `bwip-js ^4.11.4`(MIT)·`jsqr ^1.4.0`(Apache-2.0) 2건이며 TypeScript가 브라우저 빌드 타입을 쓰도록 qms-web tsconfig에 `customConditions: ["browser"]`를 더했다.
+- Web. `/genealogy`(스캔 → 역추적·순추적 트리, 요약 건수, 투입 부품 등록, 무효화 모달), `/labels`(100×50mm 라벨 인쇄 전용 뷰, 판정 상태 표기), 검사 Lot 상세 "라벨 인쇄·사용처 추적", NCR 상세 "영향 범위(사용처)", Traceability 검색의 QMS 라벨 직행. 900px 이하에서 좌측 메뉴는 숨겨지는데 그리드 열이 남아 본문이 250px에 갇히던 기존 CSS를 1열로 바로잡았다(태블릿 대응).
+- 검증. Backend 17/17(정책·그래프·계약 5건 추가), Web 11/11, typecheck·build 통과. scratchpad의 embedded PostgreSQL 17 + RS256 Mock Keycloak + 실제 QMS API(OIDC, azp 허용 목록)로 API E2E 12/12를 통과했다(G0 SoD·자동판정·NCR·Idempotency 포함, 부품 200종 역추적 81~99ms). 브라우저에서 USB 스캐너 입력 → 역추적 트리, 검사원 연결 등록, 사용자 전환 후 엔지니어 무효화, 라벨 QR·Code128 렌더링, 태블릿 768px 배치를 확인했고, bwip-js 생성 QR을 jsQR로 해독해 페이로드 왕복(한글 포함)을 확인했다. E2E 스크립트와 Mock Keycloak은 `apps/qms/tests/e2e/`로 보존했다.
+- 발견(범위 밖, 보고). 기존 G2 백엔드는 검사기준 제출·검토, Lot 생성·시작, NCR 생성·격리·원인분석·종결, CAPA 생성·수정·전이·Action에 AuditLog를 남기지 않는다(실 DB 집계로 확인). ISO 9001/IATF 감사추적 요건상 보완이 필요하다. `assertTransition`이 일반 Error를 던져 잘못된 상태전이가 409가 아닌 500이 되는 기존 문제도 남아 있다.
+- 미검증. 실 Keycloak 26, 실 태블릿 카메라(BarcodeDetector), 라벨 프린터 실물 출력. 카메라는 HTTPS·localhost에서만 동작한다.
+
+## 2026-10-12 Phase 4 문서관리(Document Control) 구현
+
+- 범위(DEC-QMS-WEB-009). `src/document` 모듈에 `ControlledDocument`(문서번호·분류)·`DocumentVersion`(개정·상태·파일 메타·서명자)·`DocumentSignature`(전자서명, append-only)를 두었다. OpenAPI를 `0.3.0-documents`로 올리고 11 Operation을 추가했다(목록·등록·상세·새 개정·파일 업로드·다운로드·제출·검토·승인·발효·폐지). 전체 46 Operation.
+- 상태와 직무분리. DRAFT → IN_REVIEW → APPROVED → EFFECTIVE → SUPERSEDED|OBSOLETE. 승인과 발효를 분리해 교육 후 발효 관행을 따른다. 작성(제출자)·검토자·승인자는 서로 달라야 하며 한 사람이 세 역할을 모두 가져도 서버가 403으로 막는다. 진행 중 개정은 문서당 1개, 발효 시 이전 발효본은 같은 트랜잭션에서 SUPERSEDED가 된다. 상태 변경은 `updateMany(id, version)` 낙관적 잠금으로 경합 시 409다.
+- 전자서명. 로그인 세션의 서명자 sub·사용자명·역할·의미(AUTHORED·REVIEWED·CHANGES_REQUESTED·APPROVED·RELEASED·OBSOLETED)·의견과 서명 시점 본문 SHA-256을 함께 기록한다. 모든 변경은 AuditLog와 같은 트랜잭션이다(실 DB 집계로 CREATE·UPLOAD·SUBMIT·REVIEW·REJECT·APPROVE·RELEASE·SUPERSEDE·OBSOLETE 확인).
+- 파일. multer(`@nestjs/platform-express` 기존 의존성) 메모리 업로드, 확장자 허용 목록으로 MIME 결정(클라이언트 Content-Type 불신), 저장 경로는 `회사/문서ID/개정ID.bin`으로 사용자 입력 미사용, 임시 파일 후 rename 원자 쓰기, 상한 `DOCUMENT_MAX_BYTES`(기본 20MB). 제출·발효·다운로드 시 저장 해시를 재검증해 변조·손상이면 409. 운영에서는 `DOCUMENT_STORAGE_DIR` 필수(영속 볼륨). 신규 런타임 의존성 0.
+- 현장 노출. engineer·reviewer·approver가 아니면 목록·상세에 발효본만 포함하고, 그 외 개정 파일은 404로 존재를 숨긴다. Web은 현장 역할에게 서명 버튼을 표시하지 않는다.
+- 발견·수정. busboy가 multipart 파일명을 latin1로 해석해 한글 파일명이 깨지는 문제를 E2E로 발견해 `decodeMultipartName`으로 복원했다. 문서 상태 `EFFECTIVE`·`APPROVED`가 CAPA 라벨과 겹쳐 문서 전용 라벨(`documentMeta`)과 Stepper 라벨 주입을 추가했다. Web 프록시가 본문을 텍스트로 전달해 바이너리 업로드가 깨지던 구조를 arrayBuffer 전달로 바꾸고 PUT·파일 응답 헤더를 허용했다.
+- 검증. Backend 25/25(문서 정책 8건 추가), Web 11/11, typecheck·build 통과. 실 PostgreSQL + RS256 Mock Keycloak + 실제 QMS API로 문서 E2E 10/10과 기존 API E2E 12/12 회귀 통과. 브라우저에서 UI 문서 등록 → 한글 파일 업로드(브라우저 SHA-256과 서버 값 일치) → 작성 서명(해시 표시) → 검사원 전환 시 발효본만 표시·서명 버튼 미노출 → 프록시 다운로드 무결성 일치를 확인했다.
+- 한계. 서명 시 재인증(비밀번호 재입력)은 하지 않는다(사용자 요구는 로그인 세션 기반). 21 CFR Part 11 수준이 필요하면 서명 직전 Keycloak `prompt=login` 재인증을 추가한다. 발효본 단일성은 트랜잭션으로 보장하며 DB 부분 유니크 인덱스는 두지 않았다. 신규 이벤트(`document.effective`)는 중앙 카탈로그 미등록으로 발행하지 않는다.
+
+## 2026-10-12 Phase 4 보안 검토(security-reviewer)와 반영
+
+- High 없음. 이번 모듈에서 생긴 Medium 4·Low 4건을 반영했다. (1) 개정 생성·발효를 문서 행 `SELECT … FOR UPDATE`로 직렬화해 진행 중 개정·발효본이 둘 생기는 경합을 막았다(동시 생성 3건 중 1건만 201, E2E). (2) 저장 키를 `회사/문서/개정/SHA-256.bin` 내용 주소로 바꾸고 같은 키는 덮어쓰지 않으며, DB 반영(버전·DRAFT 조건 updateMany)이 실패하면 새 파일만 지운다. 반려 전 서명된 초안 파일이 보존된다(E2E). rename 실패 시 임시 파일을 정리한다. (3) `uploadedBy`를 기록하고 현재 파일을 올린 사람만 작성 서명(제출)할 수 있게 해 대리 제출로 업로더가 검토자로 빠져나가는 2인 공모를 막았다. 발효자도 작성자·검토자와 달라야 한다. (4) Web 프록시는 Authorization이 없으면 본문을 읽기 전에 401, Content-Length가 없으면 411, 상한(`QMS_PROXY_MAX_BODY_BYTES`, 기본 21MB) 초과면 413을 반환한다.
+- Low 반영. 현장 역할 응답에서 서명 의견·sub를 빼고 `{meaning, signerName, role, signedAt, contentSha256}`만 보내며 작성·검토·승인자 sub는 null. `platform:admin`을 문서 담당으로 간주해 `hasRole`과 판정을 일치시켰다. 파일명 제어·양방향(U+202E 등) 문자 거부, 확장자별 시그니처(PDF·ZIP·PNG·JPEG, txt는 NUL 금지) 검사, 다운로드 응답 `Content-Security-Policy: default-src 'none'; sandbox`(프록시 전달 포함).
+- 미반영(공용 코드·후속). Idempotency 해시에 multipart 파일이 포함되지 않고 scope에 actor가 없다(`common/platform.ts` 공용, 같은 키 재사용 시 이전 응답 재생. 키는 UUID라 악용 조건은 높음). AV 스캔 훅. `AUTH_MODE=dual`의 무토큰 통과(개발 전용, 운영은 차단).
+- 재검증. Backend 27/27, Web 11/11, typecheck·build 통과. 실 PostgreSQL 문서 E2E 11/11(대리 제출 403·작성자 발효 403·위장 파일 422·이전 파일 보존·현장 응답 축소·동시 개정 직렬화 추가), 기존 API E2E 12/12. 프록시 직접 호출로 401·413·411, 브라우저 경유 한글 업로드·위장 파일 422·CSP 헤더·해시 일치를 확인했다.
+
+
+## 2026-11-05 P1 부적합 입력 고도화 구현 (DEC-QMS-WEB-015·016)
+
+- 범위. `src/defect` 모듈에 `DefectCode`(유형)·`DefectLocation`(위치) 회사별 카탈로그(비활성화만, 삭제 없음), NCR `defectCodes[]`·`defectLocation`·`quantity`, `NcrAttachment`(문서 저장소 재사용, 내용 주소·SHA-256), Pareto·추세 분석 API(`groupBy` 4종·`bucket` 일/주/월, 회사 시간대 일 경계), 스캔 기반 다건 NCR 일괄 생성(전부 성공 또는 전부 롤백)을 두었다. OpenAPI `0.4.0-defects`.
+- Web. `/defect-catalog`, NCR 등록·상세의 코드 선택기(칩)·증적 파일, `/nonconformances/analytics`(Pareto 막대 + 누적선, 추세 막대), `/nonconformances/bulk`(스캐너 연속 입력). 의존성 추가 0.
+- 계획 대비 변경. (1) 첨부 허용 형식은 DEC-016의 CSV 대신 문서관리와 같은 목록(PDF·PNG·JPEG·TXT·DOCX·XLSX·PPTX)이다. 시그니처 검사를 그대로 재사용하기 위해서다. (2) 수동 NCR 생성도 AuditLog CREATE와 `qms.nonconformance.raised` Outbox를 남긴다(기존 공백 보완). (3) `RequireQmsRole`을 다중 역할로 확장했다.
+- 검증. Backend 단위·실 PostgreSQL `defect-e2e` 통과, Web typecheck·build·화면 확인.
+
+## 2026-11-05 P1 보안 검토(security-reviewer)와 반영
+
+- 반영. 첨부 열람을 engineer·inspector·reviewer·approver로 제한(viewer 403, Web은 목록을 숨기고 안내), NCR당 첨부 20건 상한과 같은 SHA 재업로드 시 기존 행 반환(`@@unique(nonconformanceId, fileSha256)`), 분석 원본 행 5만 건 초과 422, 수량 정규식(음수·지수 표기 거부), `UNCODED` 예약 코드 금지, 존재하지 않는 검사 Lot 참조 422, 외부 참조 필드 길이 128, 카탈로그 중복 409, 빈 수정 400, `If-Match-Version` 정수 범위 검사.
+- Web. 분석 화면의 `groupBy`·`bucket`·`sourceType`을 허용 목록으로 거르고 URLSearchParams로 조립, 파일 선택 시 Idempotency 키 교체, 내려받은 파일의 SHA-256을 브라우저에서 직접 계산해 저장 당시 값과 대조(이전에는 서버 헤더 값을 그대로 "일치"로 표시했다. 문서 화면도 같이 정정).
+- 미반영(O1·O3·P11로 이월). 첨부 DB 반영 실패 시 고아 blob GC, 분석 SQL 집계 전환, 카탈로그 비활성화와 NCR 생성 사이 TOCTOU(영향 낮음).
+
+## 2026-11-05 P2 실시간 SPC 구현 (DEC-QMS-WEB-017·018)
+
+- 계산(`src/spc/spc.policy.ts`, 순수 함수). I-MR(X̄ ± 2.66·MR̄), X̄-R(A2·D3·D4·d2, n=2~10), Nelson 8규칙, Cp·Cpk(군내 σ)·Pp·Ppk(전체 s), p·np·c·u. 최근 100점(부분군) 창에서 한계를 다시 계산하는 Phase I 방식이며 점이 10개 미만이면 규칙을 판정하지 않는다. 정정된 원 측정은 제외하고 같은 기준 코드의 개정은 하나의 관리도로 잇는다.
+- 실시간 판정. 측정 저장 트랜잭션 안에서 Lot을 `FOR UPDATE`로 잠그고 판정한다. 위반이면 `SpcSignal`(측정당 1건, AuditLog `SPC_SIGNAL`)을 남기고 특성 설정 `action`에 따라 WARN(기록만)·NCR(`sourceType=TREND` NCR을 Lot·특성당 1건, 멱등)·GATE(미확인 신호가 있으면 Lot 완료 409). 신호 확인은 qms:engineer가 메모와 함께 하며 되돌릴 수 없다(낙관적 잠금 409).
+- 계약. OpenAPI `0.5.0-spc`, 5 Operation 추가(특성 목록·계량형·계수형·신호 목록·확인), 전체 61. 검사기준 특성에 `spc` 설정, 측정 응답에 `spcSignal`.
+- Web. `/spc`(특성 선택·계량형 X̄/I + R/MR 관리도·공정능력 타일·위반 점 표·계수형 p/np/c/u·신호 확인 모달, 선택은 URL 보존), 검사기준 등록의 특성별 SPC 설정 행, 검사 Lot 상세의 SPC 신호 배너와 GATE 시 완료 버튼 비활성, 좌측 메뉴 "SPC 관리도". SVG 관리도는 의존성 없이 구현했다.
+- 해석 규약(문서화). 규칙 5·6은 현재 점이 패턴에 포함될 때만 표시한다(이상점 두 개 뒤 정상점 재표시 방지, E2E로 발견). X̄-R 부분군은 같은 Lot 안 연속 측정이다. 계수형은 규칙 1만 판정하며 Lot 완료 시각은 `updatedAt`으로 본다. 운영 한계 고정(Phase II)은 후속 과제다.
+- 검증. Backend 단위 46/46(관리도 상수·한계·8규칙 패턴·능력·계수형 기준값), 실 PostgreSQL `spc-e2e` 9/9(설정 422, I-MR 이상점 → 신호·TREND NCR 멱등, X̄-R GATE 409 → 확인 → 완료, 역할 403·버전 409, 계수형 P=0.5·C=2), 회귀 api-e2e 12/12·document-e2e 11/11·defect-e2e 통과. Web typecheck·단위 11/11·build 통과, 관리도·신호·Lot 배너 화면 확인.
+- 부가. 로컬 기동기 `AX-QMS/start-qms.bat`(Mock IdP·API·웹 기동 후 Chrome 열기, 설정은 git 제외 `.env.qms-dev`).
+
+## 2026-11-05 P2 보안 검토(security-reviewer)와 반영
+
+- 반영. 측정·완료 트랜잭션 첫 문장에서 `version`·`IN_PROGRESS` 조건부 갱신으로 Lot을 잠가 동시 측정·완료 경합을 409로 정리(동일 버전 동시 요청은 정확히 하나만 성공), GATE 검사를 완료 트랜잭션 안으로 이동, `measuredAt`을 Lot 생성 1일 전~현재 5분 후로 제한, 정정 대상은 같은 Lot·특성만·이중 정정 409, 수치 입력 정규식(정수 14자리·소수 10자리, 지수 표기 거부), 규격 하한 ≥ 상한 422, 신호 확인 직무분리(측정자 본인 403), 계수형 원본 Lot 2만 건 초과 422, 특성 목록 1000건 상한.
+- 미반영. SPC 신호는 중앙 이벤트 카탈로그에 없어 Outbox 발행 안 함(AuditLog만). X̄-R 창 경계 부분군 절단·신호 목록 200건 상한은 유지(P11 분석에서 재검토).
+- 검증. Backend 단위 46/46, `spc-e2e` 11/11(입력 무결성·직무분리 단계 추가), api 12/12·document 11/11·defect 8/8.
+
+## 2026-11-05 P3 샘플링(ISO 2859-1)·검사 주기 구현 (DEC-QMS-WEB-017·025)
+
+- 계산(`src/sampling/sampling.policy.ts`, 순수 함수). 표 1 샘플 문자(7개 검사 수준), 표 2-A·B·C 1회 샘플링(보통·까다로운·수월한)을 대각 패턴 상수로 두고 화살표를 따라 첫 계획을 찾는다. n ≥ Lot 크기면 전수검사. 전환 규칙: 보통 연속 5 Lot 중 2 Lot 불합격 → 까다로운, 까다로운 연속 5 Lot 합격 → 보통, 까다로운 누적 5 Lot 불합격 → 중지, 수월한 1 Lot 불합격 → 보통, 전환 점수(Ac 0·1 합격 +2, Ac ≥ 2는 1단계 엄격 AQL에서도 합격일 때 +3, 아니면 0).
+- 통합. 검사기준 `sampling` 설정(수준·AQL·주기 분/수량), Lot 생성 시 계획 고정(`InspectionLot.sampling`), 완료 시 `sampleInspected`·`nonconformingCount` 필수(n 이상, 부적합 ≤ 검사 수, 기록된 규격 이탈 측정 수 이상), 판정은 부적합 수 ≤ Ac. 결과는 완료 트랜잭션 안에서 `SamplingState`를 `FOR UPDATE`로 잠그고 반영하며 자동 전환은 AuditLog `SAMPLING_SWITCH`. 특채는 전환 판단 후 적용(원 검사 결과로 전환).
+- 계약. OpenAPI `0.6.0-sampling`, 4 Operation(계획 미리보기·검사 주기·전환 상태 목록·수동 전환), 전체 65.
+- Web. 검사기준 등록에 샘플링 설정, 검사기준 상세에 샘플링 패널(엄격도·최근 5 Lot·연속 합격·전환 점수·까다로운 누계, 허용된 수동 전환만 버튼, Lot 크기별 계획 미리보기, 검사 주기), Lot 상세에 고정 계획·결과 패널과 완료 모달의 검사 수·부적합 수 입력.
+- 해석 규약. DEC-QMS-WEB-025. 단위 테스트의 표 기준값은 보통 검사 공개 계획 위주이고, 까다로운·수월한 셀은 구매한 KS Q ISO 2859-1 원문과 O4에서 대조한다(예: 수월한 J·AQL 1.0은 화살표로 K n=50이 된다).
+- 검증. Backend 단위 58/58(샘플 문자·보통·까다로운·수월한 계획·전수검사·전환·점수·주기·부적합 계수·계약), 실 PostgreSQL `sampling-e2e` 7/7(미리보기·설정 400·수량 누락 422·완료 수량 검증·까다로운 자동 전환·전환 전 Lot 미반영·수월한 수동 통제 403/422/409·중지 409와 재개), 회귀 api 12/12·spc 11/11·document 11/11·defect 8/8. 감사 기록 `SAMPLING_SWITCH`는 DB에서 전환 순서대로 확인. Web typecheck·단위 11/11·build 통과, 검사기준·Lot 화면 확인.
+
+## 2026-11-05 P4 계측기·교정·MSA 구현 (DEC-QMS-WEB-017·019·026)
+
+- 모델. `Equipment`(관리 번호 회사 내 유일, 분해능, 교정 주기, 상태 ACTIVE·OUT_OF_SERVICE·RETIRED, 유효 교정 결과·만료일 캐시), `CalibrationRecord`(추가만, `correctsRecordId @unique`로 원기록당 정정 1건), `MsaStudy`(입력·결과·판정 보존), `Measurement.equipmentId`.
+- 측정 차단. 측정 트랜잭션에서 계측기 행을 `FOR SHARE`로 읽고 미교정·불합격·만료·사용 중지면 422. 판정 시각은 측정 시각과 현재 중 늦은 쪽이라 소급 입력으로 만료를 우회할 수 없다. 특성 `gaugeRequired=true`면 계측기 없는 측정(정정 포함) 422. 교정 등록은 계측기 행 `FOR UPDATE`로 측정 판정과 직렬화한다.
+- 교정. 미래 교정일·교정일 이전 만료일 422, 만료일 미입력 시 교정일+주기, 불합격은 만료일 없음. 등록·정정 후 유효 교정을 다시 계산해 캐시 갱신, AuditLog `CALIBRATE`·`CALIBRATION_CORRECT`. 불합격이면 응답과 상세에 영향 범위(직전 유효 합격 이후 이 계측기 측정 수, 검사 Lot 200개까지·truncated).
+- MSA(`metrology.policy.ts`, 순수 함수). Type 1 Cg·Cgk·분해능, Gage R&R 2원 ANOVA(F 분포 상측 확률은 정칙화 불완전 베타 연분수), 상호작용 합침(p > 0.25), EV·AV·GRR·PV·TV의 %Contribution·%Study Var·%Tolerance, ndc. AIAG MSA 4판 예제(10×3×3)에서 SS·σ·%GRR 27.86·ndc 4가 공개값과 일치.
+- 계약. OpenAPI `0.7.0-metrology`, 8 Operation(계측기 목록·등록·상세·변경, 교정 등록, MSA 목록·등록·상세), 전체 73. 측정에 `equipmentId`, 특성에 `gaugeRequired`.
+- Web. `/equipment`(상태·교정 도래 필터, 만료·미교정 강조, 등록), `/equipment/[id]`(기본 정보·상태 변경 사유, 교정 이력·정정 계보, 불합격 영향 배너와 Lot 링크, MSA 연구 목록·결과 표·새 연구 모달—Type 1 값 붙여넣기, GRR은 부품,평가자,값 줄), 검사기준 특성 "교정 유효 계측기 필수", Lot 측정·정정에 교정 유효 계측기 선택(필수 특성은 미선택 시 저장 비활성)과 측정 이력 계측기 열, 좌측 메뉴 "계측기·교정·MSA".
+- 검증. Backend 단위 66/66(AIAG ANOVA·F 분포 임계값·상호작용 유지·불균형 422·Type 1 수기 계산값·유효 교정·사용 판정·배선), 실 PostgreSQL `metrology-e2e` 7/7, 회귀 api 12/12·spc 11/11·document 11/11·defect 8/8·sampling 7/7. Web typecheck·단위 11/11·build 통과, 목록·불합격 상세·GRR 결과·Lot 계측기 선택 화면 확인.
+
+## 2026-11-05 P4 리뷰(reviewer·security-reviewer)와 반영
+
+- 반영(정확성·무결성). 과거 기록 날짜로 불합격을 숨기는 두 경로 차단: 새 기록이 현재 유효 교정보다 이른 날짜면 422, 정정이 원기록 순서를 바꾸면(예: 3월 합격을 7월로 정정해 6월 불합격을 덮기) 422. 불합격→합격 정정은 그 불합격을 기록한 사람 외 엔지니어만(403). 명시 만료일 상한(교정일 + 주기 + 1일), FAIL에 만료일 422. 영향 범위를 불합격 기록별 구간(`failureWindows`, 순수 함수)으로 바꿔 재교정 합격 뒤에도 `failureImpacts`로 보존하고, 소급 입력 측정을 놓치지 않게 측정 시각 또는 기록 시각으로 포함, 전체 교정 이력으로 계산, truncated 오탐 제거. 정정 측정은 계측기를 생략하면 원측정 계측기를 승계. `gaugeRequired`는 수치 특성만(422).
+- 반영(입력·감사). 계측 DTO에서 null을 400으로(`@IsOptional` 대신 undefined만 생략 허용), MSA 공차 양수·Type 1 값 25개 이상을 DTO에서 400(계약과 일치), 통계 입력 ±1e14·비유한 결과 422, F 분포 연분수 미수렴 422, 통계 결과 유효숫자 7자리(정밀 계측기 분산 0 표시 방지). 감사로그에 before/after(계측기 변경 전후, 교정 기록 전체·이전/이후 유효 교정 id, MSA 연구 id·판정) 기록 — `PlatformService.audit`에 선택 인자 추가(앱 범위, 중앙 패키지 무수정). 교정 기록 후속 조회에 companyCode 조건 추가.
+- Web. 지난 불합격 영향 범위 표, 정정 모달에서 원측정 계측기 기본 선택·승계 안내, 사용 가능 판정 경계(`>=`)를 서버와 일치, GRR 붙여넣기에서 해석 못 한 줄 수 표시·분석 비활성, 교정 도래 필터 "사용 중만" 표기.
+- 미반영(근거). 측정·교정 동시성 테스트(FOR SHARE/FOR UPDATE 직렬화는 리뷰로 확인, 부하 테스트는 O4), DB 복합 FK로 테넌트 무결성(앱 계층 검증으로 충분, O1 재검토), 계측기 1000대 초과 시 측정 화면 선택 목록 절단(ponytail: 검색형 선택으로 업그레이드), Type 1 소수 쉼표 입력(마침표 안내).
+- 검증. Backend 단위 69/69(정정 순서·불합격 구간·만료일 상한·음수 편의·범위 초과·ACCEPTABLE/UNACCEPTABLE·정밀 계측기), `metrology-e2e` 8/8(자기 정정 403·순서 앞지르기 422·재교정 후 영향 보존·정정 계측기 승계 추가), 회귀 api 12/12·spc 11/11·document 11/11·defect 8/8·sampling 7/7, Web typecheck·build 통과, 재교정 계측기 화면 확인. 계약 `0.7.0-metrology` 갱신(failureImpacts, CalibrationImpact recordId·failedAt·until, 정정 규칙).
+
+## P5 현장 작업자 화면 — 완료 (2026-12-01)
+- 완료: Prisma `InspectionLot.workCenter`(+인덱스 companyCode·workCenter·status), `InspectionSpecification.workInstructions`(문서 번호 ≤10, 중복 제거), 로트 스냅샷에 workInstructions 고정, `GET inspection-lots?workCenter=` 필터(목록에 규격 코드 포함). 계약 `0.8.0-kiosk`. Web `/kiosk`(사원증=세션 바인딩 DEC-QMS-WEB-028, 10분 무입력 SSO 종료, 작업장 로트 큐, 특성 1건씩 입력·규격 색상, 스캐너 계측기 선택, SPC 미니 관리도, 작업표준 PDF 보기, 완료 후 다음 지시 포커스). 로트·규격 폼에 작업장·작업표준 필드.
+- 검증: `kiosk-e2e` 2/2, 단위 배선 테스트, Web typecheck, 820px 태블릿 폭 키보드 전용 흐름 10단계 스크린샷.
+- 2026-12-01: Web 프로덕션 빌드 통과, reviewer·security-reviewer 완료. 키오스크 설비 사전 판정을 P4b 구분(교정은 계측기만·보전·수명·계측기 필수 특성)과 맞춤.
+- 후속(보안 검토, 미반영): 유휴 타이머가 키오스크 밖 링크(NCR·상세)로 나가면 끊긴다, 로그아웃에 id_token_hint 없음(Keycloak 확인 화면에서 멈출 수 있음), 사원증 프롬프트의 사용자명 노출(세션 바인딩일 뿐 인증 아님, DEC-028 유지), iframe sandbox 없음, `workCenter` 쿼리 DTO 검증·로트 목록 페이지 한도.
+- 정리: 모듈 범위는 DEC-QMS-WEB-027로 결정. GitHub push는 사용자가 철회(2026-12-01). 로컬 클론에 문서·앱 소스 커밋 3건이 push 안 된 채 남아 있다.
+
+## P4b 설비·지그·치공구 — 완료 (2026-12-01)
+- Backend. Equipment에 `equipmentCategory`(GAUGE 기본)·`maintenanceIntervalDays`·`maintenanceResult`·`maintenanceDueAt`(캐시)·`usageLimit`·`usageCount`, 새 `MaintenanceRecord`(append-only·정정 계보). `POST equipment/{id}/maintenances`(qms:engineer), 목록 `category` 필터(교정 도래 필터는 GAUGE만). `unusableReason`이 교정은 GAUGE만, 보전은 보전 주기를 둔 설비만, 수명은 한도를 둔 설비만 본다. 측정 시 `recordUsage`가 조건부 UPDATE 한 번으로 한도 확인과 증가를 하고, `assertUsable` 잠금을 FOR UPDATE로 바꿔 교착 방지(DEC-QMS-WEB-029). 계약 `0.9.0-p4b`.
+- Web. 설비 목록에 구분 필터·배지와 교정·보전·수명 열, 등록 폼은 구분에 따라 교정 필드 표시(등록 후 개체별 값 초기화), 상세에 보전 만료·수명 배지, 예방보전 이력·정정 모달, 수정 모달에 보전 주기·사용 한도.
+- 리뷰 반영(reviewer·security-reviewer). gaugeRequired 특성은 GAUGE만(지그로 교정 게이트 우회 차단), 보전 정정에 순서 앞지르기 검사(뒤의 FAIL을 덮는 경로 차단), 명시 보전 만료일 상한 = 점검일 + 주기 + 1일, 비계측기 교정 등록·교정 주기 PATCH 422, `usageLimit` < `usageCount` 422, 원측정 설비를 이어받은 측정 정정은 사용 횟수 미집계, 구분≠GAUGE + 교정 도래 필터는 빈 목록, 계약 `calibrationIntervalDays` 응답 minimum 0.
+- 검증(로컬 embedded PostgreSQL 17, OIDC 모드). p4b-e2e 7/7, 회귀 metrology 8·kiosk 2·api 12·spc 11·sampling 7·document 11·defect 8 모두 통과. 단위 72/72, Web 단위 11/11·typecheck·프로덕션 빌드.
+- 결정 필요(보안 검토, 정책 변경이라 미반영). (1) FAIL 직후 같은 사람이 이후 날짜의 새 PASS를 기록하면 정정·4-eyes 없이 복구된다. 교정은 재교정 절차로 보고 영향 범위가 남지만 보전은 영향 추적이 없다. 안: 직전 유효가 FAIL이면 새 PASS도 다른 엔지니어·사유 필수. (2) FAIL→FAIL 정정 체인으로 4-eyes 비교 대상이 바뀐다. 안: 체인의 모든 FAIL 작성자 제외. (3) `usageLimit` 상향·OUT_OF_SERVICE→ACTIVE 복귀에 사유·승인 없음. 안: 사유 필수, 감사 액션 분리.
+- 미반영(근거). 보전 주기·사용 한도 해제(ponytail), 사용 한도 없는 설비도 FOR UPDATE로 직렬화(인기 계측기 처리량, O4 부하 테스트에서 FOR SHARE 분기 검토), 교정일 null 우선 정렬로 비계측기가 목록 앞에 옴, 키오스크 BOOLEAN·TEXT 특성은 설비 선택 없음.
+
+## P6 고객 불만·8D·SCAR·협력사 평가 — 완료 (2026-12-01 착수, 2026-12-02 완료, 아래 완료 절 참조)
+- 작성 완료(컴파일 미확인). `apps/qms/prisma/schema.prisma`에 `Complaint`(complaintNo 회사 내 유일, 8D `stages` Json, `parentComplaintId` 다건 묶기, 문자열 상태 OPEN·IN_PROGRESS·CLOSED)·`Scar`(ISSUED→RESPONDED→CLOSED, 반려 시 ISSUED, `responses`·`reviews` 추가만, `firstRespondedAt`)·`InspectionLot.supplierCode`(+인덱스). `quality.dto.ts`·`quality.service.ts` createLot에 `supplierCode`. `src/complaint/complaint.policy.ts`(8D 기한 D0~D3 1일·D4 10·D5 15·D6 30·D7 45·D8 60일, 순서 검사, 평가표 PPM·기한 내 응답률·종결율·A/B/C 등급, 기간 기본 90일·최대 366일), `complaint.dto.ts`, `complaint.service.ts`(접수·단계 완료·D8=종결 시 자식 동시 종결·묶기·SCAR 발행·대리 응답·검토 직무분리 403(발행자·응답 입력자 불가)·평가표 집계).
+- 남은 일(순서). 1) `src/complaint/complaint.controller.ts` 작성(11 Operation: GET·POST complaints, GET complaints/:id, POST complaints/:id/stages/:stage, POST complaints/:id/group, GET·POST scars, GET scars/:id, POST scars/:id/response(engineer), POST scars/:id/review(reviewer), GET supplier-scorecard)과 `app.module.ts` 등록. 2) 로컬 바이너리로 `prisma generate`·tsc·nest build, `db push`. 3) DEC-QMS-WEB-030(P6 해석: 고정 8D 기한, 협력사 응답 대리 입력, 등급 임계값) 기록과 OpenAPI 계약 갱신(0.10.0-p6). 4) 단위 테스트(policy)와 `tests/e2e/p6-e2e.mjs`(단계 순서 422·기한 초과·묶기 규칙·SCAR 자기 검토 403(qms.allrounder)·반려 후 재응답·평가표 PPM). 5) Web: 불만 목록·상세(8D 타임라인)·SCAR 목록·상세·협력사 평가표, 메뉴. 6) reviewer·security-reviewer, checklist·진척 리포트 새 버전(v1.2).
+- 결정 대기. P4b 절의 4-eyes 복구 정책 3건, 로드맵 외 격차 2건(변경관리 4M·ECN, 품질비용 COPQ), 경쟁 4종 수준 웹 재확인.
+- 환경. 로컬 embedded PostgreSQL 17(55432, qms/<로컬 임시 비밀번호>, scratchpad `pg/start.mjs`), Mock Keycloak 8081, QMS API 4070(P6 이전 빌드)을 백그라운드로 띄워 둠. scratchpad가 정리되면 `embedded-postgres@17.6.0-beta.15` 재설치 후 다시 띄운다. API 실행 시 DATABASE_URL은 `127.0.0.1`(localhost는 연결 실패 사례 있음). GitHub push는 사용자 철회 상태 유지.
+- 진척 리포트 artifact: https://claude.ai/artifact/5H8my1rydrEjCywRXvdpWm (기준 버전 v1.0·v1.1은 페이지에 고정, 이후 버전은 페이지의 "새 버전 기록"으로 저장소에 추가).
+
+
+## 2026-12-02 Phase 1·2 실 Keycloak 검증 — 유보(회사 네트워크 정책)
+- 시도. 사용자 승인(JDK+Keycloak zip)으로 scratchpad `kc/`에 Temurin JDK 21.0.13과 Keycloak 26.0.8(zip SHA-1 공식값 일치)을 받아 `start-dev --import-realm --http-port=8081`로 기동, ax-enterprise realm 200 확인. 사내망 TLS 폐기 확인 실패(CRYPT_E_NO_REVOCATION_CHECK)로 다운로드는 `curl --ssl-no-revoke` 사용.
+- 중지 지점. 시드 3종 첫 실행에서 관리자 API가 401(seed-web-sso-clients 401, seed-portal-rbac 역할 400, seed-qms-actors 전 단계 401). 원인 미확인(추정: 26.0 관리자 토큰 수명·bootstrap 관리자 계정 전달 방식). 사용자 지시("회사 네트워크 정책상 작업 중지, 기록 후 유보")로 시드·Keycloak을 중지했다. 저장소 파일 변경 없음.
+- 재개 시. 회사 정책상 외부 바이너리 다운로드·실행 허용 여부부터 확인한다. 허용되면 scratchpad `kc/`가 남아 있는지 보고 Keycloak 기동 → 관리자 401 원인 확인 → 시드 3종 → `AX_SSO_CLIENT=ax-qms-web check-sso-login.sh` → QMS API(OIDC 실 Keycloak)·Web 5-actor로 checklist Phase 1·2 미완 2항목을 닫는다. Mock Keycloak(`tests/e2e/mock-keycloak.mjs`)와 실 Keycloak은 같은 8081을 쓰므로 하나만 띄운다.
+- P6 진척. API·계약 0.10.0-p6·DEC-030·단위 78/78·`db push`·P6 E2E 9/9 완료, 기존 E2E 회귀 전부 통과(document·defect는 `DOCUMENT_STORAGE_DIR` 미지정으로 변조 단계 1개씩 생략). 남은 일은 위 P6 절의 5) Web, 6) 리뷰·문서.
+
+## 2026-12-02 P6 완료
+- 구현. API 11 Operation(`complaint.controller.ts`, app.module 등록), Web 불만 목록·상세(8D 타임라인·묶기)·SCAR 목록·상세·협력사 평가표와 메뉴 "고객·협력사 품질". 계약 0.10.0-p6, DEC-QMS-WEB-030.
+- 리뷰 반영. (1) D8 종결·묶기 시 자식 불만마다 감사로그(CLOSE·GROUP_INTO, DB에서 부모 1+자식 2 확인). (2) 기한 내 응답률 분모 `scarsDue`=응답했거나 기한 지난 SCAR(미도래 1건으로 C 등급 되던 문제). (3) 평가표 [from, to) 명시, 종료일 포함 366일 선택 허용(폭 367일). (4) `supplierCode`는 INCOMING Lot만(그 외 422). (5) SCAR 반려 최대 10회(11번째 422).
+- 검증. tsc·nest build·web typecheck·build, API 단위 78/78, Web 11/11, 계약 4/4, P6 E2E 10/10, api 12·p4b 7 재회귀(그 외 스위트는 리뷰 반영 전 빌드로 통과).
+- 미반영(결정 필요, 모듈 공통). 조회 응답의 사용자 sub(createdBy·issuedBy·enteredBy 등) 노출과 읽기 엔드포인트의 역할 미지정은 기존 모듈 관례와 같아 P6 단독 변경하지 않았다(열람 범위·표시명 정책을 DEC로 정할 것). Idempotency scope에 sub 미포함(기존 보고 건). `productId`는 QMS에 제품 마스터가 없어(PLM 소유) 존재·회사 검증 불가. Web의 SCAR 검토·재응답 버튼을 직무분리 대상자에게 숨기는 UX, 묶기 후보 500건 상한, 평가표 NCR 상태·PENDING Lot 포함 정책, SCAR의 complaintId가 자식·종결 불만이어도 허용.
+- 미검증. P6 화면 브라우저 확인(`.claude/launch.json` 생성 승인 필요), 실 Keycloak(위 유보 절).
+- 다음. 로드맵 P7.
+
+## 2026-12-03 DEC-QMS-WEB-031·032 완료(열람 범위·사용자명, PLM 제품 마스터 연계)
+- 031. P6 조회(complaints·scars·supplier-scorecard) 역할 제한(engineer·reviewer·approver·effectiveness-reviewer·viewer, 검사원 403). `actor_directory`(쓰기 시점 preferred_username 기록, audit에서 upsert)와 `GET actors?ids=`. API는 sub 유지, Web `ActorName`이 이름 표시(11개 화면). SCAR 상세 직무분리 버튼 숨김·안내.
+- 032. `PlmProductClient`(client_credentials, 3초 타임아웃, 5분 캐시): 검사기준·Lot·불만 생성 시 제품·리비전 검증(쓰기 fail-closed 422/503), 표시 fail-open. `GET plm/products?q`·`plm/products/:id` 프록시, Web `ProductPicker`·`ProductName`. 계약 0.11.0-ref.
+- 검증. tsc·nest build·web typecheck, 단위 78/78, 계약 4/4, reference E2E 5/5(Mock PLM 4041·API 4071), 전 E2E 회귀 통과, 브라우저(SCAR 이름 표시, PLM 꺼짐 시 UUID 입력).
+- 남은 것. 실 PLM Keycloak에 `svc-qms-plm`(plm:viewer, company_code 매퍼) 미시드 → PLM 측 요청(`plm-master-data-request.md` R1). 운영에서 PLM_* 필수화(미설정 시 기동 실패)는 O1(운영 준비)로 유보. 기존 actor 이름은 다음 쓰기부터 채워진다(백필 없음).
+- PLM 기준정보 요청서 초안 `plm-master-data-request.md`(R1~R8, 통일 기준정보 표, 관통 테스트). Claude·Codex 협업 폴더(`AX-Portal/collab/qms-plm/`) 승인 후 이관.
+
+## 2026-12-03 P7 내부감사·통합 조치 — 구현 완료(계약·리뷰 남음)
+- 구현. 모델 InternalAudit·AuditFinding·QualityAction(db push), `src/audit/*`(policy 템플릿·규칙, 16 Operation), `GET actors?q=` 담당자 검색. Web `/internal-audits`·`/internal-audits/[id]`·`/actions`·`/actions/[id]`, `ActionPanel`(NCR 조치 탭·불만·SCAR·지적), 메뉴, 내 작업 Queue(내 조치·조치 검증·지적 종결). DEC-QMS-WEB-033.
+- 검증. API tsc·nest build, web tsc·next build, 단위 81/81(audit 3 추가), P7 E2E 7/7, P6 10/10·api 12 재회귀.
+- 남은 것. openapi.yaml P7 경로 반영, reviewer·security-reviewer, 브라우저 확인. 기존 문제(미수정, 별도 보고): CAPA `completeAction`이 actionId를 capaId·회사로 거르지 않고 `update({ where: { id } })` 한다(타 CAPA 조치 완료 가능성).
+- 협업. PLM 실제 계약(`/parts`·`site_id`·Revision state InWork/Review/Released/Superseded/Obsolete)과 QMS 클라이언트(`/products`·`companyCode`) 불일치 확인 → `AX-EP/collab/qms-plm/decisions/DEC-QP-001` 결정.
+
+
+## 2026-12-03 B-01 QMS PLM 어댑터 → PLM 실제 계약(DEC-QP-001) — 완료
+- 구현. `PlmProductClient`: `/parts/{id}`·`/parts/{id}/revisions`·`/revisions/{id}`·`/search?object_type=PartMaster`, `PLM_SITE_IDS`(`회사=site,site;…`)로 회사-사업장 격리(site_id 없는 part 참조 불가). 단종=리비전 전부 Obsolete(422), 지정 리비전 Obsolete 422·Superseded 허용·리비전 없는 신규 허용. 표시 status RELEASED/최신 state/NO_REVISION/UNKNOWN. 검색 최소 2자. Mock PLM을 실제 계약 모양으로 교체. Web 검색 결과에서 상태 제거·2자 안내. 계약 0.11.1-plm.
+- 검증. API tsc·nest build, web tsc, 단위 83/83(plm-adapter 2 추가)·web 11/11, reference E2E 5/5(4071, Mock PLM), 전 E2E 회귀 10 스위트 통과(4070).
+- 환경. 폴더 이름 변경 후 pnpm node_modules 정션 822개가 옛 경로를 가리켜 빌드 불가 → 정션 대상만 AX-EP로 재연결(패키지 설치 없음).
+- 남은 것. B-03 실 PLM API 관통(로컬 PLM API 기동 + svc 토큰; 실 Keycloak은 H-01/H-08 보류). reference E2E 첫 실행 1회 첫 단계 실패 후 재실행 2회 통과(재기동 직후 일시 현상 추정, 재발 시 조사).
+
+## 2026-12-03 B-03 실 PLM API 관통 — 완료
+- 시험. `AX-EP/collab/qms-plm/tests/b03-e2e.mjs`: 실 AX-PLM(uvicorn, 개발 모드로 시드 후 OIDC 모드 재기동, 임시 SQLite)·스크립트 내 시험용 IdP(8082 realm axplm, client_credentials·site_ids)·PLM 연계 QMS(4072). 7/7(상세·사업장 격리·검색·쓰기 검증·리비전 규칙·토큰 재사용·PLM 중단 503).
+- 발견 F-01. PLM `GET /search` DB 모드가 `project_ids` 없는 주체에게 project part를 반환(상세는 404) → REQ-QP-001 R9로 PLM에 요청. QMS는 검색 후보에서 project part 제외(AX-Platform `2a2b372`).
+- 재발 확인(미수정, 별도). reference E2E 첫 단계 500은 API 재기동 직후 `GET supplier-scorecard`의 Prisma 풀 대기 초과(`Timed out fetching a new connection`, pool timeout 10s)로 2회 재현. 병렬 쿼리 + 로컬 내장 PG 콜드스타트 의심. O3 관측/O1 하드닝에서 pool_timeout·쿼리 직렬화 검토.
+- 주의. Windows venv `python.exe`는 런처라 실제 서버가 자식 프로세스 → 시험 종료 시 `taskkill /T`.
+
+## 2026-12-04 인계 (P9 1차 완료 → P10 착수 전)
+1. 완료
+- P7 리뷰 `f3f419e`·직무분리 `24abca4` push, P7 E2E 7/7·회귀 10 스위트·reference 5/5. 계약 0.12.1-p7 `1cfd064`.
+- 결정 ③: AX-Platform 런처 `AX-Portal *` → `AX-EP *`(+권한복구), 임시 비밀번호 하드코딩 제거(환경변수 → `platform/.env.dev`의 `AX_TEMP_PASSWORD`, 없으면 안내 후 종료), SSO 문서 가림 `ce8af60`. 이전 커밋 히스토리에 평문 임시 비밀번호가 남아 있음 → 비밀번호 교체 권장.
+- 결정 ②: AX-EP 루트 일반 파일을 원격(main 기준 HEAD)으로 복원(로컬 수정 26개는 `_local-backup/2026-12-04-root`, git 제외). 서브모듈 포인터는 손대지 않음. 경로 길이 초과 1개(`harness_backup` macOS 앱 바이너리) 미복원. 공통 규칙 반영: QMS·PLM `settings.json`에 `*secret*`·`*credential*` 읽기 차단, PLM CLAUDE.md 규칙 색인, QMS cost-engineering 수동 전용(QMS `87c7ac5`, PLM `a301d2c`).
+- 결정 ①: H-09에 `apc/mkharry-stage` 유지 기록. H-10 웹 5커밋 해시 갱신·번들 재생성(collab `35cdd8f`).
+- P8(DEC-034): API push `81950a3`~`1691174`(스키마·정책·API·E2E), 계약 0.13.0-p8 `e44b892`, Web 로컬 3커밋(`e7064ca`·`3172f32`·`2ac21a1`, H-10 번들). 단위 90/90·P8 E2E 12/12(4071)·p7·api 회귀, 브라우저 확인. 알려진 한계: PFMEA·관리계획 DRAFT 수정 화면 없음, FAI 반려 SoD 없음, 승인 시 PFMEA SUPERSEDED 재확인 없음.
+- P9 AI-assistant(DEC-035): API push `2a54137` 스키마·`c8e0a6c` 모듈·`e9249d6` 테스트, 계약 0.14.0-p9 `f6c658d`, Web 로컬 `dc4aae3`(H-10 번들 재생성, 웹 9커밋 재배치). 기록 0건이면 공급자 호출 없이 안내. 4071은 `ASSISTANT_PROVIDER=mock`, 4070은 미설정(웹 3004 프록시는 4070 → 비활성 화면).
+2. 남은 일(순서)
+1) Codex 실호출 검증: 사용자 승인 후 `ASSISTANT_PROVIDER=codex`·`CODEX_BIN=<codex.exe>`로 1회 질의, JSONL/`-o` 출력 확인(외부 전송 발생).
+2) P10 착수(로드맵 순서, grill-me로 범위 확정).
+3) B-PC: H-10 번들로 qms-web 9커밋 push, H-09 PLM 스냅샷.
+3. 결정 대기: Codex 실호출 승인, AX-QMS mkharry→main PR(gh 미설치로 사용자 직접 생성).
+4. 환경
+- 이 세션 백그라운드: 내장 PG 55432(scratchpad `pg/start.mjs`), Mock Keycloak 8081, Mock PLM 4041, API 4070(PLM 없음)·4071(Mock PLM, `PLM_SITE_IDS=1000=SITE-1000-A`). qms-web preview 3004(qms.allrounder 세션). 비밀값은 노트에 쓰지 않는다.
+5. 주의
+- AX-Platform는 blobless → `git status`·`diff --stat` 금지, read-tree/update-index/commit-tree 분할 사용, 작업 트리 무관 변경 되돌리지 말 것. 웹 커밋은 API push마다 재배치 후 번들 재생성.
+- API 재기동 직후 첫 E2E에서 실패 가능(supplier-scorecard Prisma 풀 타임아웃, O1/O3 과제) → 재실행으로 확인.
+- Windows venv python 자식 종료는 `taskkill /T`. 기존 미수정: CAPA `completeAction` 회사·capaId 미필터.

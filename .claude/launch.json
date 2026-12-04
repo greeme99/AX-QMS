@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "qms-web",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["../AX-Platform/platform/apps/qms-web/node_modules/next/dist/bin/next", "dev", "--port", "3004", "../AX-Platform/platform/apps/qms-web"],
+      "port": 3004
+    }
+  ]
+}
