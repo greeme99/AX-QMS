@@ -25,7 +25,7 @@
 | P6 고객 불만·협력사 품질 | Complaint(접수→D0~D8 단계 기한), 다건 묶기, SCAR(협력사 시정조치 요청)·협력사 응답, 협력사 평가표(PPM·납기 대응·SCAR 종결율) | 8D 단계 기한 초과 표시, SCAR SoD, 평가표 집계 E2E |
 | P7 감사 프로그램·통합 조치 | 내부감사 계획·점검표(ISO 9001·IATF 16949·VDA 6.3 문항 템플릿)·지적사항, 통합 Action(출처 NCR·CAPA·Audit·Complaint·SCAR) | 지적→조치→종결 E2E, Queue 통합 표시 |
 | P8 양산 전 품질계획 경량판 | PFMEA(S·O·D, AP 산정)→관리계획(특성·방법·주기·대응)→검사기준 특성 연결, 초도품 검사(FAI) 기록 | 연결 무결성(관리계획 특성 ⊆ 검사기준) 테스트 |
-| P9 AI Agent | QMS Copilot. 사용자 권한 상속 읽기 도구, 초안 생성(NCR 코드 추천·8D·CAPA 원인·감사 질의 응답·SPC 해석), 기록 인용, 대화 감사로그, LLM 공급자 교체형 | 권한 밖 데이터 0건, 쓰기 도구 0건, 인용 무결성, 공급자 미설정 시 기능 비활성 |
+| P9 AI Agent | QMS AI-assistant(DEC-QMS-WEB-035, 구 Copilot). 사용자 권한 상속 읽기 도구, 초안 생성(NCR 코드 추천·8D·CAPA 원인·감사 질의 응답·SPC 해석), 기록 인용, 대화 감사로그, LLM 공급자 교체형 | 권한 밖 데이터 0건, 쓰기 도구 0건, 인용 무결성, 공급자 미설정 시 기능 비활성 |
 | P10 알림 | Outbox 구독 Slack Webhook·Telegram Bot 발송·이력·재시도(기존 DEC-QMS-WEB-011) | 실패 재시도·중복 발송 0건 테스트 |
 | P11 BI | 읽기 전용 뷰 `v_*` + `qms_readonly` 롤, Metabase 대시보드 정의(기존 DEC-QMS-WEB-007) | 뷰 권한 테스트(원본 테이블 접근 거부) |
 | P12 제품 신뢰성 보증 (DEC-QMS-WEB-027) | 신뢰성 시험 계획(ORT·환경·수명 시험 항목·주기·시료 수), 시험 결과·고장 기록, 불합격 시 NCR 연결, 고장 모드 Pareto | 주기 도래 표시, 불합격→NCR 연결 E2E |
