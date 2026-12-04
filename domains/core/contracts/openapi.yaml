@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: AX-QMS Domain API G0 Baseline
-  version: 0.12.1-p7
-  description: 2026-07-18 사용자 승인 Contract-First G0 기준선(32 Operation)에 2026-10-12 DEC-QMS-WEB-008 추적 연결 3 Operation, DEC-QMS-WEB-009 문서관리 11 Operation을 추가했다. P6(DEC-QMS-WEB-030) 고객 불만·8D·SCAR·협력사 평가표 11 Operation. DEC-QMS-WEB-031 사용자명 디렉터리·고객·협력사 열람 범위, DEC-QMS-WEB-032 PLM 제품 마스터 연계 3 Operation. P7(DEC-QMS-WEB-033) 내부감사·지적·통합 조치 16 Operation.
+  version: 0.13.0-p8
+  description: 2026-07-18 사용자 승인 Contract-First G0 기준선(32 Operation)에 2026-10-12 DEC-QMS-WEB-008 추적 연결 3 Operation, DEC-QMS-WEB-009 문서관리 11 Operation을 추가했다. P6(DEC-QMS-WEB-030) 고객 불만·8D·SCAR·협력사 평가표 11 Operation. DEC-QMS-WEB-031 사용자명 디렉터리·고객·협력사 열람 범위, DEC-QMS-WEB-032 PLM 제품 마스터 연계 3 Operation. P7(DEC-QMS-WEB-033) 내부감사·지적·통합 조치 16 Operation. P8(DEC-QMS-WEB-034) PFMEA·관리계획·초도품 검사 21 Operation.
 servers:
   - url: /
 security:
@@ -24,6 +24,8 @@ tags:
   - name: SupplierQuality
   - name: InternalAudit
   - name: QualityActions
+  - name: QualityPlanning
+    description: 양산 전 품질계획(PFMEA·관리계획·초도품 검사, P8)
 
 paths:
   /api/v1/inspection-specifications:
@@ -2042,6 +2044,396 @@ paths:
               schema: { $ref: '#/components/schemas/QualityAction' }
         default: { $ref: '#/components/responses/Problem' }
 
+  /api/v1/pfmeas:
+    get:
+      tags: [QualityPlanning]
+      operationId: listPfmeas
+      description: PFMEA 목록(P8, DEC-QMS-WEB-034). 열람은 qms:engineer·reviewer·approver·effectiveness-reviewer·viewer(검사원 403). 생성 최신순 최대 200건. status(DRAFT·IN_REVIEW·ACTIVE·SUPERSEDED)·productId 필터, 허용 밖 값은 400.
+      parameters:
+        - { name: status, in: query, required: false, schema: { $ref: '#/components/schemas/PlanStatus' } }
+        - $ref: '#/components/parameters/ProductIdQuery'
+      responses:
+        '200':
+          description: PFMEA 목록
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Pfmea' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [QualityPlanning]
+      operationId: createPfmea
+      description: PFMEA 작성(qms:engineer, 생성자가 작성자). DRAFT로 생성된다. 행의 ap(조치우선순위)는 입력받지 않고 서버가 심각도·발생도·검출도(1~10)로 AIAG-VDA FMEA 핸드북(2019) AP 표에서 산정한다(RPN 미사용, 입력에 ap가 있으면 400). rowId(R01…) 중복은 422. 번호+리비전은 회사 안에서 유일(409). 항목 1~300건. 검증 실패 400, 항목 식별자 중복·연결 조건 위반 422. PLM 제품이 없으면 404.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreatePfmea' }
+      responses:
+        '201':
+          description: 작성된 PFMEA(DRAFT)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Pfmea' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/pfmeas/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [QualityPlanning]
+      operationId: getPfmea
+      description: PFMEA 상세. 열람 역할은 목록과 같다. 다른 회사·없는 id는 404.
+      responses:
+        '200':
+          description: PFMEA
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Pfmea' }
+        default: { $ref: '#/components/responses/Problem' }
+    patch:
+      tags: [QualityPlanning]
+      operationId: updatePfmeaDraft
+      description: PFMEA DRAFT 수정(qms:engineer). title·items 일부만 보낼 수 있고, items를 보내면 전체 교체되며 ap를 다시 산정한다. DRAFT에서만(그 외 409). rowId 중복 422. If-Match-Version 불일치 409.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdatePfmea' }
+      responses:
+        '200':
+          description: 갱신된 PFMEA
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Pfmea' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/pfmeas/{id}/submit:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [QualityPlanning]
+      operationId: submitPfmea
+      description: PFMEA 검토 제출(qms:engineer). DRAFT에서만(그 외 409) IN_REVIEW로. If-Match-Version 불일치 409.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      responses:
+        '201':
+          description: 검토 제출된 PFMEA(IN_REVIEW)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Pfmea' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/pfmeas/{id}/review:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [QualityPlanning]
+      operationId: reviewPfmea
+      description: PFMEA 검토(qms:reviewer, 요청 본문은 검사기준 검토와 같은 ReviewCommand). IN_REVIEW에서만(409). 작성자 본인 검토 403. APPROVED는 IN_REVIEW를 유지하며 검토자를 기록하고, CHANGES_REQUESTED는 DRAFT로 되돌리고 검토자 기록을 지운다.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReviewCommand' }
+      responses:
+        '201':
+          description: 검토 반영된 PFMEA
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Pfmea' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/pfmeas/{id}/activate:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [QualityPlanning]
+      operationId: activatePfmea
+      description: PFMEA 승인(qms:approver, 본문 없음). IN_REVIEW에서만(409). 작성자 본인 승인 403. AP=H인 행에 recommendedAction이 없으면 422(해당 rowId 나열). 승인되면 ACTIVE가 되고 같은 번호의 이전 ACTIVE 리비전은 SUPERSEDED로 바뀐다(같은 번호 묶음을 잠가 동시 승인 시 ACTIVE 이중화를 막는다).
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      responses:
+        '201':
+          description: 승인된 PFMEA(ACTIVE)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Pfmea' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/control-plans:
+    get:
+      tags: [QualityPlanning]
+      operationId: listControlPlans
+      description: 관리계획 목록(P8, DEC-QMS-WEB-034). 열람은 qms:engineer·reviewer·approver·effectiveness-reviewer·viewer(검사원 403). 생성 최신순 최대 200건. status(DRAFT·IN_REVIEW·ACTIVE·SUPERSEDED)·productId 필터, 허용 밖 값은 400.
+      parameters:
+        - { name: status, in: query, required: false, schema: { $ref: '#/components/schemas/PlanStatus' } }
+        - $ref: '#/components/parameters/ProductIdQuery'
+      responses:
+        '200':
+          description: 관리계획 목록
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/ControlPlan' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [QualityPlanning]
+      operationId: createControlPlan
+      description: 관리계획 작성(qms:engineer, 생성자가 작성자). DRAFT로 생성된다. pfmeaId를 주면 같은 제품의 ACTIVE PFMEA여야 하고(아니면 422) 항목의 pfmeaRowId는 그 PFMEA 행에 있어야 한다(422). pfmeaId 없이 pfmeaRowId를 주면 422. characteristicCode 중복 422. 번호+리비전은 회사 안에서 유일(409). 항목 1~300건. 검증 실패 400, 항목 식별자 중복·연결 조건 위반 422. PLM 제품이 없으면 404.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateControlPlan' }
+      responses:
+        '201':
+          description: 작성된 관리계획(DRAFT)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ControlPlan' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/control-plans/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [QualityPlanning]
+      operationId: getControlPlan
+      description: 관리계획 상세. 열람 역할은 목록과 같다. 다른 회사·없는 id는 404.
+      responses:
+        '200':
+          description: 관리계획
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ControlPlan' }
+        default: { $ref: '#/components/responses/Problem' }
+    patch:
+      tags: [QualityPlanning]
+      operationId: updateControlPlanDraft
+      description: 관리계획 DRAFT 수정(qms:engineer). phase·pfmeaId·items 일부만 보낼 수 있고, items를 보내면 전체 교체된다. 저장 시 PFMEA 연결·characteristicCode 중복을 다시 검증(422). DRAFT에서만(그 외 409). If-Match-Version 불일치 409.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateControlPlan' }
+      responses:
+        '200':
+          description: 갱신된 관리계획
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ControlPlan' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/control-plans/{id}/submit:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [QualityPlanning]
+      operationId: submitControlPlan
+      description: 관리계획 검토 제출(qms:engineer). DRAFT에서만(그 외 409) IN_REVIEW로. If-Match-Version 불일치 409.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      responses:
+        '201':
+          description: 검토 제출된 관리계획(IN_REVIEW)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ControlPlan' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/control-plans/{id}/review:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [QualityPlanning]
+      operationId: reviewControlPlan
+      description: 관리계획 검토(qms:reviewer, 요청 본문은 검사기준 검토와 같은 ReviewCommand). IN_REVIEW에서만(409). 작성자 본인 검토 403. APPROVED는 IN_REVIEW를 유지하며 검토자를 기록하고, CHANGES_REQUESTED는 DRAFT로 되돌리고 검토자 기록을 지운다.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReviewCommand' }
+      responses:
+        '201':
+          description: 검토 반영된 관리계획
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ControlPlan' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/control-plans/{id}/activate:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [QualityPlanning]
+      operationId: activateControlPlan
+      description: 관리계획 승인(qms:approver, 본문 없음). IN_REVIEW에서만(409). 작성자 본인 승인 403. 모든 characteristicCode가 같은 회사·같은 제품의 ACTIVE 검사기준 특성에 있어야 하며 없으면 422(누락 코드 나열), 검사기준 구조는 바뀌지 않는다. 승인되면 ACTIVE가 되고 같은 번호의 이전 ACTIVE 리비전은 SUPERSEDED로 바뀐다(같은 번호 묶음을 잠가 동시 승인 시 ACTIVE 이중화를 막는다).
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      responses:
+        '201':
+          description: 승인된 관리계획(ACTIVE)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ControlPlan' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/first-article-inspections:
+    get:
+      tags: [QualityPlanning]
+      operationId: listFirstArticleInspections
+      description: 초도품 검사(FAI) 목록(P8, DEC-QMS-WEB-034). 열람은 qms:engineer·reviewer·approver·effectiveness-reviewer·viewer(검사원 403). 생성 최신순 최대 200건. status(DRAFT·SUBMITTED·APPROVED·REJECTED)·controlPlanId 필터, 허용 밖 값은 400.
+      parameters:
+        - { name: status, in: query, required: false, schema: { $ref: '#/components/schemas/FaiStatus' } }
+        - { name: controlPlanId, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: FAI 목록
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/FirstArticleInspection' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [QualityPlanning]
+      operationId: createFirstArticleInspection
+      description: FAI 생성(qms:engineer, 생성자가 작성자). controlPlanId는 같은 회사의 ACTIVE 관리계획이어야 하고(없으면 404, ACTIVE 아님 422) 모든 특성 코드가 같은 제품 ACTIVE 검사기준에 있어야 한다(422). 생성 시점의 관리계획 특성과 검사기준 한계값을 snapshot으로 고정하며 DRAFT로 시작한다. faiNo는 회사 안에서 유일(409).
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateFirstArticleInspection' }
+      responses:
+        '201':
+          description: 생성된 FAI(DRAFT)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirstArticleInspection' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/first-article-inspections/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [QualityPlanning]
+      operationId: getFirstArticleInspection
+      description: FAI 상세(스냅샷·측정·판정 포함). 열람 역할은 목록과 같다. 다른 회사·없는 id는 404.
+      responses:
+        '200':
+          description: FAI
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirstArticleInspection' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/first-article-inspections/{id}/measurements:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [QualityPlanning]
+      operationId: measureFirstArticleInspection
+      description: 측정값 입력(qms:engineer·inspector). DRAFT에서만(그 외 409). 스냅샷에 없는 특성은 422. 특성 유형(NUMERIC·TEXT·BOOLEAN)에 맞는 값 정확히 하나만 보내야 하며 아니면 422. 서버가 기존 검사 판정 규칙으로 PASS·FAIL을 판정하고 측정자·시각을 기록한다. 같은 특성을 다시 입력하면 최신 값이 유효하고 이전 값은 감사로그에 남는다.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FaiMeasurement' }
+      responses:
+        '201':
+          description: 측정이 반영된 FAI
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirstArticleInspection' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/first-article-inspections/{id}/submit:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [QualityPlanning]
+      operationId: submitFirstArticleInspection
+      description: FAI 제출(qms:engineer·inspector). DRAFT에서만(409). 스냅샷의 모든 특성이 측정되어야 하며 아니면 422(미측정 코드 나열). ncrId는 불합격 특성이 있을 때만 연결할 수 있고(없으면 422) 같은 회사의 NCR이어야 한다(없으면 422). evidenceUri는 http(s) URL. 본문은 생략 가능.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SubmitFirstArticleInspection' }
+      responses:
+        '201':
+          description: 제출된 FAI(SUBMITTED)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirstArticleInspection' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/first-article-inspections/{id}/approve:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [QualityPlanning]
+      operationId: approveFirstArticleInspection
+      description: FAI 승인(qms:approver, 본문 없음). SUBMITTED에서만(409). 작성자 본인 승인 403. 전 특성이 PASS일 때만 승인되며 FAIL이 있으면 422(불합격 코드 나열).
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      responses:
+        '201':
+          description: 승인된 FAI(APPROVED)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirstArticleInspection' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/first-article-inspections/{id}/reject:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [QualityPlanning]
+      operationId: rejectFirstArticleInspection
+      description: FAI 반려(qms:approver). SUBMITTED에서만(409). reason 필수(400). 승인과 달리 작성자 본인 반려 제한과 전 특성 합격 조건은 없다. ncrId·evidenceUri 연결 규칙은 제출과 같다(422).
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RejectFirstArticleInspection' }
+      responses:
+        '201':
+          description: 반려된 FAI(REJECTED)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirstArticleInspection' }
+        default: { $ref: '#/components/responses/Problem' }
+
 components:
   securitySchemes:
     oidc:
@@ -3563,3 +3955,189 @@ components:
         detail: { type: string }
         instance: { type: string, format: uri-reference }
         traceId: { type: string }
+    PlanStatus: { type: string, enum: [DRAFT, IN_REVIEW, ACTIVE, SUPERSEDED] }
+    FaiStatus: { type: string, enum: [DRAFT, SUBMITTED, APPROVED, REJECTED] }
+    PfmeaRow:
+      type: object
+      additionalProperties: false
+      required: [rowId, processStep, failureMode, effect, severity, cause, occurrence, detection]
+      properties:
+        rowId: { type: string, pattern: '^R\d{2,3}$', description: PFMEA 안에서 유일 }
+        processStep: { type: string, minLength: 1, maxLength: 300 }
+        failureMode: { type: string, minLength: 1, maxLength: 500 }
+        effect: { type: string, minLength: 1, maxLength: 500 }
+        severity: { type: integer, minimum: 1, maximum: 10 }
+        cause: { type: string, minLength: 1, maxLength: 500 }
+        occurrence: { type: integer, minimum: 1, maximum: 10 }
+        preventionControl: { type: string, maxLength: 500 }
+        detectionControl: { type: string, maxLength: 500 }
+        detection: { type: integer, minimum: 1, maximum: 10 }
+        recommendedAction: { type: string, maxLength: 1000, description: AP=H 행은 승인(activate) 시 필수 }
+        characteristicCode: { type: string, maxLength: 64 }
+        ap: { type: string, enum: [H, M, L], readOnly: true, description: 서버가 S·O·D로 산정(AIAG-VDA 2019 AP 표). 요청에 보내면 400 }
+    CreatePfmea:
+      type: object
+      additionalProperties: false
+      required: [pfmeaNo, revision, title, productId, items]
+      properties:
+        pfmeaNo: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' }
+        revision: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$' }
+        title: { type: string, minLength: 1, maxLength: 300 }
+        productId: { type: string, format: uuid, description: PLM PartMaster.id }
+        productRevisionId: { type: string, format: uuid }
+        items: { type: array, minItems: 1, maxItems: 300, items: { $ref: '#/components/schemas/PfmeaRow' } }
+    UpdatePfmea:
+      type: object
+      additionalProperties: false
+      properties:
+        title: { type: string, minLength: 1, maxLength: 300 }
+        items: { type: array, minItems: 1, maxItems: 300, items: { $ref: '#/components/schemas/PfmeaRow' } }
+    Pfmea:
+      type: object
+      required: [id, companyCode, pfmeaNo, revision, title, productId, items, status, createdBy, version, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        companyCode: { type: string }
+        pfmeaNo: { type: string }
+        revision: { type: string }
+        title: { type: string }
+        productId: { type: string, format: uuid }
+        productRevisionId: { type: [string, 'null'], format: uuid }
+        items: { type: array, items: { $ref: '#/components/schemas/PfmeaRow' } }
+        status: { $ref: '#/components/schemas/PlanStatus' }
+        createdBy: { type: string }
+        reviewedBy: { type: [string, 'null'] }
+        approvedBy: { type: [string, 'null'] }
+        version: { type: integer, minimum: 1 }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    ControlPlanItem:
+      type: object
+      additionalProperties: false
+      required: [characteristicCode, name, processStep, method, sampleSize, frequency, reactionPlan]
+      properties:
+        characteristicCode: { type: string, minLength: 1, maxLength: 64, description: 계획 안에서 유일하며 승인 시 같은 제품 ACTIVE 검사기준 특성에 있어야 함 }
+        name: { type: string, minLength: 1, maxLength: 300 }
+        processStep: { type: string, minLength: 1, maxLength: 300 }
+        specialCharacteristic: { type: string, enum: [CC, SC] }
+        method: { type: string, minLength: 1, maxLength: 500 }
+        sampleSize: { type: string, minLength: 1, maxLength: 100 }
+        frequency: { type: string, minLength: 1, maxLength: 100 }
+        reactionPlan: { type: string, minLength: 1, maxLength: 1000 }
+        pfmeaRowId: { type: string, pattern: '^R\d{2,3}$', description: 연결한 PFMEA의 행 }
+    CreateControlPlan:
+      type: object
+      additionalProperties: false
+      required: [planNo, revision, phase, productId, items]
+      properties:
+        planNo: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' }
+        revision: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$' }
+        phase: { type: string, enum: [PROTOTYPE, PRE_LAUNCH, PRODUCTION] }
+        productId: { type: string, format: uuid, description: PLM PartMaster.id }
+        pfmeaId: { type: string, format: uuid, description: 같은 제품의 ACTIVE PFMEA }
+        items: { type: array, minItems: 1, maxItems: 300, items: { $ref: '#/components/schemas/ControlPlanItem' } }
+    UpdateControlPlan:
+      type: object
+      additionalProperties: false
+      properties:
+        phase: { type: string, enum: [PROTOTYPE, PRE_LAUNCH, PRODUCTION] }
+        pfmeaId: { type: string, format: uuid }
+        items: { type: array, minItems: 1, maxItems: 300, items: { $ref: '#/components/schemas/ControlPlanItem' } }
+    ControlPlan:
+      type: object
+      required: [id, companyCode, planNo, revision, phase, productId, items, status, createdBy, version, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        companyCode: { type: string }
+        planNo: { type: string }
+        revision: { type: string }
+        phase: { type: string, enum: [PROTOTYPE, PRE_LAUNCH, PRODUCTION] }
+        productId: { type: string, format: uuid }
+        pfmeaId: { type: [string, 'null'], format: uuid }
+        items: { type: array, items: { $ref: '#/components/schemas/ControlPlanItem' } }
+        status: { $ref: '#/components/schemas/PlanStatus' }
+        createdBy: { type: string }
+        reviewedBy: { type: [string, 'null'] }
+        approvedBy: { type: [string, 'null'] }
+        version: { type: integer, minimum: 1 }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    CreateFirstArticleInspection:
+      type: object
+      additionalProperties: false
+      required: [faiNo, controlPlanId, reason]
+      properties:
+        faiNo: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' }
+        controlPlanId: { type: string, format: uuid, description: ACTIVE 관리계획 }
+        reason: { type: string, enum: [NEW_PART, DESIGN_CHANGE, PROCESS_CHANGE, SUPPLIER_CHANGE] }
+    FaiMeasurement:
+      type: object
+      additionalProperties: false
+      required: [characteristicCode]
+      properties:
+        characteristicCode: { type: string, minLength: 1, maxLength: 64 }
+        numericValue: { type: string, pattern: '^-?\d{1,14}(\.\d{1,10})?$', description: NUMERIC 특성에만 }
+        textValue: { type: string, maxLength: 1000, description: TEXT 특성에만 }
+        booleanValue: { type: boolean, description: BOOLEAN 특성에만 }
+    FaiMeasurementResult:
+      allOf:
+        - $ref: '#/components/schemas/FaiMeasurement'
+        - type: object
+          required: [result, measuredBy, measuredAt]
+          properties:
+            result: { type: string, enum: [PASS, FAIL], description: 서버 판정 }
+            measuredBy: { type: string }
+            measuredAt: { type: string, format: date-time }
+    FaiCharacteristic:
+      allOf:
+        - $ref: '#/components/schemas/ControlPlanItem'
+        - type: object
+          properties:
+            spec: { $ref: '#/components/schemas/InspectionCharacteristic', description: 생성 시점 ACTIVE 검사기준의 특성 정의(한계값 등) }
+    FaiSnapshot:
+      type: object
+      required: [controlPlan, characteristics]
+      properties:
+        controlPlan:
+          type: object
+          required: [planNo, revision, phase]
+          properties:
+            planNo: { type: string }
+            revision: { type: string }
+            phase: { type: string, enum: [PROTOTYPE, PRE_LAUNCH, PRODUCTION] }
+        characteristics: { type: array, items: { $ref: '#/components/schemas/FaiCharacteristic' } }
+    SubmitFirstArticleInspection:
+      type: object
+      additionalProperties: false
+      properties:
+        ncrId: { type: string, format: uuid, description: 같은 회사 NCR(불합격 특성이 있을 때만) }
+        evidenceUri: { type: string, format: uri, maxLength: 2000, pattern: '^https?://', description: http 또는 https }
+    RejectFirstArticleInspection:
+      allOf:
+        - $ref: '#/components/schemas/SubmitFirstArticleInspection'
+        - type: object
+          required: [reason]
+          properties:
+            reason: { type: string, minLength: 1, maxLength: 2000 }
+    FirstArticleInspection:
+      type: object
+      required: [id, companyCode, faiNo, controlPlanId, productId, reason, snapshot, measurements, status, createdBy, version, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        companyCode: { type: string }
+        faiNo: { type: string }
+        controlPlanId: { type: string, format: uuid }
+        productId: { type: string, format: uuid }
+        reason: { type: string, enum: [NEW_PART, DESIGN_CHANGE, PROCESS_CHANGE, SUPPLIER_CHANGE] }
+        snapshot: { $ref: '#/components/schemas/FaiSnapshot' }
+        measurements: { type: array, items: { $ref: '#/components/schemas/FaiMeasurementResult' }, description: 특성별 최신 측정 }
+        status: { $ref: '#/components/schemas/FaiStatus' }
+        ncrId: { type: [string, 'null'], format: uuid }
+        evidenceUri: { type: [string, 'null'] }
+        rejectReason: { type: [string, 'null'] }
+        createdBy: { type: string }
+        submittedBy: { type: [string, 'null'] }
+        decidedBy: { type: [string, 'null'] }
+        version: { type: integer, minimum: 1 }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
