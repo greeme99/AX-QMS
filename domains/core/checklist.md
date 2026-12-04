@@ -122,7 +122,7 @@
 - [x] B-01 PLM 어댑터를 PLM 실제 계약으로 전환(DEC-QP-001, 계약 0.11.1-plm). 단위 83/83, reference E2E 5/5, 전 E2E 회귀 통과(2026-12-03).
 - [x] B-03 실 AX-PLM API 관통 7/7(`collab/qms-plm/tests/b03-e2e.mjs`). F-01 PLM 검색 project 범위 불일치 → REQ-QP-001 R9, QMS 검색 후보 project part 제외. 실 Keycloak은 B-02(B-PC).
 - [x] P8 PFMEA·관리계획·FAI 경량판(DEC-QMS-WEB-034). API 21 Operation(AIAG-VDA AP 서버 산정, 관리계획 특성⊆ACTIVE 검사기준 승인 검사, FAI 서버 판정)·Web 3화면, 단위 90/90·P8 E2E 12/12·p7·api 회귀 통과, 계약 0.13.0-p8, 브라우저 확인(2026-12-04). Web은 H-10 번들.
-- [ ] P9 AI Agent(QMS Copilot).
+- [x] P9 QMS AI-assistant(구 Copilot, DEC-QMS-WEB-035) 1차. API 4 Operation(상태·질의·본인 대화 목록·상세), 공급자 Codex CLI(read-only·ephemeral·빈 임시 폴더, env 제한)·mock, 역할별 열람 범위 기록 최대 20건 발췌, 전달 ref만 인용 인정, 질문·답변·인용 추가 전용 저장, 단위 99/99·P9 E2E 8/8·p8·p7·api 회귀, 계약 0.14.0-p9, 브라우저(비활성 화면) 확인(2026-12-04). Codex 실호출 미검증. Web은 H-10 번들.
 - [ ] P10 알림, P11 BI.
 - [ ] O1 하드닝, O2 패키징, O3 관측·백업, O4 검증, O5 전환.
 
