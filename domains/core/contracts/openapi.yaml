@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: AX-QMS Domain API G0 Baseline
-  version: 0.13.0-p8
+  version: 0.14.0-p9
   description: 2026-07-18 사용자 승인 Contract-First G0 기준선(32 Operation)에 2026-10-12 DEC-QMS-WEB-008 추적 연결 3 Operation, DEC-QMS-WEB-009 문서관리 11 Operation을 추가했다. P6(DEC-QMS-WEB-030) 고객 불만·8D·SCAR·협력사 평가표 11 Operation. DEC-QMS-WEB-031 사용자명 디렉터리·고객·협력사 열람 범위, DEC-QMS-WEB-032 PLM 제품 마스터 연계 3 Operation. P7(DEC-QMS-WEB-033) 내부감사·지적·통합 조치 16 Operation. P8(DEC-QMS-WEB-034) PFMEA·관리계획·초도품 검사 21 Operation.
 servers:
   - url: /
@@ -26,6 +26,8 @@ tags:
   - name: QualityActions
   - name: QualityPlanning
     description: 양산 전 품질계획(PFMEA·관리계획·초도품 검사, P8)
+  - name: Assistant
+    description: AI-assistant 기록 근거 질의응답·인용(P9, DEC-QMS-WEB-035, 구 Copilot). 쓰기 없음.
 
 paths:
   /api/v1/inspection-specifications:
@@ -2434,6 +2436,64 @@ paths:
               schema: { $ref: '#/components/schemas/FirstArticleInspection' }
         default: { $ref: '#/components/responses/Problem' }
 
+  /api/v1/assistant/status:
+    get:
+      tags: [Assistant]
+      operationId: getAssistantStatus
+      description: 모든 QMS 역할. 공급자 설정(ASSISTANT_PROVIDER=codex|mock) 여부와 외부 전송 고지. 미설정이면 enabled=false, provider=null.
+      responses:
+        '200':
+          description: 상태
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssistantStatus' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/assistant/questions:
+    post:
+      tags: [Assistant]
+      operationId: askAssistant
+      description: 모든 QMS 역할. 서버가 질문 키워드(2자 이상 토큰, 최대 8개)로 호출자가 읽을 수 있는 NCR·CAPA·내부감사·지적·불만·조치를 같은 회사 안에서 합계 최대 20건 골라 허용 필드 발췌만 공급자에 보낸다(검사원은 감사·지적·불만 제외, 조치는 본인 담당만). 인용은 보낸 기록 ref만 인정하고 나머지는 답변에서 지우고 droppedCitations에 둔다. 근거 기록이 0건이면 공급자를 부르지 않고 안내 답변을 준다(latencyMs=0). 질문·답변·인용을 추가 전용으로 저장하고 platform audit를 남긴다. 미설정 503, 공급자 실패·타임아웃 502(상세 미노출).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AskAssistant' }
+      responses:
+        '201':
+          description: 답변과 인용
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssistantAnswer' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/assistant/conversations:
+    get:
+      tags: [Assistant]
+      operationId: listAssistantConversations
+      description: 본인(같은 회사·같은 사용자) 질의 최신 50건 요약.
+      responses:
+        '200':
+          description: 요약 목록
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/AssistantConversationSummary' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/assistant/conversations/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Assistant]
+      operationId: getAssistantConversation
+      description: 본인 질의 상세. 타인·타사는 404. 수정·삭제 API는 없다.
+      responses:
+        '200':
+          description: 저장된 질의
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssistantConversation' }
+        default: { $ref: '#/components/responses/Problem' }
+
 components:
   securitySchemes:
     oidc:
@@ -4141,3 +4201,55 @@ components:
         version: { type: integer, minimum: 1 }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
+    AssistantStatus:
+      type: object
+      required: [enabled, provider, notice]
+      properties:
+        enabled: { type: boolean }
+        provider: { type: [string, 'null'], enum: [codex, mock, null] }
+        model: { type: [string, 'null'] }
+        notice: { type: string }
+    AskAssistant:
+      type: object
+      required: [question]
+      properties:
+        question: { type: string, minLength: 2, maxLength: 1000, description: 앞뒤 공백 제거 후 검사 }
+    AssistantCitation:
+      type: object
+      required: [ref, type, id, title]
+      properties:
+        ref: { type: string, description: 'NCR:<uuid>, CAPA:<uuid>, AUDIT:<auditNo>, FINDING:<findingNo>, COMPLAINT:<complaintNo>, ACTION:<uuid>' }
+        type: { type: string, enum: [NCR, CAPA, AUDIT, FINDING, COMPLAINT, ACTION] }
+        id: { type: string }
+        title: { type: string }
+    AssistantAnswer:
+      type: object
+      required: [id, answer, citations, droppedCitations, provider, latencyMs, recordCount]
+      properties:
+        id: { type: string, format: uuid }
+        answer: { type: string }
+        citations: { type: array, items: { $ref: '#/components/schemas/AssistantCitation' } }
+        droppedCitations: { type: array, items: { type: string } }
+        provider: { type: string }
+        model: { type: [string, 'null'] }
+        latencyMs: { type: integer, minimum: 0 }
+        recordCount: { type: integer, minimum: 0, maximum: 20 }
+    AssistantConversationSummary:
+      type: object
+      required: [id, question, provider, recordCount, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        question: { type: string }
+        provider: { type: string }
+        recordCount: { type: integer }
+        createdAt: { type: string, format: date-time }
+    AssistantConversation:
+      allOf:
+        - $ref: '#/components/schemas/AssistantAnswer'
+        - type: object
+          required: [companyCode, actorId, question, createdAt]
+          properties:
+            companyCode: { type: string }
+            actorId: { type: string }
+            question: { type: string }
+            createdAt: { type: string, format: date-time }
