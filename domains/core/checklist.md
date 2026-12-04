@@ -121,7 +121,7 @@
 - [x] P7 내부감사 프로그램·통합 조치(DEC-QMS-WEB-033). API 16 Operation·Web 4화면+조치 패널(NCR·불만·SCAR·지적)+Queue 3종, 단위 81/81·P7 E2E 7/7·회귀 통과(2026-12-03). 계약 0.12.1-p7 반영, reviewer·security-reviewer 반영(검사원 본인 조치만·점검표-지적 정합·증빙 http(s)), 직무분리 확대(감사 판정·지적자 종결 불가·담당/완료자 취소 불가·담당자 검색 2자), 브라우저 확인 완료(2026-12-03).
 - [x] B-01 PLM 어댑터를 PLM 실제 계약으로 전환(DEC-QP-001, 계약 0.11.1-plm). 단위 83/83, reference E2E 5/5, 전 E2E 회귀 통과(2026-12-03).
 - [x] B-03 실 AX-PLM API 관통 7/7(`collab/qms-plm/tests/b03-e2e.mjs`). F-01 PLM 검색 project 범위 불일치 → REQ-QP-001 R9, QMS 검색 후보 project part 제외. 실 Keycloak은 B-02(B-PC).
-- [ ] P8 PFMEA·관리계획·FAI 경량판.
+- [x] P8 PFMEA·관리계획·FAI 경량판(DEC-QMS-WEB-034). API 21 Operation(AIAG-VDA AP 서버 산정, 관리계획 특성⊆ACTIVE 검사기준 승인 검사, FAI 서버 판정)·Web 3화면, 단위 90/90·P8 E2E 12/12·p7·api 회귀 통과, 계약 0.13.0-p8, 브라우저 확인(2026-12-04). Web은 H-10 번들.
 - [ ] P9 AI Agent(QMS Copilot).
 - [ ] P10 알림, P11 BI.
 - [ ] O1 하드닝, O2 패키징, O3 관측·백업, O4 검증, O5 전환.
