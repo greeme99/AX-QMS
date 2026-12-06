@@ -124,6 +124,6 @@
 - [x] P8 PFMEA·관리계획·FAI 경량판(DEC-QMS-WEB-034). API 21 Operation(AIAG-VDA AP 서버 산정, 관리계획 특성⊆ACTIVE 검사기준 승인 검사, FAI 서버 판정)·Web 3화면, 단위 90/90·P8 E2E 12/12·p7·api 회귀 통과, 계약 0.13.0-p8, 브라우저 확인(2026-12-04). Web은 H-10 번들.
 - [x] P9 QMS AI-assistant(구 Copilot, DEC-QMS-WEB-035) 1차. API 4 Operation(상태·질의·본인 대화 목록·상세), 공급자 Codex CLI(read-only·ephemeral·빈 임시 폴더, env 제한)·mock, 역할별 열람 범위 기록 최대 20건 발췌, 전달 ref만 인용 인정, 질문·답변·인용 추가 전용 저장, 단위 99/99·P9 E2E 8/8·p8·p7·api 회귀, 계약 0.14.0-p9, 브라우저(비활성 화면) 확인(2026-12-04). Codex 실호출 미검증. Web은 H-10 번들.
 - [x] P10 알림(DEC-QMS-WEB-036) 1차. Outbox 5종 + 일일 기한 초과 요약을 Slack·Telegram(env 고정)으로, 백오프 재시도·중복 0·승인자 재발송, 최소 정보+링크. 단위 105/105·P10 E2E 10/10(Mock 4051)·회귀, 계약 0.15.0-p10, 브라우저 확인(2026-12-04). 실채널은 B-PC(H-05). Web은 H-10 번들.
-- [ ] P11 BI.
+- [x] P11 BI(DEC-QMS-WEB-037) 1차. `qms_bi` 뷰 6종(사람 ID·자유 서술 제외), `session_user`→회사 매핑표 행 격리, 회사별 로그인 롤 `qms_ro_<회사>`(apply-bi.mjs, 비밀번호 env). P11 E2E 9/9(원본·매핑표 거부, 우회 6종 불가, 매핑 없는 롤 0행), 대시보드 정의 `g2-web/bi-dashboards.md`(2026-12-07). Metabase 로드는 B-PC(H-06). API push `58a8b30`.
 - [ ] O1 하드닝, O2 패키징, O3 관측·백업, O4 검증, O5 전환.
 
