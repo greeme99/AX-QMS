@@ -1,0 +1,1175 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AX-QMS | Enterprise Quality Management (P1–P11 Interactive Demo)</title>
+  <style>
+    :root {
+      --navy: #1B2A4A;
+      --navy-dark: #13203A;
+      --navy-light: #263B66;
+      --bg: #F5F7FA;
+      --surface: #FFFFFF;
+      --border: #E2E8F0;
+      --text: #0F172A;
+      --muted: #64748B;
+      --blue: #2563EB;
+      --blue-bg: #EFF6FF;
+      --green: #16A34A;
+      --green-bg: #F0FDF4;
+      --red: #DC2626;
+      --red-bg: #FEF2F2;
+      --amber: #D97706;
+      --amber-bg: #FFFBEB;
+      --gray: #6B7280;
+      --gray-bg: #F3F4F6;
+      --purple: #7C3AED;
+      --purple-bg: #F5F3FF;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Pretendard", "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    .num { font-variant-numeric: tabular-nums; }
+    /* 2-Tier Navy Header */
+    .top-header {
+      background: var(--navy);
+      color: #fff;
+      height: 52px;
+      padding: 0 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand strong { font-size: 17px; letter-spacing: 0.4px; }
+    .brand .sub { font-size: 12px; color: #CBD5E1; }
+    .demo-pill {
+      font-size: 11px;
+      font-weight: 600;
+      color: #DDD6FE;
+      border: 1px solid #A78BFA;
+      background: rgba(124, 58, 237, 0.22);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .top-tools { display: flex; align-items: center; gap: 12px; }
+    .search-box {
+      background: rgba(255,255,255,0.12);
+      border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 6px;
+      color: #fff;
+      padding: 5px 10px;
+      font-size: 13px;
+      width: 220px;
+    }
+    .search-box::placeholder { color: #CBD5E1; }
+    .actor-wrap { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #E2E8F0; }
+    .actor-select {
+      background: var(--navy-dark);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.28);
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .mod-nav {
+      background: var(--navy-dark);
+      color: #CBD5E1;
+      height: 40px;
+      padding: 0 20px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      overflow-x: auto;
+    }
+    .mod-nav button {
+      background: transparent;
+      border: none;
+      color: #CBD5E1;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s, color 0.15s;
+    }
+    .mod-nav button:hover { background: rgba(255,255,255,0.08); color: #fff; }
+    .mod-nav button.active { background: var(--blue); color: #fff; font-weight: 600; }
+
+    /* Main Shell */
+    .shell { display: flex; min-height: calc(100vh - 92px); }
+    .sidebar {
+      width: 240px;
+      flex-shrink: 0;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 16px 12px;
+    }
+    .sidebar-head {
+      padding: 0 8px 12px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 12px;
+    }
+    .sidebar-head strong { display: block; font-size: 15px; color: var(--navy); }
+    .sidebar-head small { font-size: 12px; color: var(--muted); }
+    .side-group { margin-bottom: 14px; }
+    .side-group h3 {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--muted);
+      padding: 0 8px 6px;
+    }
+    .side-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      background: transparent;
+      border: none;
+      text-align: left;
+      padding: 7px 10px;
+      border-radius: 6px;
+      font-size: 13px;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .side-item:hover { background: var(--bg); }
+    .side-item.active { background: var(--blue-bg); color: var(--blue); font-weight: 600; }
+    .side-tag {
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: var(--gray-bg);
+      color: var(--gray);
+    }
+    .side-item.active .side-tag { background: #DBEAFE; color: var(--blue); }
+
+    .canvas {
+      flex: 1;
+      padding: 20px 24px 40px;
+      max-width: 1440px;
+      width: 100%;
+    }
+    .page-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      margin-bottom: 16px;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .page-head h1 { font-size: 20px; font-weight: 600; color: var(--navy); }
+    .page-head p { font-size: 13px; color: var(--muted); margin-top: 2px; }
+
+    /* RFC 9457 Notice / Error Banner */
+    .banner {
+      display: none;
+      padding: 10px 14px;
+      border-radius: 8px;
+      margin-bottom: 16px;
+      font-size: 13px;
+      border: 1px solid;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .banner.show { display: flex; }
+    .banner.info { background: var(--blue-bg); border-color: #BFDBFE; color: #1E40AF; }
+    .banner.success { background: var(--green-bg); border-color: #BBF7D0; color: #166534; }
+    .banner.warn { background: var(--amber-bg); border-color: #FDE68A; color: #92400E; }
+    .banner.error { background: var(--red-bg); border-color: #FECACA; color: #991B1B; }
+    .banner button {
+      background: transparent;
+      border: none;
+      font-size: 16px;
+      cursor: pointer;
+      color: inherit;
+    }
+
+    /* KPI Grid (max 4 cards per guide) */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .kpi-card .label { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; }
+    .kpi-card .val { font-size: 24px; font-weight: 700; margin-top: 6px; color: var(--navy); }
+    .kpi-card .sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+    /* Panels & Grids */
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .panel-head h2 { font-size: 16px; font-weight: 600; color: var(--navy); }
+    .panel-head .hint { font-size: 12px; color: var(--muted); }
+
+    /* Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .b-blue { background: var(--blue-bg); color: var(--blue); }
+    .b-green { background: var(--green-bg); color: var(--green); }
+    .b-red { background: var(--red-bg); color: var(--red); }
+    .b-amber { background: var(--amber-bg); color: var(--amber); }
+    .b-gray { background: var(--gray-bg); color: var(--gray); }
+    .b-purple { background: var(--purple-bg); color: var(--purple); border: 1px solid #C4B5FD; }
+
+    /* Tables */
+    .tbl-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { background: #F8FAFC; color: var(--muted); font-weight: 600; font-size: 12px; white-space: nowrap; }
+    tr:hover td { background: #F8FAFC; }
+
+    /* Buttons & Forms */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+    }
+    .btn:hover { background: var(--bg); }
+    .btn-primary { background: var(--navy); color: #fff; border-color: var(--navy); }
+    .btn-primary:hover { background: var(--navy-light); }
+    .btn-blue { background: var(--blue); color: #fff; border-color: var(--blue); }
+    .btn-blue:hover { background: #1D4ED8; }
+    .btn-green { background: var(--green); color: #fff; border-color: var(--green); }
+    .btn-red { background: var(--red); color: #fff; border-color: var(--red); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .form-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+    .field { display: flex; flex-direction: column; gap: 4px; min-width: 140px; }
+    .field label { font-size: 12px; font-weight: 600; color: var(--muted); }
+    .field input, .field select, .field textarea {
+      padding: 6px 9px;
+      border: 1px solid #CBD5E1;
+      border-radius: 6px;
+      font-size: 13px;
+      font-family: inherit;
+    }
+    .stepper { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+    .step-node {
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      background: var(--gray-bg);
+      color: var(--gray);
+    }
+    .step-node.done { background: var(--green-bg); color: var(--green); }
+    .step-node.curr { background: var(--blue); color: #fff; }
+    .step-arr { color: #94A3B8; font-size: 12px; }
+
+    /* AI Chat */
+    .chat-box {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #F8FAFC;
+      padding: 12px;
+      max-height: 320px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .msg { padding: 10px 12px; border-radius: 8px; font-size: 13px; max-width: 88%; }
+    .msg.user { background: var(--navy); color: #fff; align-self: flex-end; }
+    .msg.ai { background: #fff; border: 1px solid var(--border); align-self: flex-start; }
+    .cite-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+    .chip {
+      background: var(--blue-bg);
+      color: var(--blue);
+      border: 1px solid #BFDBFE;
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .chip:hover { background: #DBEAFE; }
+
+    .view { display: none; }
+    .view.active { display: block; }
+
+    @media (max-width: 1100px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid-2 { grid-template-columns: 1fr; }
+      .sidebar { width: 200px; }
+    }
+    @media (max-width: 780px) {
+      .sidebar { display: none; }
+      .search-box { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="top-header">
+    <div class="brand">
+      <strong>AX-QMS</strong>
+      <span class="sub">Enterprise Quality Management · ISO 9001 / IATF 16949</span>
+      <span class="demo-pill">Static Demo · P1–P11</span>
+    </div>
+    <div class="top-tools">
+      <input id="globalSearch" class="search-box" type="search" placeholder="⌕ 검사기준, Lot, NCR, 설비 검색" />
+      <div class="actor-wrap">
+        <span>역할(SoD):</span>
+        <select id="actorSelect" class="actor-select" title="직무분리(SoD) 및 열람 권한 시뮬레이션">
+          <option value="qms.engineer">qms.engineer (품질기술 · 작성/제출)</option>
+          <option value="qms.reviewer">qms.reviewer (검토자 · Review)</option>
+          <option value="qms.approver">qms.approver (승인자 · Activate/Close)</option>
+          <option value="qms.inspector">qms.inspector (검사원 · 측정/현장)</option>
+          <option value="qms.viewer">qms.viewer (감사/조회자 · Read-Only)</option>
+        </select>
+      </div>
+    </div>
+  </header>
+
+  <nav class="mod-nav" id="topNav" aria-label="QMS 모듈 내비게이션">
+    <button class="active" data-view="dashboard">품질 대시보드 (BI)</button>
+    <button data-view="specs">검사기준 · SoD</button>
+    <button data-view="spc">검사 Lot · 실시간 SPC</button>
+    <button data-view="ncr">NCR · CAPA · 8D</button>
+    <button data-view="equip">계측기 · 설비/지그</button>
+    <button data-view="complaint">고객불만 · SCAR · 감사</button>
+    <button data-view="pfmea">PFMEA · 관리계획 · FAI</button>
+    <button data-view="ai">AI-assistant · 알림</button>
+  </nav>
+
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="sidebar-head">
+        <strong>AX-QMS Workbench</strong>
+        <small>MES 룩앤필 · P1~P11 통합</small>
+      </div>
+      <div class="side-group">
+        <h3>관제 · BI</h3>
+        <button class="side-item active" data-view="dashboard"><span>• 품질 대시보드</span><span class="side-tag">P11</span></button>
+        <button class="side-item" data-view="ai"><span>• AI-assistant · 알림</span><span class="side-tag">P9·P10</span></button>
+      </div>
+      <div class="side-group">
+        <h3>검사 · 공정품질</h3>
+        <button class="side-item" data-view="specs"><span>• 검사기준 · 샘플링</span><span class="side-tag">Core·P3</span></button>
+        <button class="side-item" data-view="spc"><span>• 검사 Lot · 실시간 SPC</span><span class="side-tag">P2·P5</span></button>
+        <button class="side-item" data-view="pfmea"><span>• PFMEA · 관리계획 · FAI</span><span class="side-tag">P8</span></button>
+      </div>
+      <div class="side-group">
+        <h3>부적합 · 개선 · 자원</h3>
+        <button class="side-item" data-view="ncr"><span>• NCR · CAPA · 8D</span><span class="side-tag">P1</span></button>
+        <button class="side-item" data-view="equip"><span>• 계측기 교정 · 설비</span><span class="side-tag">P4·P4b</span></button>
+        <button class="side-item" data-view="complaint"><span>• 불만 · SCAR · 내부감사</span><span class="side-tag">P6·P7</span></button>
+      </div>
+    </aside>
+
+    <main class="canvas">
+      <div id="banner" class="banner" role="alert">
+        <span id="bannerText"></span>
+        <button onclick="hideBanner()" aria-label="닫기">×</button>
+      </div>
+
+      <!-- 1. DASHBOARD / BI (P11) -->
+      <section id="view-dashboard" class="view active">
+        <div class="page-head">
+          <div>
+            <h1>품질 종합 대시보드 &amp; BI 읽기전용 뷰 (P11)</h1>
+            <p>PostgreSQL <code>qms_readonly</code> 5대 집계 뷰 및 Metabase 대시보드 정의 기반 실시간 지표</p>
+          </div>
+          <span class="badge b-purple">Demo Data · 백엔드 불필요</span>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="label"><span>검사 Lot 합격률</span><span class="badge b-green">목표 ≥ 98.0%</span></div>
+            <div class="val num" id="kpiPassRate">98.4%</div>
+            <div class="sub num">합격 123 / 전체 125 Lot (최근 30일)</div>
+          </div>
+          <div class="kpi-card">
+            <div class="label"><span>미결 NCR (중대 포함)</span><span class="badge b-red">중대 1건</span></div>
+            <div class="val num" id="kpiOpenNcr">4건</div>
+            <div class="sub">v_ncr_summary 실시간 집계</div>
+          </div>
+          <div class="kpi-card">
+            <div class="label"><span>CAPA 기한 준수율</span><span class="badge b-blue">진행 3건</span></div>
+            <div class="val num">92.3%</div>
+            <div class="sub">v_capa_effectiveness · 효과성 검증 연동</div>
+          </div>
+          <div class="kpi-card">
+            <div class="label"><span>계측기 교정 임박/만기</span><span class="badge b-amber">주의 2건</span></div>
+            <div class="val num" id="kpiCalAlert">2건</div>
+            <div class="sub">만기 초과 1 · 30일 이내 1 (v_equipment_calibration_status)</div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="panel">
+            <div class="panel-head">
+              <h2>불량 유형별 Pareto 분석 (P1)</h2>
+              <span class="hint">SVG 자체 구현 · 상위 5개 불량코드</span>
+            </div>
+            <svg id="paretoSvg" viewBox="0 0 520 220" width="100%" height="220" aria-label="불량 유형 Pareto 차트"></svg>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <h2>P11 BI 읽기전용 뷰 (qms_readonly)</h2>
+              <span class="badge b-green">원본 테이블 접근 차단 검증됨</span>
+            </div>
+            <div class="tbl-wrap">
+              <table>
+                <thead><tr><th>View 명칭</th><th>집계 대상</th><th>보안 경계</th></tr></thead>
+                <tbody>
+                  <tr><td><code>v_inspection_lot_kpi</code></td><td>검사유형별 합격/불합격/조건부 합격률</td><td><span class="badge b-green">SELECT 허용</span></td></tr>
+                  <tr><td><code>v_ncr_summary</code></td><td>심각도·발생원별 NCR 발생/종결 추이</td><td><span class="badge b-green">SELECT 허용</span></td></tr>
+                  <tr><td><code>v_capa_effectiveness</code></td><td>CAPA 상태·기한 준수·효과성 검증율</td><td><span class="badge b-green">SELECT 허용</span></td></tr>
+                  <tr><td><code>v_complaint_scar_kpi</code></td><td>고객불만·SCAR 응답 리드타임</td><td><span class="badge b-green">SELECT 허용</span></td></tr>
+                  <tr><td><code>v_equipment_calibration_status</code></td><td>계측기 교정 만기·임박 현황</td><td><span class="badge b-green">SELECT 허용</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2>AX-QMS 구현 로드맵 현황 (Core + P1–P11)</h2>
+            <span class="hint">Contract-first OpenAPI 0.14.0-p9 · 단위·E2E 105/105 PASS · 실 Keycloak/Codex 검증</span>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            <span class="badge b-green">✓ Core 검사기준·SoD·Lot·NCR·CAPA</span>
+            <span class="badge b-green">✓ P1 불량코드·Pareto·첨부 SHA-256</span>
+            <span class="badge b-green">✓ P2 실시간 SPC (X̄-R · Nelson · Cpk)</span>
+            <span class="badge b-green">✓ P3 ISO 2859-1 샘플링·전환규칙</span>
+            <span class="badge b-green">✓ P4/P4b 계측기 교정·MSA·설비/지그</span>
+            <span class="badge b-green">✓ P5 현장 작업자 Kiosk UI</span>
+            <span class="badge b-green">✓ P6 고객불만·8D·SCAR·협력사평가</span>
+            <span class="badge b-green">✓ P7 내부감사·통합조치</span>
+            <span class="badge b-green">✓ P8 PFMEA(AIAG-VDA)·관리계획·FAI</span>
+            <span class="badge b-green">✓ P9 QMS AI-assistant (Codex 실호출 검증)</span>
+            <span class="badge b-green">✓ P10 Slack/Telegram Outbox 알림</span>
+            <span class="badge b-green">✓ P11 BI 읽기전용 뷰·Metabase</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. SPECS & SoD -->
+      <section id="view-specs" class="view">
+        <div class="page-head">
+          <div>
+            <h1>검사기준 관리 &amp; 직무분리(SoD) 승인 워크플로우</h1>
+            <p>상단 역할 선택기에서 <code>engineer → reviewer → approver</code>를 전환하며 403 SoD 차단을 직접 체험해 보세요.</p>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2>신규 검사기준 등록 (DRAFT)</h2>
+            <span class="hint">작성 권한: qms.engineer</span>
+          </div>
+          <form id="specForm" class="form-row">
+            <div class="field"><label>기준 코드 *</label><input id="fSpecCode" placeholder="예: SPEC-PCB-042" required /></div>
+            <div class="field"><label>리비전 *</label><input id="fSpecRev" value="1" style="width:70px" required /></div>
+            <div class="field">
+              <label>검사 유형</label>
+              <select id="fSpecType">
+                <option value="INCOMING">INCOMING (수입)</option>
+                <option value="IN_PROCESS">IN_PROCESS (공정)</option>
+                <option value="FINAL" selected>FINAL (출하)</option>
+              </select>
+            </div>
+            <div class="field"><label>핵심 특성 (LSL ~ USL)</label><input id="fSpecChar" value="외경 9.50 ~ 10.50 mm" /></div>
+            <button type="submit" class="btn btn-primary">+ 검사기준 생성</button>
+          </form>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2>검사기준 목록 및 상태전이</h2>
+            <span class="hint">동일 행위자 자기검토·자기승인 시 RFC 9457 403 차단</span>
+          </div>
+          <div class="tbl-wrap">
+            <table>
+              <thead>
+                <tr><th>코드</th><th>Rev</th><th>유형</th><th>특성(규격)</th><th>상태</th><th>작성 / 검토 / 승인</th><th>워크플로우 액션</th></tr>
+              </thead>
+              <tbody id="specTbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2>ISO 2859-1 샘플링 계획 시뮬레이터 (P3)</h2>
+            <span class="hint">일반검사수준 II · 보통검사 기준</span>
+          </div>
+          <div class="form-row">
+            <div class="field"><label>Lot 크기 (N)</label><input id="smpN" type="number" value="500" min="2" max="50000" /></div>
+            <div class="field">
+              <label>AQL (%)</label>
+              <select id="smpAql">
+                <option value="0.65">0.65</option>
+                <option value="1.0" selected>1.0</option>
+                <option value="2.5">2.5</option>
+              </select>
+            </div>
+            <button type="button" class="btn btn-blue" onclick="calcSampling()">계획 산출</button>
+            <div id="smpResult" style="font-size:13px;font-weight:600;color:var(--navy);padding:6px 0;"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. SPC & INSPECTION LOT (P2) -->
+      <section id="view-spc" class="view">
+        <div class="page-head">
+          <div>
+            <h1>검사 Lot &amp; 실시간 SPC 관리도 (P2)</h1>
+            <p>측정값을 추가하면 X̄-R 관리도, Cpk, Nelson Rule 1(3σ 이탈)이 즉시 재계산되며 위반 시 TREND NCR을 자동 발행할 수 있습니다.</p>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card"><div class="label"><span>규격 범위 (LSL ~ USL)</span><span class="badge b-gray">SPEC-PCB-001</span></div><div class="val num">9.50 ~ 10.50</div><div class="sub">목표 10.00 mm (외경)</div></div>
+          <div class="kpi-card"><div class="label"><span>평균 (X̄) / 표준편차 (σ)</span><span class="badge b-blue">실시간</span></div><div class="val num" id="spcMean">-</div><div class="sub num" id="spcSigma">-</div></div>
+          <div class="kpi-card"><div class="label"><span>공정능력지수 (Cpk)</span><span id="spcCpkBadge" class="badge b-green">양호</span></div><div class="val num" id="spcCpk">-</div><div class="sub">기준 ≥ 1.33 (IATF 16949)</div></div>
+          <div class="kpi-card"><div class="label"><span>Nelson 규칙 판정</span><span id="spcRuleBadge" class="badge b-green">정상</span></div><div class="val num" id="spcAlerts">0건</div><div class="sub">Rule 1 (3σ) · 규격 이탈 감시</div></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2>실시간 X̄ 관리도 (외경 측정, mm)</h2>
+            <div class="form-row">
+              <div class="field" style="min-width:110px;"><input id="spcInput" type="number" step="0.01" value="10.12" placeholder="측정값" /></div>
+              <button class="btn btn-primary" onclick="addSpcPoint()">+ 시료 측정 입력</button>
+              <button class="btn btn-red" onclick="addSpcPoint(10.62)">⚠ 이탈값(10.62) 시뮬레이션</button>
+            </div>
+          </div>
+          <svg id="spcSvg" viewBox="0 0 860 240" width="100%" height="240" aria-label="실시간 SPC 관리도"></svg>
+        </div>
+      </section>
+
+      <!-- 4. NCR · CAPA · 8D (P1) -->
+      <section id="view-ncr" class="view">
+        <div class="page-head">
+          <div>
+            <h1>부적합(NCR) · 시정예방조치(CAPA / 8D)</h1>
+            <p>불량 코드 카탈로그 기반 NCR 등록 및 8D 단계(D1~D8) 추적</p>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h2>신규 NCR 등록</h2></div>
+          <form id="ncrForm" class="form-row">
+            <div class="field"><label>발생원</label><select id="fNcrSrc"><option value="INCOMING">INCOMING</option><option value="IN_PROCESS" selected>IN_PROCESS</option><option value="SPC_TREND">SPC_TREND</option><option value="CUSTOMER">CUSTOMER</option></select></div>
+            <div class="field"><label>심각도</label><select id="fNcrSev"><option value="CRITICAL">CRITICAL (중대)</option><option value="MAJOR" selected>MAJOR (주요)</option><option value="MINOR">MINOR (경미)</option></select></div>
+            <div class="field"><label>불량 코드</label><select id="fNcrCode"><option value="DEF-DIM-01">DEF-DIM-01 치수이탈</option><option value="DEF-SOL-02">DEF-SOL-02 납땜브리지</option><option value="DEF-SCR-03">DEF-SCR-03 외관스크래치</option></select></div>
+            <div class="field" style="flex:1;min-width:220px;"><label>부적합 내용 *</label><input id="fNcrDesc" placeholder="발생 공정·현상 요약" required /></div>
+            <button type="submit" class="btn btn-primary">+ NCR 발행</button>
+          </form>
+        </div>
+
+        <div class="grid-2">
+          <div class="panel">
+            <div class="panel-head"><h2>NCR 목록</h2><span class="hint">상태 전환 가능</span></div>
+            <div class="tbl-wrap">
+              <table>
+                <thead><tr><th>번호</th><th>심각도</th><th>코드</th><th>내용</th><th>상태</th><th>액션</th></tr></thead>
+                <tbody id="ncrTbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head"><h2>진행 중 CAPA / 8D 보드</h2><span class="hint">클릭 시 다음 8D 단계로 전진</span></div>
+            <div id="capaList"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. EQUIPMENT & CALIBRATION (P4 / P4b) -->
+      <section id="view-equip" class="view">
+        <div class="page-head">
+          <div>
+            <h1>계측기 교정 · MSA · 설비/지그 관리 (P4 / P4b)</h1>
+            <p>교정 만기 자동 감지 및 설비·치공구 상태 모니터링</p>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h2>계측기 교정 현황</h2><span class="hint">만기 초과 계측기는 검사 Lot 측정 입력 차단</span></div>
+          <div class="tbl-wrap">
+            <table>
+              <thead><tr><th>장비 ID</th><th>계측기명</th><th>구분</th><th>차기 교정일</th><th>상태</th><th>액션</th></tr></thead>
+              <tbody id="equipTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. COMPLAINT / SCAR / AUDIT (P6 / P7) -->
+      <section id="view-complaint" class="view">
+        <div class="page-head">
+          <div>
+            <h1>고객불만 · SCAR · 내부감사 (P6 / P7)</h1>
+            <p>역할 경계(<code>qms.inspector</code>는 고객불만 열람 403 차단)와 협력사 SCAR·내부감사 지적사항 통합 관리</p>
+          </div>
+        </div>
+        <div id="complaintGuard"></div>
+        <div class="grid-2" id="complaintContent">
+          <div class="panel">
+            <div class="panel-head"><h2>고객불만 · 협력사 SCAR (P6)</h2><span class="badge b-blue">8D 연동</span></div>
+            <div class="tbl-wrap">
+              <table>
+                <thead><tr><th>번호</th><th>고객/협력사</th><th>제목</th><th>8D 단계</th><th>상태</th></tr></thead>
+                <tbody>
+                  <tr><td class="num">CMP-2026-018</td><td>한빛전자</td><td>커넥터 핀 벤딩 클레임</td><td>D5 시정조치</td><td><span class="badge b-blue">IN_PROGRESS</span></td></tr>
+                  <tr><td class="num">SCAR-2026-009</td><td>세진정밀 (B등급)</td><td>PCB 홀 치수 산포 초과</td><td>D4 원인분석</td><td><span class="badge b-amber">RESPONSE_DUE</span></td></tr>
+                  <tr><td class="num">CMP-2026-014</td><td>모빌리티코리아</td><td>포장 라벨 바코드 오인쇄</td><td>D8 종결</td><td><span class="badge b-green">CLOSED</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><h2>내부감사 프로그램 · 지적사항 (P7)</h2><span class="badge b-green">IATF 16949</span></div>
+            <div class="tbl-wrap">
+              <table>
+                <thead><tr><th>감사 ID</th><th>대상 공정</th><th>지적 유형</th><th>조치 담당</th><th>상태</th></tr></thead>
+                <tbody>
+                  <tr><td class="num">AUD-2026-Q4-01</td><td>SMT 1라인</td><td>경부적합(MINOR)</td><td>공정기술팀</td><td><span class="badge b-blue">ACTION_OPEN</span></td></tr>
+                  <tr><td class="num">AUD-2026-Q4-02</td><td>수입검사팀</td><td>관찰사항(OBS)</td><td>품질보증팀</td><td><span class="badge b-green">CLOSED</span></td></tr>
+                  <tr><td class="num">AUD-2026-Q4-03</td><td>교정실</td><td>중부적합(MAJOR)</td><td>설비보전팀</td><td><span class="badge b-red">OVERDUE</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7. PFMEA · CONTROL PLAN · FAI (P8) -->
+      <section id="view-pfmea" class="view">
+        <div class="page-head">
+          <div>
+            <h1>PFMEA · 관리계획 · 초도품 검사(FAI) (P8)</h1>
+            <p>AIAG-VDA Action Priority(AP) 자동 산정 및 ACTIVE 검사기준 커버리지 연동</p>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h2>AIAG-VDA Action Priority (AP) 실시간 계산기</h2><span class="hint">S(심각도) · O(발생도) · D(검출도) 입력</span></div>
+          <div class="form-row">
+            <div class="field"><label>고장모드</label><input id="pfMode" value="리플로우 납땜 냉납" /></div>
+            <div class="field" style="min-width:80px;"><label>S (1~10)</label><input id="pfS" type="number" min="1" max="10" value="8" /></div>
+            <div class="field" style="min-width:80px;"><label>O (1~10)</label><input id="pfO" type="number" min="1" max="10" value="5" /></div>
+            <div class="field" style="min-width:80px;"><label>D (1~10)</label><input id="pfD" type="number" min="1" max="10" value="6" /></div>
+            <button class="btn btn-primary" onclick="addPfmea()">+ PFMEA 항목 추가</button>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h2>PFMEA · 관리계획 · FAI 현황</h2></div>
+          <div class="tbl-wrap">
+            <table>
+              <thead><tr><th>공정</th><th>고장모드</th><th>S / O / D</th><th>AIAG-VDA AP</th><th>연계 관리계획</th><th>FAI 판정</th></tr></thead>
+              <tbody id="pfmeaTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 8. AI-ASSISTANT & NOTIFICATIONS (P9 / P10) -->
+      <section id="view-ai" class="view">
+        <div class="page-head">
+          <div>
+            <h1>QMS AI-assistant (P9) &amp; Outbox 알림 센터 (P10)</h1>
+            <p>역할 범위 내 기록만 발췌·인용 검증하는 AI-assistant와 Slack/Telegram Outbox 알림 릴레이 현황</p>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="panel">
+            <div class="panel-head">
+              <h2>QMS AI-assistant</h2>
+              <span class="badge b-green">Provider: Codex CLI (Demo Mock)</span>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+              <button class="chip" onclick="askAi('최근 미결 중대 NCR과 관련 CAPA 상태 요약해줘')">최근 중대 NCR·CAPA 요약</button>
+              <button class="chip" onclick="askAi('교정 만기 임박 계측기 목록 알려줘')">교정 만기 계측기</button>
+              <button class="chip" onclick="askAi('SPC Cpk 저하 공정의 PFMEA AP가 High인 항목은?')">SPC·PFMEA 연계 분석</button>
+            </div>
+            <div id="chatBox" class="chat-box">
+              <div class="msg ai">안녕하세요. AX-QMS AI-assistant입니다. 현재 선택된 역할(<strong id="aiRoleLabel">qms.engineer</strong>)의 열람 범위 내에서 QMS 기록을 근거 인용과 함께 답변합니다.</div>
+            </div>
+            <form id="aiForm" class="form-row">
+              <div class="field" style="flex:1;"><input id="aiInput" placeholder="QMS 기록 기반 질문을 입력하세요..." required /></div>
+              <button type="submit" class="btn btn-primary">질의</button>
+            </form>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <h2>P10 알림 Outbox 배달 이력 (Slack / Telegram)</h2>
+              <button class="btn btn-blue" onclick="sendDigest()">일일 기한초과 다이제스트 발송</button>
+            </div>
+            <div class="tbl-wrap">
+              <table>
+                <thead><tr><th>시각</th><th>이벤트</th><th>채널</th><th>상태</th><th>액션</th></tr></thead>
+                <tbody id="notifTbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    // AX-QMS 정적 데모 상태 및 SoD/SPC/PFMEA/AI 인터랙션 로직
+    const state = {
+      actor: "qms.engineer",
+      specs: [
+        { id: "SPEC-001", code: "SPEC-PCB-001", rev: "2", type: "FINAL", char: "외경 9.50 ~ 10.50 mm", status: "ACTIVE", createdBy: "qms.engineer", reviewedBy: "qms.reviewer", approvedBy: "qms.approver" },
+        { id: "SPEC-002", code: "SPEC-SMT-014", rev: "1", type: "IN_PROCESS", char: "솔더 두께 0.12 ~ 0.18 mm", status: "IN_REVIEW", createdBy: "qms.engineer", reviewedBy: null, approvedBy: null },
+        { id: "SPEC-003", code: "SPEC-INC-008", rev: "1", type: "INCOMING", char: "저항값 9.8 ~ 10.2 kΩ", status: "DRAFT", createdBy: "qms.engineer", reviewedBy: null, approvedBy: null }
+      ],
+      spc: [10.02, 9.96, 10.08, 10.04, 9.91, 10.11, 9.98, 10.05, 10.14, 9.95, 10.01, 10.07],
+      ncrs: [
+        { id: "NCR-2026-0041", src: "IN_PROCESS", sev: "CRITICAL", code: "DEF-SOL-02", desc: "SMT 1라인 BGA 솔더 브리지 연속 3건", status: "OPEN" },
+        { id: "NCR-2026-0042", src: "INCOMING", sev: "MAJOR", code: "DEF-DIM-01", desc: "커넥터 하우징 외경 상한(10.50) 초과", status: "CONTAINED" },
+        { id: "NCR-2026-0043", src: "SPC_TREND", sev: "MAJOR", code: "DEF-DIM-01", desc: "외경 관리도 연속 상승 추세 경보", status: "OPEN" },
+        { id: "NCR-2026-0044", src: "CUSTOMER", sev: "MINOR", code: "DEF-SCR-03", desc: "출하 케이스 외관 미세 스크래치", status: "CLOSED" }
+      ],
+      capas: [
+        { id: "CAPA-2026-011", title: "BGA 리플로우 프로파일 및 스텐실 개구율 개선", step: 5, due: "2026-12-18" },
+        { id: "CAPA-2026-012", title: "수입검사 커넥터 치수 지그 교체 및 협력사 SCAR", step: 3, due: "2026-12-22" },
+        { id: "CAPA-2026-013", title: "포장 트레이 정전기 방지 패드 추가", step: 8, due: "2026-12-01" }
+      ],
+      equips: [
+        { id: "CAL-MIC-01", name: "디지털 마이크로미터 (0-25mm)", type: "계측기", due: "2027-04-15", status: "VALID" },
+        { id: "CAL-CMM-02", name: "3차원 측정기 (CMM-A)", type: "계측기", due: "2026-12-20", status: "DUE_SOON" },
+        { id: "CAL-OSC-05", name: "오실로스코프 200MHz", type: "계측기", due: "2026-11-30", status: "OVERDUE" },
+        { id: "JIG-SMT-09", name: "PCB 리플로우 캐리어 지그 #9", type: "지그/치공구", due: "2027-02-10", status: "VALID" }
+      ],
+      pfmeas: [
+        { proc: "SMT 리플로우", mode: "솔더 브리지 / 단락", s: 9, o: 5, d: 5, ap: "H", cp: "CP-SMT-014 (커버)", fai: "PASS" },
+        { proc: "사출 외경가공", mode: "외경 치수 상한 초과", s: 7, o: 4, d: 4, ap: "M", cp: "CP-PCB-001 (커버)", fai: "PASS" },
+        { proc: "최종 포장", mode: "바코드 라벨 기울어짐", s: 4, o: 3, d: 3, ap: "L", cp: "CP-PKG-002 (커버)", fai: "PENDING" }
+      ],
+      notifs: [
+        { ts: "2026-12-06 09:00", ev: "OVERDUE_DIGEST", ch: "SLACK", st: "SENT" },
+        { ts: "2026-12-06 11:24", ev: "NCR_CRITICAL_OPENED", ch: "TELEGRAM", st: "SENT" },
+        { ts: "2026-12-06 14:05", ev: "CALIBRATION_OVERDUE", ch: "SLACK", st: "FAILED_RETRY" }
+      ]
+    };
+
+    function showBanner(type, text) {
+      const el = document.getElementById("banner");
+      el.className = "banner show " + type;
+      document.getElementById("bannerText").textContent = text;
+    }
+    function hideBanner() { document.getElementById("banner").classList.remove("show"); }
+
+    function statusBadge(s) {
+      const map = {
+        ACTIVE: "b-green", PASS: "b-green", CLOSED: "b-green", VALID: "b-green", SENT: "b-green", L: "b-green",
+        IN_REVIEW: "b-blue", IN_PROGRESS: "b-blue", CONTAINED: "b-blue", REVIEWED: "b-blue",
+        OPEN: "b-amber", DUE_SOON: "b-amber", PENDING: "b-amber", M: "b-amber", FAILED_RETRY: "b-amber",
+        CRITICAL: "b-red", OVERDUE: "b-red", FAIL: "b-red", H: "b-red",
+        DRAFT: "b-gray", MINOR: "b-gray", MAJOR: "b-amber"
+      };
+      return `<span class="badge ${map[s] || "b-gray"}">${s}</span>`;
+    }
+
+    // View Navigation
+    function switchView(viewId) {
+      document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+      document.getElementById("view-" + viewId).classList.add("active");
+      document.querySelectorAll("[data-view]").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.view === viewId);
+      });
+      if (viewId === "complaint") renderComplaintGuard();
+      if (viewId === "spc") renderSpc();
+      if (viewId === "dashboard") renderPareto();
+    }
+    document.querySelectorAll("[data-view]").forEach(btn => {
+      btn.addEventListener("click", () => switchView(btn.dataset.view));
+    });
+
+    document.getElementById("actorSelect").addEventListener("change", (e) => {
+      state.actor = e.target.value;
+      document.getElementById("aiRoleLabel").textContent = state.actor;
+      showBanner("info", `활성 역할이 ${state.actor}로 전환되었습니다. SoD 승인·열람 경계가 즉시 반영됩니다.`);
+      renderSpecs();
+      renderComplaintGuard();
+    });
+
+    document.getElementById("globalSearch").addEventListener("input", () => {
+      renderSpecs(); renderNcrs(); renderEquips();
+    });
+
+    // 1. Pareto SVG
+    function renderPareto() {
+      const data = [
+        { label: "치수이탈", cnt: 34 },
+        { label: "납땜브리지", cnt: 22 },
+        { label: "외관스크래치", cnt: 14 },
+        { label: "라벨오류", cnt: 7 },
+        { label: "기타", cnt: 4 }
+      ];
+      const total = data.reduce((a, b) => a + b.cnt, 0);
+      const svg = document.getElementById("paretoSvg");
+      let cum = 0;
+      const pts = [];
+      let bars = "";
+      data.forEach((d, i) => {
+        const x = 44 + i * 90;
+        const h = (d.cnt / 40) * 150;
+        const y = 180 - h;
+        cum += d.cnt;
+        const pct = Math.round((cum / total) * 100);
+        const py = 180 - (pct / 100) * 150;
+        pts.push(`${x + 26},${py}`);
+        bars += `<rect x="${x}" y="${y}" width="52" height="${h}" rx="4" fill="#2563EB" opacity="0.85"/>
+                 <text x="${x + 26}" y="${y - 5}" text-anchor="middle" font-size="11" fill="#0F172A" font-weight="600">${d.cnt}</text>
+                 <text x="${x + 26}" y="198" text-anchor="middle" font-size="11" fill="#64748B">${d.label}</text>`;
+      });
+      svg.innerHTML = `
+        <line x1="32" y1="180" x2="495" y2="180" stroke="#CBD5E1"/>
+        <line x1="32" y1="30" x2="32" y2="180" stroke="#CBD5E1"/>
+        ${bars}
+        <polyline fill="none" stroke="#DC2626" stroke-width="2" points="${pts.join(" ")}"/>
+        ${pts.map(p => { const [cx, cy] = p.split(","); return `<circle cx="${cx}" cy="${cy}" r="3.5" fill="#DC2626"/>`; }).join("")}
+      `;
+    }
+
+    // 2. Specs + SoD
+    function renderSpecs() {
+      const q = (document.getElementById("globalSearch").value || "").toLowerCase();
+      const tb = document.getElementById("specTbody");
+      tb.innerHTML = state.specs
+        .filter(s => !q || (s.code + s.char + s.type).toLowerCase().includes(q))
+        .map(s => {
+          let act = "";
+          if (s.status === "DRAFT") act = `<button class="btn btn-blue" onclick="specAction('${s.id}','submit')">제출 (Submit)</button>`;
+          else if (s.status === "IN_REVIEW") act = `<button class="btn btn-blue" onclick="specAction('${s.id}','review')">검토 승인 (Review)</button>`;
+          else if (s.status === "REVIEWED") act = `<button class="btn btn-green" onclick="specAction('${s.id}','activate')">최종 활성화 (Activate)</button>`;
+          else act = `<span class="badge b-green">발효 중</span>`;
+          return `<tr>
+            <td class="num"><strong>${s.code}</strong></td>
+            <td class="num">${s.rev}</td>
+            <td>${s.type}</td>
+            <td class="num">${s.char}</td>
+            <td>${statusBadge(s.status)}</td>
+            <td style="font-size:12px;color:var(--muted)">${s.createdBy || "-"} / ${s.reviewedBy || "-"} / ${s.approvedBy || "-"}</td>
+            <td>${act}</td>
+          </tr>`;
+        }).join("");
+    }
+
+    function specAction(id, action) {
+      const s = state.specs.find(x => x.id === id);
+      if (!s) return;
+      if (action === "submit") {
+        if (state.actor !== "qms.engineer") return showBanner("warn", "403 Forbidden: 검사기준 제출은 qms.engineer 역할만 수행할 수 있습니다.");
+        s.status = "IN_REVIEW";
+        showBanner("success", `${s.code}가 IN_REVIEW 상태로 제출되었습니다. 이제 역할을 qms.reviewer로 전환해 검토하세요.`);
+      } else if (action === "review") {
+        if (state.actor === s.createdBy) return showBanner("warn", `403 Forbidden (SoD 위반): 작성자(${s.createdBy}) 본인은 검토 승인을 수행할 수 없습니다. 역할을 qms.reviewer로 전환하세요.`);
+        if (state.actor !== "qms.reviewer") return showBanner("warn", "403 Forbidden: 검토 승인은 qms.reviewer 역할만 가능합니다.");
+        s.status = "REVIEWED"; s.reviewedBy = state.actor;
+        showBanner("success", `${s.code} 검토 승인 완료(REVIEWED). 역할을 qms.approver로 전환해 활성화하세요.`);
+      } else if (action === "activate") {
+        if (state.actor === s.createdBy || state.actor === s.reviewedBy) return showBanner("warn", "403 Forbidden (SoD 위반): 작성자·검토자와 승인자는 서로 다른 행위자여야 합니다.");
+        if (state.actor !== "qms.approver") return showBanner("warn", "403 Forbidden: 최종 활성화는 qms.approver 역할만 가능합니다.");
+        s.status = "ACTIVE"; s.approvedBy = state.actor;
+        showBanner("success", `${s.code} 최종 활성화 완료(ACTIVE)! Outbox 이벤트 com.ax.qms.inspection-specification.activated.v1 발행.`);
+      }
+      renderSpecs();
+    }
+
+    document.getElementById("specForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (state.actor !== "qms.engineer") return showBanner("warn", "403 Forbidden: 검사기준 작성은 qms.engineer 역할로 전환 후 진행하세요.");
+      const code = document.getElementById("fSpecCode").value.trim();
+      state.specs.unshift({
+        id: "SPEC-" + Date.now(),
+        code,
+        rev: document.getElementById("fSpecRev").value.trim() || "1",
+        type: document.getElementById("fSpecType").value,
+        char: document.getElementById("fSpecChar").value.trim() || "외경 9.50 ~ 10.50 mm",
+        status: "DRAFT",
+        createdBy: state.actor,
+        reviewedBy: null,
+        approvedBy: null
+      });
+      document.getElementById("fSpecCode").value = "";
+      showBanner("success", `신규 검사기준 ${code}가 DRAFT로 등록되었습니다.`);
+      renderSpecs();
+    });
+
+    function calcSampling() {
+      const N = Number(document.getElementById("smpN").value) || 500;
+      const aql = document.getElementById("smpAql").value;
+      const code = N <= 90 ? "E" : N <= 150 ? "F" : N <= 280 ? "G" : N <= 500 ? "H" : N <= 1200 ? "J" : "K";
+      const nMap = { E: 13, F: 20, G: 32, H: 50, J: 80, K: 125 };
+      const n = Math.min(N, nMap[code]);
+      const ac = aql === "0.65" ? (n >= 80 ? 1 : 0) : aql === "1.0" ? (n >= 50 ? 1 : 0) : (n >= 50 ? 3 : 1);
+      document.getElementById("smpResult").textContent = `→ 샘플문자 ${code} · 시료수 n=${n} · 합격판정 Ac=${ac} / 불합격 Re=${ac + 1}`;
+    }
+
+    // 3. SPC (P2)
+    function renderSpc() {
+      const vals = state.spc;
+      const lsl = 9.50, usl = 10.50;
+      const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
+      const variance = vals.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / Math.max(1, vals.length - 1);
+      const sd = Math.sqrt(variance) || 0.05;
+      const ucl = mean + 3 * sd, lcl = mean - 3 * sd;
+      const cpk = Math.min((usl - mean) / (3 * sd), (mean - lsl) / (3 * sd));
+      const alerts = vals.filter(v => v > usl || v < lsl || v > ucl || v < lcl).length;
+
+      document.getElementById("spcMean").textContent = mean.toFixed(3) + " mm";
+      document.getElementById("spcSigma").textContent = `σ=${sd.toFixed(3)} · UCL=${ucl.toFixed(3)} · LCL=${lcl.toFixed(3)}`;
+      document.getElementById("spcCpk").textContent = cpk.toFixed(2);
+      const cb = document.getElementById("spcCpkBadge");
+      cb.className = "badge " + (cpk >= 1.33 ? "b-green" : cpk >= 1.0 ? "b-amber" : "b-red");
+      cb.textContent = cpk >= 1.33 ? "양호" : cpk >= 1.0 ? "주의" : "부적합";
+      document.getElementById("spcAlerts").textContent = alerts + "건";
+      const rb = document.getElementById("spcRuleBadge");
+      rb.className = "badge " + (alerts === 0 ? "b-green" : "b-red");
+      rb.textContent = alerts === 0 ? "정상" : "Rule 1 위반";
+
+      const svg = document.getElementById("spcSvg");
+      const minV = 9.3, maxV = 10.7;
+      const yOf = v => 210 - ((v - minV) / (maxV - minV)) * 180;
+      const stepX = 760 / Math.max(1, vals.length - 1);
+      const pts = vals.map((v, i) => [60 + i * stepX, yOf(v), v]);
+      svg.innerHTML = `
+        <line x1="50" y1="${yOf(usl)}" x2="835" y2="${yOf(usl)}" stroke="#DC2626" stroke-dasharray="5,4"/>
+        <text x="12" y="${yOf(usl) + 4}" font-size="11" fill="#DC2626">USL 10.5</text>
+        <line x1="50" y1="${yOf(lsl)}" x2="835" y2="${yOf(lsl)}" stroke="#DC2626" stroke-dasharray="5,4"/>
+        <text x="12" y="${yOf(lsl) + 4}" font-size="11" fill="#DC2626">LSL 9.5</text>
+        <line x1="50" y1="${yOf(mean)}" x2="835" y2="${yOf(mean)}" stroke="#16A34A" stroke-width="1.5"/>
+        <text x="12" y="${yOf(mean) + 4}" font-size="11" fill="#16A34A">CL ${mean.toFixed(2)}</text>
+        <polyline fill="none" stroke="#2563EB" stroke-width="2" points="${pts.map(p => `${p[0]},${p[1]}`).join(" ")}"/>
+        ${pts.map((p, i) => {
+          const bad = p[2] > usl || p[2] < lsl || p[2] > ucl || p[2] < lcl;
+          return `<circle cx="${p[0]}" cy="${p[1]}" r="${bad ? 5.5 : 4}" fill="${bad ? "#DC2626" : "#2563EB"}">
+            <title>#${i + 1}: ${p[2].toFixed(2)} mm</title></circle>`;
+        }).join("")}
+      `;
+    }
+
+    function addSpcPoint(forced) {
+      const v = forced !== undefined ? forced : Number(document.getElementById("spcInput").value);
+      if (Number.isNaN(v)) return;
+      state.spc.push(v);
+      if (state.spc.length > 20) state.spc.shift();
+      renderSpc();
+      if (v > 10.50 || v < 9.50) {
+        const nid = "NCR-2026-" + String(45 + state.ncrs.length).padStart(4, "0");
+        state.ncrs.unshift({ id: nid, src: "SPC_TREND", sev: "CRITICAL", code: "DEF-DIM-01", desc: `실시간 SPC 규격 이탈(${v.toFixed(2)}mm) 자동 발행`, status: "OPEN" });
+        renderNcrs();
+        showBanner("error", `SPC 규격 이탈(${v.toFixed(2)} mm) 감지! TREND NCR(${nid})이 자동 생성되었습니다.`);
+      } else {
+        showBanner("success", `시료 측정값 ${v.toFixed(2)} mm가 기록되었습니다.`);
+      }
+    }
+
+    // 4. NCR & CAPA
+    function renderNcrs() {
+      const q = (document.getElementById("globalSearch").value || "").toLowerCase();
+      document.getElementById("kpiOpenNcr").textContent = state.ncrs.filter(n => n.status !== "CLOSED").length + "건";
+      document.getElementById("ncrTbody").innerHTML = state.ncrs
+        .filter(n => !q || (n.id + n.code + n.desc).toLowerCase().includes(q))
+        .map(n => `<tr>
+          <td class="num"><strong>${n.id}</strong></td>
+          <td>${statusBadge(n.sev)}</td>
+          <td class="num">${n.code}</td>
+          <td>${n.desc}</td>
+          <td>${statusBadge(n.status)}</td>
+          <td>${n.status !== "CLOSED" ? `<button class="btn" onclick="closeNcr('${n.id}')">종결</button>` : "-"}</td>
+        </tr>`).join("");
+
+      document.getElementById("capaList").innerHTML = state.capas.map(c => {
+        const steps = [1,2,3,4,5,6,7,8].map(d =>
+          `<span class="step-node ${d < c.step ? "done" : d === c.step ? "curr" : ""}">D${d}</span>`
+        ).join("");
+        return `<div style="border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:10px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong>${c.id} · ${c.title}</strong>
+            <span style="font-size:12px;color:var(--muted)" class="num">기한 ${c.due}</span>
+          </div>
+          <div class="stepper">${steps}</div>
+          <div style="margin-top:6px;">
+            ${c.step < 8 ? `<button class="btn btn-blue" onclick="advanceCapa('${c.id}')">D${c.step + 1} 단계로 전진</button>` : `<span class="badge b-green">8D 효과성 검증 완료</span>`}
+          </div>
+        </div>`;
+      }).join("");
+    }
+
+    function closeNcr(id) {
+      if (state.actor !== "qms.approver") return showBanner("warn", "403 Forbidden: NCR 종결은 qms.approver 역할만 수행할 수 있습니다.");
+      const n = state.ncrs.find(x => x.id === id);
+      if (n) { n.status = "CLOSED"; showBanner("success", `${id}가 종결(CLOSED)되었습니다.`); renderNcrs(); }
+    }
+    function advanceCapa(id) {
+      const c = state.capas.find(x => x.id === id);
+      if (c && c.step < 8) { c.step++; showBanner("success", `${id}가 D${c.step} 단계로 갱신되었습니다.`); renderNcrs(); }
+    }
+    document.getElementById("ncrForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const id = "NCR-2026-" + String(45 + state.ncrs.length).padStart(4, "0");
+      state.ncrs.unshift({
+        id,
+        src: document.getElementById("fNcrSrc").value,
+        sev: document.getElementById("fNcrSev").value,
+        code: document.getElementById("fNcrCode").value,
+        desc: document.getElementById("fNcrDesc").value.trim(),
+        status: "OPEN"
+      });
+      document.getElementById("fNcrDesc").value = "";
+      showBanner("success", `${id}가 발행되었습니다.`);
+      renderNcrs();
+    });
+
+    // 5. Equipment
+    function renderEquips() {
+      const q = (document.getElementById("globalSearch").value || "").toLowerCase();
+      document.getElementById("kpiCalAlert").textContent = state.equips.filter(e => e.status !== "VALID").length + "건";
+      document.getElementById("equipTbody").innerHTML = state.equips
+        .filter(e => !q || (e.id + e.name).toLowerCase().includes(q))
+        .map(e => `<tr>
+          <td class="num"><strong>${e.id}</strong></td>
+          <td>${e.name}</td>
+          <td>${e.type}</td>
+          <td class="num">${e.due}</td>
+          <td>${statusBadge(e.status)}</td>
+          <td>${e.status !== "VALID" ? `<button class="btn btn-green" onclick="calibrateEquip('${e.id}')">교정 완료 기록</button>` : "정상"}</td>
+        </tr>`).join("");
+    }
+    function calibrateEquip(id) {
+      const e = state.equips.find(x => x.id === id);
+      if (e) { e.status = "VALID"; e.due = "2027-12-06"; showBanner("success", `${id} 교정 성적서가 등록되어 VALID 상태로 복구되었습니다.`); renderEquips(); }
+    }
+
+    // 6. Complaint Role Guard
+    function renderComplaintGuard() {
+      const g = document.getElementById("complaintGuard");
+      const c = document.getElementById("complaintContent");
+      if (state.actor === "qms.inspector") {
+        g.innerHTML = `<div class="panel" style="border-color:#FDE68A;background:#FFFBEB;color:#92400E;">
+          <strong>403 Forbidden (역할 열람 경계 — DEC-QMS-WEB-031)</strong><br/>
+          현장 검사원(<code>qms.inspector</code>)은 고객불만·협력사 SCAR 목록을 열람할 수 없습니다. 상단 역할을 <code>qms.engineer</code> 또는 <code>qms.viewer</code>로 전환하세요.
+        </div>`;
+        c.style.display = "none";
+      } else {
+        g.innerHTML = "";
+        c.style.display = "grid";
+      }
+    }
+
+    // 7. PFMEA (P8)
+    function calcAp(s, o, d) {
+      if (s >= 9 && (o >= 4 || d >= 5)) return "H";
+      if (s >= 7 && o >= 6) return "H";
+      if (s >= 5 && (o >= 4 || d >= 5)) return "M";
+      return "L";
+    }
+    function renderPfmea() {
+      document.getElementById("pfmeaTbody").innerHTML = state.pfmeas.map(p => `<tr>
+        <td>${p.proc}</td><td>${p.mode}</td>
+        <td class="num">${p.s} / ${p.o} / ${p.d}</td>
+        <td>${statusBadge(p.ap)}</td><td>${p.cp}</td><td>${statusBadge(p.fai)}</td>
+      </tr>`).join("");
+    }
+    function addPfmea() {
+      const s = Number(document.getElementById("pfS").value), o = Number(document.getElementById("pfO").value), d = Number(document.getElementById("pfD").value);
+      const ap = calcAp(s, o, d);
+      state.pfmeas.unshift({ proc: "신규 공정", mode: document.getElementById("pfMode").value || "공정 이상", s, o, d, ap, cp: "검토 대기", fai: "PENDING" });
+      showBanner("success", `PFMEA 항목이 추가되었습니다 (AIAG-VDA AP = ${ap}).`);
+      renderPfmea();
+    }
+
+    // 8. AI-assistant (P9) & Notifications (P10)
+    function askAi(q) {
+      const box = document.getElementById("chatBox");
+      box.innerHTML += `<div class="msg user">${q}</div>`;
+      let ans = "", cites = [];
+      if (q.includes("교정") || q.includes("계측기")) {
+        ans = "현재 교정 관리 대상 중 만기 초과 1건(CAL-OSC-05 오실로스코프, 2026-11-30)과 30일 이내 임박 1건(CAL-CMM-02 3차원 측정기, 2026-12-20)이 확인됩니다. 만기 초과 계측기는 검사 Lot 측정 입력이 자동 차단됩니다.";
+        cites = ["REF:CAL-OSC-05", "REF:CAL-CMM-02"];
+      } else if (q.includes("SPC") || q.includes("PFMEA")) {
+        ans = "외경 관리도(SPEC-PCB-001)와 연계된 PFMEA 항목 중 'SMT 리플로우 - 솔더 브리지(S9/O5/D5)'가 Action Priority High(H)로 분류되어 있으며 관리계획 CP-SMT-014에 커버되어 있습니다.";
+        cites = ["REF:SPEC-PCB-001", "REF:PFMEA-SMT-01"];
+      } else {
+        ans = `현재 미결 중대(CRITICAL) NCR은 1건(NCR-2026-0041, SMT 1라인 BGA 솔더 브리지)이며, 연계된 CAPA-2026-011은 D5 시정조치 단계(기한 2026-12-18)로 진행 중입니다. (조회 역할: ${state.actor})`;
+        cites = ["REF:NCR-2026-0041", "REF:CAPA-2026-011"];
+      }
+      box.innerHTML += `<div class="msg ai">${ans}<div class="cite-row">${cites.map(c => `<span class="badge b-blue">${c}</span>`).join("")}</div></div>`;
+      box.scrollTop = box.scrollHeight;
+    }
+    document.getElementById("aiForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const inp = document.getElementById("aiInput");
+      askAi(inp.value.trim());
+      inp.value = "";
+    });
+
+    function renderNotifs() {
+      document.getElementById("notifTbody").innerHTML = state.notifs.map((n, i) => `<tr>
+        <td class="num">${n.ts}</td><td><code>${n.ev}</code></td><td>${n.ch}</td>
+        <td>${statusBadge(n.st)}</td>
+        <td>${n.st !== "SENT" ? `<button class="btn" onclick="resendNotif(${i})">재전송</button>` : "-"}</td>
+      </tr>`).join("");
+    }
+    function resendNotif(i) {
+      state.notifs[i].st = "SENT";
+      showBanner("success", `${state.notifs[i].ev} (${state.notifs[i].ch}) 알림 재전송 완료.`);
+      renderNotifs();
+    }
+    function sendDigest() {
+      state.notifs.unshift({ ts: "방금 전", ev: "OVERDUE_DIGEST_MANUAL", ch: "SLACK", st: "SENT" });
+      showBanner("success", "일일 기한초과 다이제스트가 Slack 채널로 발송되었습니다.");
+      renderNotifs();
+    }
+
+    // Init
+    renderPareto(); renderSpecs(); calcSampling(); renderSpc(); renderNcrs(); renderEquips(); renderPfmea(); renderNotifs();
+  </script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+{
+  "name": "AX-QMS P11 Executive Quality BI Dashboard",
+  "version": "1.0.0",
+  "databaseRole": "qms_readonly",
+  "schema": "qms",
+  "cards": [
+    {
+      "id": "qms-bi-01",
+      "title": "일별·유형별 검사 Lot 합격률",
+      "visualization": "line",
+      "sql": "SELECT lot_date, inspection_type, total_lots, pass_lots, fail_lots, pass_rate_pct FROM qms.v_inspection_lot_kpi ORDER BY lot_date DESC LIMIT 90;"
+    },
+    {
+      "id": "qms-bi-02",
+      "title": "부적합(NCR) 심각도·상태별 현황",
+      "visualization": "bar",
+      "sql": "SELECT company_code, source_type, severity, status, ncr_count FROM qms.v_ncr_summary ORDER BY ncr_count DESC;"
+    },
+    {
+      "id": "qms-bi-03",
+      "title": "CAPA 진행 및 기한 초과 현황",
+      "visualization": "table",
+      "sql": "SELECT company_code, status, effectiveness_result, capa_count, overdue_count FROM qms.v_capa_effectiveness ORDER BY status;"
+    },
+    {
+      "id": "qms-bi-04",
+      "title": "고객 불만(8D) 및 협력사 SCAR KPI",
+      "visualization": "scalar",
+      "sql": "SELECT company_code, total_complaints, closed_complaints, total_scars, closed_scars, overdue_scars FROM qms.v_complaint_scar_kpi;"
+    },
+    {
+      "id": "qms-bi-05",
+      "title": "계측기·설비 교정/보전 만료 임박 현황",
+      "visualization": "table",
+      "sql": "SELECT company_code, equipment_category, status, equipment_count, calibration_overdue, calibration_due_30d, maintenance_overdue, usage_limit_exceeded FROM qms.v_equipment_calibration_status ORDER BY equipment_category;"
+    }
+  ]
+}
