@@ -128,5 +128,7 @@
 - [x] P12 제품 신뢰성 보증(B-PC `ReliabilityTestPlan`·`ReliabilityTestRun`·5 API·불합격 NCR 자동 연결·고장모드 Pareto, 2026-12-06).
 - [x] P13 교육체계(B-PC `TrainingCourse`·`TrainingRecord`·5 API·문서 개정 재교육 트리거·자격 만료 422 차단, 2026-12-06).
 - [x] O1 하드닝 1차(B-PC `assertTransition` 409·`assertCapaReady` 422·Idempotency `actor(sub)` 범위·`CAPA completeAction` `capaId`/`companyCode` 필터·상태전이 감사로그 보강, 단위 110/110 PASS, 2026-12-06).
-- [ ] O2 패키징, O3 관측·백업, O4 검증, O5 전환.
+- [x] O2 패키징(B-PC `Dockerfile`·`deploy/docker-compose.standalone.yml`·`deploy/.env.example`, compose `--profile bi config -q` 통과, 2026-12-06).
+- [x] O3 관측·백업(B-PC `X-Request-Id` 구조화 JSON 로그 미들웨어, `backup-qms-db.sh`·`restore-qms-db.sh` SHA-256/TOC 239건 리허설 통과, 단위 112/112 PASS, 2026-12-06).
+- [ ] O4 검증, O5 전환.
 
