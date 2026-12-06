@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AX-QMS | Enterprise Quality Management (P1–P11 Interactive Demo)</title>
+  <title>AX-QMS | Enterprise Quality Management (P1–P13 · O1–O3 Interactive Demo)</title>
   <style>
     :root {
       --navy: #1B2A4A;
@@ -349,7 +349,7 @@
     <div class="brand">
       <strong>AX-QMS</strong>
       <span class="sub">Enterprise Quality Management · ISO 9001 / IATF 16949</span>
-      <span class="demo-pill">Static Demo · P1–P11</span>
+      <span class="demo-pill">Static Demo · P1–P13 · O1–O3</span>
     </div>
     <div class="top-tools">
       <input id="globalSearch" class="search-box" type="search" placeholder="⌕ 검사기준, Lot, NCR, 설비 검색" />
@@ -374,6 +374,7 @@
     <button data-view="equip">계측기 · 설비/지그</button>
     <button data-view="complaint">고객불만 · SCAR · 감사</button>
     <button data-view="pfmea">PFMEA · 관리계획 · FAI</button>
+    <button data-view="reltrain">신뢰성 · 교육체계</button>
     <button data-view="ai">AI-assistant · 알림</button>
   </nav>
 
@@ -381,7 +382,7 @@
     <aside class="sidebar">
       <div class="sidebar-head">
         <strong>AX-QMS Workbench</strong>
-        <small>MES 룩앤필 · P1~P11 통합</small>
+        <small>MES 룩앤필 · P1~P13 · O1~O3</small>
       </div>
       <div class="side-group">
         <h3>관제 · BI</h3>
@@ -399,6 +400,7 @@
         <button class="side-item" data-view="ncr"><span>• NCR · CAPA · 8D</span><span class="side-tag">P1</span></button>
         <button class="side-item" data-view="equip"><span>• 계측기 교정 · 설비</span><span class="side-tag">P4·P4b</span></button>
         <button class="side-item" data-view="complaint"><span>• 불만 · SCAR · 내부감사</span><span class="side-tag">P6·P7</span></button>
+        <button class="side-item" data-view="reltrain"><span>• 신뢰성 · 교육체계</span><span class="side-tag">P12·P13</span></button>
       </div>
     </aside>
 
@@ -472,8 +474,8 @@
 
         <div class="panel">
           <div class="panel-head">
-            <h2>AX-QMS 구현 로드맵 현황 (Core + P1–P11)</h2>
-            <span class="hint">Contract-first OpenAPI 0.14.0-p9 · 단위·E2E 105/105 PASS · 실 Keycloak/Codex 검증</span>
+            <h2>AX-QMS 구현 로드맵 현황 (Core + P1–P13 · O1–O3)</h2>
+            <span class="hint">Contract-first OpenAPI · 단위 112/112 PASS · 실 Keycloak/Codex/pg_dump 리허설 검증</span>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:8px;">
             <span class="badge b-green">✓ Core 검사기준·SoD·Lot·NCR·CAPA</span>
@@ -488,6 +490,9 @@
             <span class="badge b-green">✓ P9 QMS AI-assistant (Codex 실호출 검증)</span>
             <span class="badge b-green">✓ P10 Slack/Telegram Outbox 알림</span>
             <span class="badge b-green">✓ P11 BI 읽기전용 뷰·Metabase</span>
+            <span class="badge b-green">✓ P12 제품 신뢰성 보증 (ORT·Pareto·NCR)</span>
+            <span class="badge b-green">✓ P13 교육체계 (재교육·자격 422 차단)</span>
+            <span class="badge b-blue">✓ O1–O3 하드닝·Standalone Compose·관측/백업</span>
           </div>
         </div>
       </section>
@@ -712,7 +717,44 @@
         </div>
       </section>
 
-      <!-- 8. AI-ASSISTANT & NOTIFICATIONS (P9 / P10) -->
+      <!-- 8. RELIABILITY (P12) & TRAINING (P13) -->
+      <section id="view-reltrain" class="view">
+        <div class="page-head">
+          <div>
+            <h1>제품 신뢰성 보증 (P12) &amp; 교육·자격 체계 (P13)</h1>
+            <p>ORT·환경·수명 시험 불합격 시 NCR 자동 연결, 문서 개정 연동 재교육 트리거 및 자격 만료 422 차단 체험</p>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="panel">
+            <div class="panel-head">
+              <h2>P12 신뢰성 시험 계획 · 실행 (ORT / 환경 / 수명)</h2>
+              <span class="hint">불합격 시 RELIABILITY NCR 자동 발행</span>
+            </div>
+            <div class="tbl-wrap">
+              <table>
+                <thead><tr><th>계획번호</th><th>유형</th><th>시험명</th><th>차기 도래일</th><th>최근 판정</th><th>실행</th></tr></thead>
+                <tbody id="relTbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <h2>P13 필수 교육 · 자격 판정 (문서 개정 재교육)</h2>
+              <button class="btn btn-red" onclick="triggerRetrainDemo()">⚠ 문서 개정 → 재교육 일괄 전환</button>
+            </div>
+            <div class="tbl-wrap">
+              <table>
+                <thead><tr><th>과정코드</th><th>과정명</th><th>대상 역할</th><th>이수자 상태</th><th>액션</th></tr></thead>
+                <tbody id="trnTbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 9. AI-ASSISTANT & NOTIFICATIONS (P9 / P10) -->
       <section id="view-ai" class="view">
         <div class="page-head">
           <div>
@@ -793,6 +835,16 @@
         { ts: "2026-12-06 09:00", ev: "OVERDUE_DIGEST", ch: "SLACK", st: "SENT" },
         { ts: "2026-12-06 11:24", ev: "NCR_CRITICAL_OPENED", ch: "TELEGRAM", st: "SENT" },
         { ts: "2026-12-06 14:05", ev: "CALIBRATION_OVERDUE", ch: "SLACK", st: "FAILED_RETRY" }
+      ],
+      relPlans: [
+        { no: "REL-ORT-001", type: "ORT", title: "열충격 사이클(-40~85°C, 200회)", due: "2026-12-10", last: "PASS" },
+        { no: "REL-ENV-004", type: "ENVIRONMENTAL", title: "고온고습(85°C/85%RH, 500h)", due: "2026-12-08", last: "PENDING" },
+        { no: "REL-LIFE-002", type: "LIFE", title: "연속 통전 수명시험(1,000h)", due: "2027-01-15", last: "PASS" }
+      ],
+      trainings: [
+        { code: "TRN-SPC-01", title: "실시간 SPC 및 Nelson 8규칙 판정 (WI-014 v2)", role: "qms:inspector", status: "VALID" },
+        { code: "TRN-ESD-01", title: "SMT 공정 정전기(ESD) 관리 표준", role: "qms:inspector", status: "VALID" },
+        { code: "TRN-FMEA-02", title: "AIAG-VDA PFMEA Action Priority 실무", role: "qms:engineer", status: "EXPIRED" }
       ]
     };
 
@@ -1168,8 +1220,50 @@
       renderNotifs();
     }
 
+    // 9. P12 Reliability & P13 Training
+    function renderRelTrain() {
+      document.getElementById("relTbody").innerHTML = state.relPlans.map((p, i) => `<tr>
+        <td class="num"><strong>${p.no}</strong></td><td><span class="badge b-blue">${p.type}</span></td>
+        <td>${p.title}</td><td class="num">${p.due}</td><td>${statusBadge(p.last)}</td>
+        <td><button class="btn btn-green" onclick="runRel(${i},true)">합격</button> <button class="btn btn-red" onclick="runRel(${i},false)">불합격(NCR)</button></td>
+      </tr>`).join("");
+
+      document.getElementById("trnTbody").innerHTML = state.trainings.map((t, i) => `<tr>
+        <td class="num"><strong>${t.code}</strong></td><td>${t.title}</td><td><code>${t.role}</code></td>
+        <td>${statusBadge(t.status === "RETRAINING_REQUIRED" ? "OVERDUE" : t.status)}</td>
+        <td>${t.status !== "VALID" ? `<button class="btn btn-blue" onclick="completeTrain(${i})">이수 완료</button>` : `<button class="btn" onclick="checkQual(${i})">자격 확인</button>`}</td>
+      </tr>`).join("");
+    }
+    function runRel(i, pass) {
+      const p = state.relPlans[i];
+      p.last = pass ? "PASS" : "FAIL";
+      p.due = "2027-01-05";
+      if (!pass) {
+        const nid = "NCR-2026-" + String(45 + state.ncrs.length).padStart(4, "0");
+        state.ncrs.unshift({ id: nid, src: "RELIABILITY", sev: "MAJOR", code: "DEF-REL-01", desc: `신뢰성 시험 ${p.no} 불합격(SOLDER_CRACK) 자동 연결`, status: "OPEN" });
+        renderNcrs();
+        showBanner("error", `P12 신뢰성 시험 ${p.no} 불합격(FAIL)! RELIABILITY NCR(${nid})이 자동 발행되었습니다.`);
+      } else {
+        showBanner("success", `P12 신뢰성 시험 ${p.no} 합격(PASS). 차기 도래일이 ${p.due}로 갱신되었습니다.`);
+      }
+      renderRelTrain();
+    }
+    function triggerRetrainDemo() {
+      state.trainings[0].status = "RETRAINING_REQUIRED";
+      renderRelTrain();
+      showBanner("warn", "문서 WI-014 v3 개정 감지! TRN-SPC-01 이수자가 RETRAINING_REQUIRED로 전환되었습니다(미이수 시 검사 422 차단).");
+    }
+    function completeTrain(i) {
+      state.trainings[i].status = "VALID";
+      renderRelTrain();
+      showBanner("success", `${state.trainings[i].code} 이수 기록이 등록되어 VALID 자격이 복구되었습니다.`);
+    }
+    function checkQual(i) {
+      showBanner("success", `${state.trainings[i].code} 자격 유효(VALID) 확인 완료.`);
+    }
+
     // Init
-    renderPareto(); renderSpecs(); calcSampling(); renderSpc(); renderNcrs(); renderEquips(); renderPfmea(); renderNotifs();
+    renderPareto(); renderSpecs(); calcSampling(); renderSpc(); renderNcrs(); renderEquips(); renderPfmea(); renderNotifs(); renderRelTrain();
   </script>
 </body>
 </html>
