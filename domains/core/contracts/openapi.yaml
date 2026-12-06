@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: AX-QMS Domain API G0 Baseline
-  version: 0.14.0-p9
+  version: 0.15.0-p10
   description: 2026-07-18 사용자 승인 Contract-First G0 기준선(32 Operation)에 2026-10-12 DEC-QMS-WEB-008 추적 연결 3 Operation, DEC-QMS-WEB-009 문서관리 11 Operation을 추가했다. P6(DEC-QMS-WEB-030) 고객 불만·8D·SCAR·협력사 평가표 11 Operation. DEC-QMS-WEB-031 사용자명 디렉터리·고객·협력사 열람 범위, DEC-QMS-WEB-032 PLM 제품 마스터 연계 3 Operation. P7(DEC-QMS-WEB-033) 내부감사·지적·통합 조치 16 Operation. P8(DEC-QMS-WEB-034) PFMEA·관리계획·초도품 검사 21 Operation.
 servers:
   - url: /
@@ -28,6 +28,8 @@ tags:
     description: 양산 전 품질계획(PFMEA·관리계획·초도품 검사, P8)
   - name: Assistant
     description: AI-assistant 기록 근거 질의응답·인용(P9, DEC-QMS-WEB-035, 구 Copilot). 쓰기 없음.
+  - name: Notifications
+    description: Slack·Telegram 알림 상태·발송 이력·재발송(P10, DEC-QMS-WEB-036). 채널·이벤트는 서버 환경변수로 고정.
 
 paths:
   /api/v1/inspection-specifications:
@@ -2494,6 +2496,55 @@ paths:
               schema: { $ref: '#/components/schemas/AssistantConversation' }
         default: { $ref: '#/components/responses/Problem' }
 
+  /api/v1/notifications/status:
+    get:
+      tags: [Notifications]
+      operationId: getNotificationStatus
+      description: qms:engineer·reviewer·approver·effectiveness-reviewer·viewer(검사원 403). 채널 활성 여부(비밀값 미노출), 알림 이벤트 목록, 일일 요약 시각.
+      responses:
+        '200':
+          description: 상태
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NotificationStatus' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/notifications/deliveries:
+    get:
+      tags: [Notifications]
+      operationId: listNotificationDeliveries
+      description: 같은 역할. 본인 회사 발송 기록 최신 100건. 기록은 이벤트(또는 일일 요약 키)×채널마다 1건(유일키)이라 중복 발송이 없다. 실패 시 1·2·4·8·16분 백오프로 재시도하고 첫 시도+재시도 5회 실패 시 FAILED. lastError는 HTTP 상태만(URL·토큰 제거, 200자).
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [PENDING, SENT, FAILED] } }
+        - { name: channel, in: query, required: false, schema: { type: string, enum: [SLACK, TELEGRAM] } }
+      responses:
+        '200':
+          description: 발송 기록
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/NotificationDelivery' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/notifications/deliveries/{id}/resend:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Notifications]
+      operationId: resendNotificationDelivery
+      description: qms:approver. FAILED만(아니면 409), 타사·없음 404. PENDING·attempts 0으로 되돌려 다음 폴링에 발송하고 platform audit(RESEND)를 남긴다.
+      responses:
+        '201':
+          description: 재발송 대기로 바뀜
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, status]
+                properties:
+                  id: { type: string, format: uuid }
+                  status: { type: string, enum: [PENDING] }
+        default: { $ref: '#/components/responses/Problem' }
+
 components:
   securitySchemes:
     oidc:
@@ -4253,3 +4304,33 @@ components:
             actorId: { type: string }
             question: { type: string }
             createdAt: { type: string, format: date-time }
+    NotificationStatus:
+      type: object
+      required: [channels, events, digestHour]
+      properties:
+        channels:
+          type: array
+          items:
+            type: object
+            required: [channel, enabled]
+            properties:
+              channel: { type: string, enum: [SLACK, TELEGRAM] }
+              enabled: { type: boolean }
+        events: { type: array, items: { type: string } }
+        digestHour: { type: integer, minimum: 0, maximum: 23 }
+    NotificationDelivery:
+      type: object
+      required: [id, key, eventType, channel, status, attempts, message, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        key: { type: string, description: 'outbox:<outboxId> 또는 digest:<YYYY-MM-DD>:<회사>' }
+        eventType: { type: string }
+        channel: { type: string, enum: [SLACK, TELEGRAM] }
+        status: { type: string, enum: [PENDING, SENT, FAILED] }
+        attempts: { type: integer, minimum: 0, maximum: 6 }
+        nextAttemptAt: { type: [string, 'null'], format: date-time }
+        lastError: { type: [string, 'null'], maxLength: 200 }
+        recordRef: { type: [string, 'null'] }
+        message: { type: string, description: 보낸 텍스트(사건 종류·기록 번호·상태·링크만, 설명·사람 ID 없음) }
+        sentAt: { type: [string, 'null'], format: date-time }
+        createdAt: { type: string, format: date-time }
