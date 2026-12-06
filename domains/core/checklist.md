@@ -125,6 +125,8 @@
 - [x] P9 QMS AI-assistant(구 Copilot, DEC-QMS-WEB-035) 1차. API 4 Operation(상태·질의·본인 대화 목록·상세), 공급자 Codex CLI(read-only·ephemeral·빈 임시 폴더, env 제한)·mock, 역할별 열람 범위 기록 최대 20건 발췌, 전달 ref만 인용 인정, 질문·답변·인용 추가 전용 저장, 단위 99/99·P9 E2E 8/8·p8·p7·api 회귀, 계약 0.14.0-p9, 브라우저(비활성 화면) 확인(2026-12-04). Codex 실호출 미검증. Web은 H-10 번들.
 - [x] P10 알림(DEC-QMS-WEB-036) 1차. Outbox 5종 + 일일 기한 초과 요약을 Slack·Telegram(env 고정)으로, 백오프 재시도·중복 0·승인자 재발송, 최소 정보+링크. 단위 105/105·P10 E2E 10/10(Mock 4051)·회귀, 계약 0.15.0-p10, 브라우저 확인(2026-12-04). B-PC 실 Keycloak OIDC 권한 검증 완료(H-05, 2026-12-06). Web은 H-10 번들.
 - [x] P11 BI(B-PC `003_qms_p11_bi_views.sql` 5종 뷰 + `qms_readonly` 원본 차단 확인 + Metabase `:3030` compose & 대시보드 정의, 2026-12-06).
-- [ ] P12 제품 신뢰성 보증, P13 교육체계.
-- [ ] O1 하드닝, O2 패키징, O3 관측·백업, O4 검증, O5 전환.
+- [x] P12 제품 신뢰성 보증(B-PC `ReliabilityTestPlan`·`ReliabilityTestRun`·5 API·불합격 NCR 자동 연결·고장모드 Pareto, 2026-12-06).
+- [x] P13 교육체계(B-PC `TrainingCourse`·`TrainingRecord`·5 API·문서 개정 재교육 트리거·자격 만료 422 차단, 2026-12-06).
+- [x] O1 하드닝 1차(B-PC `assertTransition` 409·`assertCapaReady` 422·Idempotency `actor(sub)` 범위·`CAPA completeAction` `capaId`/`companyCode` 필터·상태전이 감사로그 보강, 단위 110/110 PASS, 2026-12-06).
+- [ ] O2 패키징, O3 관측·백업, O4 검증, O5 전환.
 
