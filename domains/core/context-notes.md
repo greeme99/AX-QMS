@@ -385,5 +385,5 @@
 - 백그라운드: 내장 PG 55432, Mock Keycloak 8081, Mock PLM 4041, mock-notify 4051, API 4070(미설정)·4071(Mock PLM·assistant mock·NOTIFY→4051, 기동 `$TEMP/start-one.sh <포트>`, DATABASE_URL에 `pool_timeout=90`). E2E 기본 주소는 `http://127.0.0.1:4071/api/v1`. qms-web preview 3004(qms.allrounder, 세션 만료 시 8081 `__set-session`). 비밀값은 노트에 쓰지 않는다.
 5. 주의
 - AX-Platform은 blobless → `git status`·`diff --stat` 금지. 분할 push는 `bash $TEMP/split-push.sh <구 API 기준=origin/mkharry> <spec>`(spec 한 줄 = `메시지<TAB>파일들`, AX-Platform 루트 기준 경로, 느림·백그라운드). 웹 로컬 커밋은 재배치 후 번들 재생성. origin/mkharry `696bd61`, 로컬 mkharry 웹 12커밋(끝 `6deb845`).
-- 재부팅 후 재기동: 내장 PG 55432(`%TEMP%\claudeÞa1ec52ec2a304\…\scratchpad\pg\start.mjs`, 없으면 재구성 필요), Mock Keycloak 8081·Mock PLM 4041(`tests/e2e/mock-plm.mjs`)·mock-notify 4051(`tests/e2e/mock-notify.mjs`), API `bash $TEMP/start-one.sh 4070|4071`, qms-web preview 3004(.claude/launch.json).
+- 재부팅 후 재기동: 내장 PG 55432(`%TEMP%\claude\336a1ec52ec2a304\ec0588b3-b5ee-49a9-9ab6-7182d21b723f\scratchpad\pg\start.mjs`, 없으면 재구성 필요), Mock Keycloak 8081·Mock PLM 4041(`tests/e2e/mock-plm.mjs`)·mock-notify 4051(`tests/e2e/mock-notify.mjs`), API `bash $TEMP/start-one.sh 4070|4071`, qms-web preview 3004(.claude/launch.json).
 - `prisma generate`는 실행 중 API의 DLL 잠금 → API 중지 후. Prisma 풀 타임아웃(P2024)은 첫 실행 500 → 재실행 통과.
