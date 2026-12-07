@@ -378,7 +378,7 @@
 1) O1 하드닝: 알림 첫 기동 7일 창 축소, Prisma P2024 풀, CAPA `completeAction` 회사·capaId 필터, P8 DRAFT 편집 화면·FAI 반려 SoD. 착수 전 grill-me.
 2) O2 패키징, O3 관측·백업, O4 검증, O5 전환.
 3) B-PC: H-10 번들(웹 15커밋) push, H-09 PLM 스냅샷, H-04 Codex-SDK, H-05 실채널, H-06 Metabase.
-3. 결정 대기: AX-QMS mkharry→main PR(사용자 직접), DEC-QP-003(R4) 착수, P12 결과 시료 수 < 계획 시 422 여부(현재 허용), P13 한계 2건(재활성화 미소급·재교육 오류 시 발효 롤백) 수용 여부.
+3. 결정 대기: AX-QMS mkharry→main PR(사용자 직접), DEC-QP-003(R4) 착수. (P12 시료 수 부족 허용·P13 한계 2건 수용은 2026-12-07 결정, DEC-038·039 기록)
 4. 환경
 - 백그라운드: 내장 PG 55432, Mock Keycloak 8081, Mock PLM 4041, mock-notify 4051, API 4070·4071(`bash $TEMP/start-one.sh <포트>`). TaskStop만으로는 API node가 남으므로 `netstat -ano`로 PID 확인 후 종료. qms-web preview 3004(로그인: `localhost:8081/__set-session?user=…` 후 SSO 로그인 버튼 — 127.0.0.1은 쿠키 불일치). 비밀값은 노트에 쓰지 않는다.
 5. 주의
