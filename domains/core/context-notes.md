@@ -371,18 +371,19 @@
 - 재발 확인(미수정, 별도). reference E2E 첫 단계 500은 API 재기동 직후 `GET supplier-scorecard`의 Prisma 풀 대기 초과(`Timed out fetching a new connection`, pool timeout 10s)로 2회 재현. 병렬 쿼리 + 로컬 내장 PG 콜드스타트 의심. O3 관측/O1 하드닝에서 pool_timeout·쿼리 직렬화 검토.
 - 주의. Windows venv `python.exe`는 런처라 실제 서버가 자식 프로세스 → 시험 종료 시 `taskkill /T`.
 
-## 2026-12-07 인계 (P12 완료 · P13 착수 전)
+## 2026-12-07 인계 (P12 완료 · P13 API 구현 중 홀딩 — 앱 업데이트·재부팅)
 1. 완료
 - P8–P11 완료(API push `1691174`·`e9249d6`·`ab8dab5`·`58a8b30`, 계약 0.13.0-p8–0.15.0-p10, BI는 계약 없음). P9 Codex-SDK 실연결은 B-PC(H-04).
 - P12 신뢰성(DEC-038): API push `37ff11e` 스키마·`0f084b3` 모듈·`df0ecbf` 테스트·`696bd61` 리뷰 반영(Pareto 날짜만 `to`는 그날 끝까지), 계약 0.16.0-p12 `366fdeb`, Web 로컬 `7e09d6e`(`/reliability` 목록·작성·예정·Pareto, 상세 승인·반려·결과 등록, NCR 분석 출처 RELIABILITY), `6deb845`(내 작업: 검사원 도래·초과, 승인자 승인 대기). 단위 111/111·p12 11/11·p10 10/10, 브라우저 확인.
 - 협업 B-04 DEC-QP-002 APPROVED(PLM API·스키마 확장 없음).
 2. 남은 일(순서)
-1) P13 교육(grill-me부터). 완료 조건: DEC 승인, API·Web·E2E·계약, 체크리스트.
+1) P13 교육(DEC-039 승인 `1acc60e`) API 마무리. 홀딩 시점 상태: AX-Platform 작업트리에 미커밋 — 신규 `apps/qms/src/training/{policy,dto,service,controller}.ts`, `tests/training.test.mjs`, `tests/e2e/p13-e2e.mjs`, 수정 `prisma/schema.prisma`(TrainingCourse·TrainingRecord·RetrainingTask), `src/app.module.ts`, `src/document/document.service.ts`(EFFECTIVE 시 재교육 과제), `src/quality/quality.service.ts`(검사 저장 전 `assertInspectionAllowed`), `src/notification/notification.{policy,relay}.ts`(교육 만료·재교육 N건). 구현 에이전트가 quality.service 편집 중 중지됨 → tsc 통과까지만 확인. 할 일: 컨트롤러 등록·`prisma db push` 적용 여부 확인(API 중지 후 db push·generate), build, 단위·p13 E2E, 회귀(p12·api·document·p10·inspection 계열), 리뷰, 웹(과정·이수·매트릭스·내 작업), 계약 0.17.0-p13, `split-push.sh df0ecbf→현재 origin(696bd61)` 분할 push, 웹 커밋·번들·H-10·체크리스트.
 2) O1–O5 운영 전환(O1: 알림 첫 기동 7일 창 축소, Prisma P2024 풀, CAPA `completeAction` 회사·capaId 필터, P8 DRAFT 편집 화면·FAI 반려 SoD).
 3) B-PC: H-10 번들(웹 12커밋) push, H-09 PLM 스냅샷, H-04 Codex-SDK, H-05 실채널, H-06 Metabase.
 3. 결정 대기: AX-QMS mkharry→main PR(gh 미설치, 사용자 직접), DEC-QP-003(R4 특별특성) 착수, P12 결과 시료 수가 계획보다 적을 때 거절(422)할지(현재 허용).
 4. 환경
 - 백그라운드: 내장 PG 55432, Mock Keycloak 8081, Mock PLM 4041, mock-notify 4051, API 4070(미설정)·4071(Mock PLM·assistant mock·NOTIFY→4051, 기동 `$TEMP/start-one.sh <포트>`, DATABASE_URL에 `pool_timeout=90`). E2E 기본 주소는 `http://127.0.0.1:4071/api/v1`. qms-web preview 3004(qms.allrounder, 세션 만료 시 8081 `__set-session`). 비밀값은 노트에 쓰지 않는다.
 5. 주의
-- AX-Platform은 blobless → `git status`·`diff --stat` 금지, `scratchpad/split-push.sh <구 API 기준> <spec>`로 분할 push(느림, 백그라운드), 웹 커밋은 API push마다 재배치 후 번들 재생성.
+- AX-Platform은 blobless → `git status`·`diff --stat` 금지. 분할 push는 `bash $TEMP/split-push.sh <구 API 기준=origin/mkharry> <spec>`(spec 한 줄 = `메시지<TAB>파일들`, AX-Platform 루트 기준 경로, 느림·백그라운드). 웹 로컬 커밋은 재배치 후 번들 재생성. origin/mkharry `696bd61`, 로컬 mkharry 웹 12커밋(끝 `6deb845`).
+- 재부팅 후 재기동: 내장 PG 55432(`%TEMP%\claudeÞa1ec52ec2a304\…\scratchpad\pg\start.mjs`, 없으면 재구성 필요), Mock Keycloak 8081·Mock PLM 4041(`tests/e2e/mock-plm.mjs`)·mock-notify 4051(`tests/e2e/mock-notify.mjs`), API `bash $TEMP/start-one.sh 4070|4071`, qms-web preview 3004(.claude/launch.json).
 - `prisma generate`는 실행 중 API의 DLL 잠금 → API 중지 후. Prisma 풀 타임아웃(P2024)은 첫 실행 500 → 재실행 통과.
