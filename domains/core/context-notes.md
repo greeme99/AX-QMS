@@ -371,21 +371,17 @@
 - 재발 확인(미수정, 별도). reference E2E 첫 단계 500은 API 재기동 직후 `GET supplier-scorecard`의 Prisma 풀 대기 초과(`Timed out fetching a new connection`, pool timeout 10s)로 2회 재현. 병렬 쿼리 + 로컬 내장 PG 콜드스타트 의심. O3 관측/O1 하드닝에서 pool_timeout·쿼리 직렬화 검토.
 - 주의. Windows venv `python.exe`는 런처라 실제 서버가 자식 프로세스 → 시험 종료 시 `taskkill /T`.
 
-## 2026-12-04 인계 (P10 완료 · P11 BI 구현 중)
+## 2026-12-08 인계 (O1 완료)
 1. 완료
-- P8(DEC-034)·P9(DEC-035) 완료: API push `1691174`·`e9249d6`, 계약 0.13.0-p8·0.14.0-p9. P9 Codex-SDK 실연결은 B-PC(H-04, 사용자 결정).
-- P10 알림(DEC-036): API push `a75adda` 스키마·`61bd353` 모듈·`ab8dab5` 테스트, 계약 0.15.0-p10 `bace1b0`, Web 로컬 1커밋(알림 발송 이력, H-10 번들). 첫 시도+재시도 5회(1·2·4·8·16분) 후 FAILED, 이벤트×채널 유일키로 중복 0, Telegram `ok:false` 실패 처리. 단위 105/105·p10 10/10·p9 8·p8 12·p7 7·api 12, 브라우저 확인.
-- 협업 B-04: DEC-QP-002 APPROVED(R1–R8, PLM API·스키마 확장 없음), Codex 회신 `collab/qms-plm/messages/2026-12-04-claude-to-codex.md`(사용자가 Codex 창에 전달).
-- P11 범위 확정 DEC-QMS-WEB-037 `c6b55c9`(뷰 6종 `qms_bi`, `session_user`→회사 매핑표 RLS, 사람 ID·자유 서술 제외, A-PC는 SQL·권한 시험·대시보드 정의 문서).
+- P13 교육 완료, DEC-038·039 추가 결정 기록 `36eae56`.
+- O1 하드닝(DEC-040 `a983e55`, 계약 0.17.1-o1 `8c0b176`): API push `d978157`(CAPA 조치 소속 검증, 보안)·`bdf51dc`(FAI 본인 반려 403)·`6f11fa0`(알림 첫 기동 SKIPPED)·`7590278`(DB 풀 기본값). Web 로컬 `5e77b3c`(알림 SKIPPED 라벨)·`fd07d7c`(PFMEA DRAFT 편집, 행 편집기 분리)·`9cf462b`(관리계획 DRAFT 편집)·`a98dd85`(신뢰성 계획 DRAFT 편집). 단위 121/121, E2E api 13·p8 12·p10 10·p13 8·p7 7, 브라우저 확인.
 2. 남은 일(순서)
-1) P11 구현 마무리: `apps/qms/bi/qms-bi.sql`·`bi/apply-bi.mjs`·`tests/e2e/p11-bi-e2e.mjs`, `AX-QMS/domains/core/g2-web/bi-dashboards.md`. 완료 조건: SQL 2회 멱등, 원본 테이블·매핑표 거부, 타사 0행, 매핑 없는 롤 0행, `prisma db push`가 qms_bi 미변경, 회귀(p10·p9·api).
-2) P10 웹 재배치 마무리 확인: AX-Platform 로컬 mkharry가 웹 10커밋(마지막 "P10 notification delivery history")인지, 번들 재생성 후 hold-list H-10 해시 갱신.
-3) P12 제품 신뢰성 보증(grill-me).
-4) B-PC: H-10 번들 웹 10커밋 push, H-09 PLM 스냅샷, H-04 Codex-SDK, H-05 실채널 발송.
-3. 결정 대기: AX-QMS mkharry→main PR(gh 미설치, 사용자 직접), DEC-QP-003(R4 특별특성 모델) 착수 여부.
+1) O2 패키징(착수 전 grill-me: 배포 형태·대상 환경·이미지/프로세스 관리·마이그레이션 절차).
+2) O3 관측·백업, O4 검증, O5 전환(각 착수 전 grill-me).
+3) B-PC: H-10 번들(웹 19커밋, 끝 `a98dd85`) push, H-09, H-04, H-05, H-06.
+3. 결정 대기: AX-QMS mkharry→main PR(사용자 직접), DEC-QP-003(R4) 착수.
 4. 환경
-- 백그라운드: 내장 PG 55432, Mock Keycloak 8081, Mock PLM 4041, mock-notify 4051, API 4070(미설정)·4071(Mock PLM·assistant mock·NOTIFY→4051, 기동 `$TEMP/start-one.sh <포트>`, DATABASE_URL에 `pool_timeout=90`). qms-web preview 3004(qms.allrounder). 비밀값은 노트에 쓰지 않는다.
+- 백그라운드: 내장 PG 55432, Mock Keycloak 8081, Mock PLM 4041, mock-notify 4051, API 4070·4071(`bash $TEMP/start-one.sh <포트>`, O1 빌드). TaskStop만으로는 API node가 남음 → `netstat -ano`로 PID·`tasklist`로 node 확인 후 종료. qms-web preview 3004(로그인: `localhost:8081/__set-session?user=…` 후 SSO 로그인 버튼, 127.0.0.1은 쿠키 불일치). 비밀값은 노트에 쓰지 않는다.
 5. 주의
-- AX-Platform은 blobless → `git status`·`diff --stat` 금지, read-tree/update-index/commit-tree 분할(느림, 백그라운드 실행). 웹 커밋은 API push마다 재배치 후 번들 재생성.
-- 알림 첫 기동은 최근 7일 Outbox를 한 번 발송(`WINDOW_MS`) → 운영 전환 전 창 축소 검토(O1). Prisma 풀 타임아웃(P2024)은 O1/O3. `prisma generate`는 실행 중 API의 DLL 잠금 → API 중지 후.
-- 기존 미수정: CAPA `completeAction` 회사·capaId 미필터.
+- AX-Platform은 blobless → `git status`·`diff --stat` 금지. API 분할 push `bash $TEMP/split-push.sh origin/mkharry <spec>`(웹 재배치·번들 포함, 느림), 웹 로컬 커밋 `bash $TEMP/web-commit.sh <spec>`. 동시 실행 금지(같은 ref). origin/mkharry `7590278`.
+- 재부팅 후 재기동: Mock은 `apps/qms`에서 `node tests/e2e/mock-{keycloak,plm,notify}.mjs`, PG `%TEMP%\claude\336a1ec52ec2a304\ec0588b3-b5ee-49a9-9ab6-7182d21b723f\scratchpad\pg\start.mjs`, `prisma generate`는 API 중지 후. Windows curl 본문 한글은 깨짐 → ASCII나 node로. `.env*` 파일은 읽지 않는다.

@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: AX-QMS Domain API G0 Baseline
-  version: 0.15.0-p10
-  description: 2026-07-18 사용자 승인 Contract-First G0 기준선(32 Operation)에 2026-10-12 DEC-QMS-WEB-008 추적 연결 3 Operation, DEC-QMS-WEB-009 문서관리 11 Operation을 추가했다. P6(DEC-QMS-WEB-030) 고객 불만·8D·SCAR·협력사 평가표 11 Operation. DEC-QMS-WEB-031 사용자명 디렉터리·고객·협력사 열람 범위, DEC-QMS-WEB-032 PLM 제품 마스터 연계 3 Operation. P7(DEC-QMS-WEB-033) 내부감사·지적·통합 조치 16 Operation. P8(DEC-QMS-WEB-034) PFMEA·관리계획·초도품 검사 21 Operation.
+  version: 0.17.1-o1
+  description: 2026-07-18 사용자 승인 Contract-First G0 기준선(32 Operation)에 2026-10-12 DEC-QMS-WEB-008 추적 연결 3 Operation, DEC-QMS-WEB-009 문서관리 11 Operation을 추가했다. P6(DEC-QMS-WEB-030) 고객 불만·8D·SCAR·협력사 평가표 11 Operation. DEC-QMS-WEB-031 사용자명 디렉터리·고객·협력사 열람 범위, DEC-QMS-WEB-032 PLM 제품 마스터 연계 3 Operation. P7(DEC-QMS-WEB-033) 내부감사·지적·통합 조치 16 Operation. P8(DEC-QMS-WEB-034) PFMEA·관리계획·초도품 검사 21 Operation. P12(DEC-QMS-WEB-038) 신뢰성 시험 계획·결과·예정·고장 Pareto 11 Operation. P13(DEC-QMS-WEB-039) 교육 과정·이수 기록·내 현황·자격 매트릭스 8 Operation. O1(DEC-QMS-WEB-040) 하드닝 — Operation 추가 없음.
 servers:
   - url: /
 security:
@@ -30,6 +30,10 @@ tags:
     description: AI-assistant 기록 근거 질의응답·인용(P9, DEC-QMS-WEB-035, 구 Copilot). 쓰기 없음.
   - name: Notifications
     description: Slack·Telegram 알림 상태·발송 이력·재발송(P10, DEC-QMS-WEB-036). 채널·이벤트는 서버 환경변수로 고정.
+  - name: Reliability
+    description: 제품 신뢰성 보증(P12, DEC-QMS-WEB-038). 제품별 ORT·환경·수명 시험 계획(승인), 결과 서버 판정·불합격 NCR 자동 발행, 주기 예정·초과, 고장 Pareto.
+  - name: Training
+    description: 교육·자격(P13, DEC-QMS-WEB-039). 역할·문서별 과정, 추가 전용 이수 기록, 문서 새 개정 발효 시 재교육, 검사 차단 옵션, 일일 요약 "교육 만료·재교육 N건". 작업장 축은 제외.
 
 paths:
   /api/v1/inspection-specifications:
@@ -238,7 +242,7 @@ paths:
     post:
       tags: [InspectionLots]
       operationId: recordInspectionMeasurement
-      description: 측정 기록. equipmentId를 주면 그 계측기가 측정 시각과 기록 시각 모두에서 ACTIVE·최근 교정 합격·만료 전이어야 하며 아니면 422. 특성 gaugeRequired=true면 equipmentId 필수이고 GAUGE여야 한다(아니면 422, DEC-QMS-WEB-019). 보전·수명 게이트와 측정 1건 = 사용 1회(원측정 설비를 이어받은 정정은 미집계)는 DEC-QMS-WEB-029.
+      description: 측정 기록. equipmentId를 주면 그 계측기가 측정 시각과 기록 시각 모두에서 ACTIVE·최근 교정 합격·만료 전이어야 하며 아니면 422. 특성 gaugeRequired=true면 equipmentId 필수이고 GAUGE여야 한다(아니면 422, DEC-QMS-WEB-019). 보전·수명 게이트와 측정 1건 = 사용 1회(원측정 설비를 이어받은 정정은 미집계)는 DEC-QMS-WEB-029. 검사원은 blockInspection 활성 과정의 자격이 유효하지 않으면 403(과정 번호 포함, DEC-QMS-WEB-039).
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/IfMatchVersion'
@@ -587,6 +591,7 @@ paths:
     post:
       tags: [CAPA]
       operationId: completeCapaAction
+      description: qms:engineer. CAPA가 IN_PROGRESS여야 한다(409). actionId가 경로의 CAPA 소속이 아니면 404(DEC-QMS-WEB-040). 마지막 미완료 조치가 완료되면 CAPA는 EFFECTIVENESS_REVIEW.
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/IfMatchVersion'
@@ -889,7 +894,7 @@ paths:
     post:
       tags: [Documents]
       operationId: releaseDocumentVersion
-      description: APPROVED → EFFECTIVE. 작성자·검토자와 다른 사용자. 문서 단위로 직렬화하고 같은 트랜잭션에서 기존 발효본을 SUPERSEDED로 바꾼다. RELEASED 서명. qms:approver.
+      description: APPROVED → EFFECTIVE. 작성자·검토자와 다른 사용자. 문서 단위로 직렬화하고 같은 트랜잭션에서 기존 발효본을 SUPERSEDED로 바꾼다. RELEASED 서명. qms:approver. 같은 트랜잭션에서 이 문서에 연결된 활성 교육 과정의 대상자에게 재교육을 생성한다(DEC-QMS-WEB-039).
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/IfMatchVersion'
@@ -2421,7 +2426,7 @@ paths:
     post:
       tags: [QualityPlanning]
       operationId: rejectFirstArticleInspection
-      description: FAI 반려(qms:approver). SUBMITTED에서만(409). reason 필수(400). 승인과 달리 작성자 본인 반려 제한과 전 특성 합격 조건은 없다. ncrId·evidenceUri 연결 규칙은 제출과 같다(422).
+      description: FAI 반려(qms:approver). SUBMITTED에서만(409). reason 필수(400). 작성자 본인 반려는 403(DEC-QMS-WEB-040). 승인과 달리 전 특성 합격 조건은 없다. ncrId·evidenceUri 연결 규칙은 제출과 같다(422).
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/IfMatchVersion'
@@ -2514,7 +2519,7 @@ paths:
       operationId: listNotificationDeliveries
       description: 같은 역할. 본인 회사 발송 기록 최신 100건. 기록은 이벤트(또는 일일 요약 키)×채널마다 1건(유일키)이라 중복 발송이 없다. 실패 시 1·2·4·8·16분 백오프로 재시도하고 첫 시도+재시도 5회 실패 시 FAILED. lastError는 HTTP 상태만(URL·토큰 제거, 200자).
       parameters:
-        - { name: status, in: query, required: false, schema: { type: string, enum: [PENDING, SENT, FAILED] } }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [PENDING, SENT, FAILED, SKIPPED] } }
         - { name: channel, in: query, required: false, schema: { type: string, enum: [SLACK, TELEGRAM] } }
       responses:
         '200':
@@ -2545,6 +2550,311 @@ paths:
                   status: { type: string, enum: [PENDING] }
         default: { $ref: '#/components/responses/Problem' }
 
+  /api/v1/reliability-plans:
+    get:
+      tags: [Reliability]
+      operationId: listReliabilityPlans
+      description: 열람 역할은 qms:engineer·reviewer·approver·effectiveness-reviewer·viewer·inspector. 타사·없음 404. 최신순. ACTIVE 계획 항목에는 lastTestedAt·nextDueAt·dueState가 붙는다.
+      parameters:
+        - { name: status, in: query, required: false, schema: { $ref: '#/components/schemas/ReliabilityPlanStatus' } }
+        - { name: productId, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: 계획 목록
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/ReliabilityPlan' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Reliability]
+      operationId: createReliabilityPlan
+      description: qms:engineer. DRAFT로 생성. 같은 회사 planNo+revision 중복 409, 항목 번호 중복 422, 제품은 PLM 검증(422).
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateReliabilityPlan' }
+      responses:
+        '201':
+          description: 생성된 계획(DRAFT)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReliabilityPlan' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/reliability-plans/due:
+    get:
+      tags: [Reliability]
+      operationId: listReliabilityDue
+      description: 열람 역할은 qms:engineer·reviewer·approver·effectiveness-reviewer·viewer·inspector. 타사·없음 404. ACTIVE 계획 항목 중 예정일(마지막 시험일 또는 승인일 + 주기)이 7일 이내(DUE_SOON)이거나 지난(OVERDUE) 것만 예정일 순. 초과 건수는 P10 일일 요약에 "신뢰성 시험 초과 N건"으로 들어간다.
+      parameters:
+        - { name: productId, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: 예정·초과 항목
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/ReliabilityDueEntry' } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/reliability-plans/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Reliability]
+      operationId: getReliabilityPlan
+      description: 열람 역할은 qms:engineer·reviewer·approver·effectiveness-reviewer·viewer·inspector. 타사·없음 404.
+      responses:
+        '200':
+          description: 계획
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReliabilityPlan' }
+        default: { $ref: '#/components/responses/Problem' }
+    patch:
+      tags: [Reliability]
+      operationId: updateReliabilityPlan
+      description: qms:engineer. DRAFT에서만(409) 항목 전체 교체.
+      parameters:
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateReliabilityPlan' }
+      responses:
+        '200':
+          description: 수정된 계획
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReliabilityPlan' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/reliability-plans/{id}/submit:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Reliability]
+      operationId: submitReliabilityPlan
+      description: qms:engineer. DRAFT → PENDING_APPROVAL(아니면 409). 본문 없음.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      responses:
+        '201':
+          description: 전이된 계획
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReliabilityPlan' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/reliability-plans/{id}/approve:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Reliability]
+      operationId: approveReliabilityPlan
+      description: qms:approver. PENDING_APPROVAL → ACTIVE(아니면 409). 작성자 본인 403. 같은 제품의 이전 ACTIVE 계획은 SUPERSEDED. 본문 없음.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      responses:
+        '201':
+          description: 전이된 계획
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReliabilityPlan' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/reliability-plans/{id}/reject:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Reliability]
+      operationId: rejectReliabilityPlan
+      description: qms:approver. PENDING_APPROVAL → REJECTED(종결, 아니면 409). reason 필수(400).
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RejectReliabilityPlan' }
+      responses:
+        '201':
+          description: 전이된 계획
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReliabilityPlan' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/reliability-plans/{id}/results:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Reliability]
+      operationId: listReliabilityResults
+      description: 열람 역할은 qms:engineer·reviewer·approver·effectiveness-reviewer·viewer·inspector. 타사·없음 404. 시험일 최신순.
+      responses:
+        '200':
+          description: 결과 목록
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/ReliabilityTestResult' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Reliability]
+      operationId: createReliabilityResult
+      description: qms:engineer·inspector. 추가 전용(수정·삭제 없음). ACTIVE 계획만(409), 없는 항목 422, 미래 testedAt 422, 비활성·미등록 불량 코드 422, 고장 합계가 시료 수 초과 422. 서버가 고장 합계 > allowedFailures면 FAIL로 판정하고 같은 트랜잭션에서 NCR(sourceType RELIABILITY, MAJOR)을 발행·연결하며 nonconformance.raised 이벤트를 남긴다.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateReliabilityResult' }
+      responses:
+        '201':
+          description: 등록된 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReliabilityTestResult' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/reliability/failure-pareto:
+    get:
+      tags: [Reliability]
+      operationId: getReliabilityFailurePareto
+      description: 열람 역할은 qms:engineer·reviewer·approver·effectiveness-reviewer·viewer·inspector. 타사·없음 404. 기간 내 시험 결과(최대 5,000건)의 고장 모드(불량 코드)별 고장 수 내림차순. 기간 생략 시 전체.
+      parameters:
+        - { name: productId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: from, in: query, required: false, schema: { type: string, format: date-time } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date-time } }
+      responses:
+        '200':
+          description: 고장 Pareto
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReliabilityFailurePareto' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/training-courses:
+    get:
+      tags: [Training]
+      operationId: listTrainingCourses
+      description: 열람 역할은 qms:engineer·reviewer·approver·effectiveness-reviewer·viewer·inspector. 타사·없음 404. 과정 번호 순.
+      responses:
+        '200':
+          description: 과정 목록
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/TrainingCourse' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Training]
+      operationId: createTrainingCourse
+      description: qms:engineer. 같은 회사 과정 번호 중복 409. documentId는 같은 회사 통제 문서여야 하며 아니면 422.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateTrainingCourse' }
+      responses:
+        '201':
+          description: 생성된 과정
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrainingCourse' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/training-courses/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Training]
+      operationId: getTrainingCourse
+      description: 열람 역할은 qms:engineer·reviewer·approver·effectiveness-reviewer·viewer·inspector. 타사·없음 404.
+      responses:
+        '200':
+          description: 과정
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrainingCourse' }
+        default: { $ref: '#/components/responses/Problem' }
+    patch:
+      tags: [Training]
+      operationId: updateTrainingCourse
+      description: qms:engineer. 빈 본문 422. documentId null은 문서 연결 해제. 비활성 과정은 자격 판정·재교육 생성·검사 차단에서 빠진다. 한계 — 다시 활성화해도 비활성 동안 발효된 개정의 재교육은 소급 생성하지 않는다.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateTrainingCourse' }
+      responses:
+        '200':
+          description: 수정된 과정
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrainingCourse' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/training-courses/{id}/records:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Training]
+      operationId: listTrainingRecords
+      description: 열람 역할은 qms:engineer·reviewer·approver·effectiveness-reviewer·viewer·inspector. 타사·없음 404. 최근 이수 순. 기록은 추가 전용(수정·삭제 없음).
+      responses:
+        '200':
+          description: 이수 기록
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/TrainingRecord' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Training]
+      operationId: createTrainingRecord
+      description: qms:engineer. 비활성 과정 409. 본인 기록 403. 디렉터리에 없는 이수자·미래 이수일·같은 이수자의 최근 기록보다 앞선 이수일 422. PASS면 연결 문서의 현재 발효 개정을 스냅샷하고 validityMonths로 만료일을 계산하며 그 개정 이하의 미결 재교육을 닫는다. FAIL은 재교육을 닫지 않는다.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateTrainingRecord' }
+      responses:
+        '201':
+          description: 기록
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrainingRecord' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/training/me:
+    get:
+      tags: [Training]
+      operationId: getMyTraining
+      description: 열람 역할은 qms:engineer·reviewer·approver·effectiveness-reviewer·viewer·inspector. 타사·없음 404. 내 역할이 대상인 활성 과정별 자격 상태.
+      responses:
+        '200':
+          description: 내 교육 현황
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/MyTrainingStatus' } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/training/matrix:
+    get:
+      tags: [Training]
+      operationId: getTrainingMatrix
+      description: 열람 역할은 qms:engineer·reviewer·approver·effectiveness-reviewer·viewer(검사원 제외). 과정별 대상자(디렉터리의 대상 역할 보유자와 기록 보유자) 자격 상태.
+      parameters:
+        - { name: courseId, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: 자격 매트릭스
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/TrainingMatrixCourse' } }
+        default: { $ref: '#/components/responses/Problem' }
 components:
   securitySchemes:
     oidc:
@@ -2566,7 +2876,7 @@ components:
       name: sourceType
       in: query
       required: false
-      schema: { type: string, enum: [INSPECTION, CLAIM, AUDIT, SUPPLIER, PROCESS, TREND] }
+      schema: { type: string, enum: [INSPECTION, CLAIM, AUDIT, SUPPLIER, PROCESS, TREND, RELIABILITY] }
     ResourceId:
       name: id
       in: path
@@ -2993,7 +3303,7 @@ components:
     NonconformanceFields:
       type: object
       properties:
-        sourceType: { type: string, enum: [INSPECTION, CLAIM, AUDIT, SUPPLIER, PROCESS, TREND] }
+        sourceType: { type: string, enum: [INSPECTION, CLAIM, AUDIT, SUPPLIER, PROCESS, TREND, RELIABILITY], description: RELIABILITY는 신뢰성 시험 불합격 시 서버 자동 발행 전용이며 생성 요청에서는 400 }
         severity: { type: string, enum: [MINOR, MAJOR, CRITICAL] }
         description: { type: string, minLength: 1, maxLength: 4000 }
         inspectionLotId: { type: string, format: uuid }
@@ -4326,7 +4636,7 @@ components:
         key: { type: string, description: 'outbox:<outboxId> 또는 digest:<YYYY-MM-DD>:<회사>' }
         eventType: { type: string }
         channel: { type: string, enum: [SLACK, TELEGRAM] }
-        status: { type: string, enum: [PENDING, SENT, FAILED] }
+        status: { type: string, enum: [PENDING, SENT, FAILED, SKIPPED], description: SKIPPED는 채널 첫 기동 전 이벤트(발송하지 않음·재발송 불가, DEC-QMS-WEB-040) }
         attempts: { type: integer, minimum: 0, maximum: 6 }
         nextAttemptAt: { type: [string, 'null'], format: date-time }
         lastError: { type: [string, 'null'], maxLength: 200 }
@@ -4334,3 +4644,238 @@ components:
         message: { type: string, description: 보낸 텍스트(사건 종류·기록 번호·상태·링크만, 설명·사람 ID 없음) }
         sentAt: { type: [string, 'null'], format: date-time }
         createdAt: { type: string, format: date-time }
+    ReliabilityPlanStatus: { type: string, enum: [DRAFT, PENDING_APPROVAL, ACTIVE, SUPERSEDED, REJECTED] }
+    ReliabilityItem:
+      type: object
+      additionalProperties: false
+      required: [itemNo, testType, name, condition, intervalDays, sampleSize, allowedFailures]
+      properties:
+        itemNo: { type: string, pattern: '^T\d{2,3}$' }
+        testType: { type: string, enum: [ORT, ENVIRONMENTAL, LIFE] }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        condition: { type: string, minLength: 1, maxLength: 1000 }
+        intervalDays: { type: integer, minimum: 1, maximum: 3650 }
+        sampleSize: { type: integer, minimum: 1, maximum: 100000 }
+        allowedFailures: { type: integer, minimum: 0, maximum: 100000 }
+    CreateReliabilityPlan:
+      type: object
+      additionalProperties: false
+      required: [planNo, revision, productId, items]
+      properties:
+        planNo: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' }
+        revision: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$' }
+        productId: { type: string, format: uuid }
+        items: { type: array, minItems: 1, maxItems: 100, items: { $ref: '#/components/schemas/ReliabilityItem' } }
+    UpdateReliabilityPlan:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items: { type: array, minItems: 1, maxItems: 100, items: { $ref: '#/components/schemas/ReliabilityItem' } }
+    RejectReliabilityPlan:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 1, maxLength: 2000 }
+    ReliabilityPlan:
+      type: object
+      required: [id, companyCode, planNo, revision, productId, status, createdBy, version, createdAt, updatedAt, items]
+      properties:
+        id: { type: string, format: uuid }
+        companyCode: { type: string }
+        planNo: { type: string }
+        revision: { type: string }
+        productId: { type: string, format: uuid }
+        status: { $ref: '#/components/schemas/ReliabilityPlanStatus' }
+        rejectReason: { type: [string, 'null'] }
+        createdBy: { type: string }
+        approvedBy: { type: [string, 'null'] }
+        approvedAt: { type: [string, 'null'], format: date-time }
+        version: { type: integer, minimum: 1 }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        items:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/ReliabilityItem'
+              - type: object
+                description: ACTIVE 계획에서만 채워진다
+                properties:
+                  lastTestedAt: { type: [string, 'null'], format: date-time }
+                  nextDueAt: { type: string, format: date-time }
+                  dueState: { type: string, enum: [OK, DUE_SOON, OVERDUE] }
+    ReliabilityDueEntry:
+      type: object
+      required: [planId, planNo, revision, productId, itemNo, testType, name, intervalDays, nextDueAt, dueState]
+      properties:
+        planId: { type: string, format: uuid }
+        planNo: { type: string }
+        revision: { type: string }
+        productId: { type: string, format: uuid }
+        itemNo: { type: string }
+        testType: { type: string, enum: [ORT, ENVIRONMENTAL, LIFE] }
+        name: { type: string }
+        intervalDays: { type: integer }
+        lastTestedAt: { type: [string, 'null'], format: date-time }
+        nextDueAt: { type: string, format: date-time }
+        dueState: { type: string, enum: [DUE_SOON, OVERDUE] }
+    ReliabilityFailure:
+      type: object
+      additionalProperties: false
+      required: [defectCode, count]
+      properties:
+        defectCode: { type: string, minLength: 1, maxLength: 64, description: 활성 불량 코드 카탈로그(DEFECT) }
+        count: { type: integer, minimum: 1, maximum: 100000 }
+    CreateReliabilityResult:
+      type: object
+      additionalProperties: false
+      required: [itemNo, sampleSize, failures]
+      properties:
+        itemNo: { type: string, pattern: '^T\d{2,3}$' }
+        testedAt: { type: string, format: date-time, description: 생략 시 서버 현재 시각 }
+        sampleSize: { type: integer, minimum: 1, maximum: 100000 }
+        failures: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/ReliabilityFailure' } }
+    ReliabilityTestResult:
+      type: object
+      required: [id, planId, productId, itemNo, testType, itemName, allowedFailures, testedAt, sampleSize, failures, totalFailures, verdict, createdBy, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        planId: { type: string, format: uuid }
+        productId: { type: string, format: uuid }
+        itemNo: { type: string }
+        testType: { type: string, enum: [ORT, ENVIRONMENTAL, LIFE] }
+        itemName: { type: string }
+        allowedFailures: { type: integer }
+        testedAt: { type: string, format: date-time }
+        sampleSize: { type: integer }
+        failures: { type: array, items: { $ref: '#/components/schemas/ReliabilityFailure' } }
+        totalFailures: { type: integer, minimum: 0 }
+        verdict: { type: string, enum: [PASS, FAIL], description: 서버 판정(totalFailures > allowedFailures면 FAIL) }
+        ncrId: { type: [string, 'null'], format: uuid, description: FAIL일 때 자동 발행된 NCR }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+    ReliabilityFailurePareto:
+      type: object
+      required: [resultCount, totalFailures, items]
+      properties:
+        productId: { type: [string, 'null'], format: uuid }
+        from: { type: [string, 'null'], format: date-time }
+        to: { type: [string, 'null'], format: date-time }
+        resultCount: { type: integer, minimum: 0 }
+        totalFailures: { type: integer, minimum: 0 }
+        items:
+          type: array
+          items:
+            type: object
+            required: [defectCode, count]
+            properties:
+              defectCode: { type: string }
+              count: { type: integer, minimum: 1 }
+    TrainingCourseDocument:
+      type: [object, 'null']
+      required: [documentId, docNo, title, effectiveRevision]
+      properties:
+        documentId: { type: string, format: uuid }
+        docNo: { type: string }
+        title: { type: string }
+        effectiveRevision: { type: [string, 'null'] }
+    CreateTrainingCourse:
+      type: object
+      additionalProperties: false
+      required: [courseNo, title, targetRoles]
+      properties:
+        courseNo: { type: string, minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]*$' }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        targetRoles: { type: array, minItems: 1, uniqueItems: true, items: { type: string, enum: [qms:engineer, qms:reviewer, qms:approver, qms:inspector, qms:effectiveness-reviewer, qms:viewer] } }
+        documentId: { type: string, format: uuid, description: 연결 통제 문서(새 개정 EFFECTIVE 시 재교육 생성) }
+        validityMonths: { type: integer, minimum: 1, maximum: 120, description: 생략 시 무기한 }
+        blockInspection: { type: boolean, default: false, description: true면 자격 미유효 검사원의 검사 측정 입력 403 }
+    UpdateTrainingCourse:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        targetRoles: { type: array, minItems: 1, uniqueItems: true, items: { type: string, enum: [qms:engineer, qms:reviewer, qms:approver, qms:inspector, qms:effectiveness-reviewer, qms:viewer] } }
+        documentId: { type: [string, 'null'], format: uuid }
+        validityMonths: { type: [integer, 'null'], minimum: 1, maximum: 120 }
+        blockInspection: { type: boolean }
+        active: { type: boolean }
+    TrainingCourse:
+      type: object
+      required: [id, companyCode, courseNo, title, targetRoles, documentId, validityMonths, blockInspection, active, createdBy, version, createdAt, updatedAt, document]
+      properties:
+        id: { type: string, format: uuid }
+        companyCode: { type: string }
+        courseNo: { type: string }
+        title: { type: string }
+        targetRoles: { type: array, items: { type: string } }
+        documentId: { type: [string, 'null'], format: uuid }
+        validityMonths: { type: [integer, 'null'] }
+        blockInspection: { type: boolean }
+        active: { type: boolean }
+        createdBy: { type: string }
+        version: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        document: { $ref: '#/components/schemas/TrainingCourseDocument' }
+    CreateTrainingRecord:
+      type: object
+      additionalProperties: false
+      required: [traineeId, result]
+      properties:
+        traineeId: { type: string, minLength: 1, maxLength: 128, description: 사용자 디렉터리의 actorId }
+        completedAt: { type: string, format: date-time, description: 생략 시 서버 현재 시각(미래·최근 기록 이전은 422) }
+        result: { type: string, enum: [PASS, FAIL] }
+    TrainingRecord:
+      type: object
+      required: [id, companyCode, courseId, traineeId, completedAt, result, documentRevision, expiresAt, recordedBy, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        companyCode: { type: string }
+        courseId: { type: string, format: uuid }
+        traineeId: { type: string }
+        completedAt: { type: string, format: date-time }
+        result: { type: string, enum: [PASS, FAIL] }
+        documentRevision: { type: [string, 'null'], description: PASS 시점 연결 문서 발효 개정 }
+        expiresAt: { type: [string, 'null'], format: date-time }
+        recordedBy: { type: string }
+        createdAt: { type: string, format: date-time }
+    MyTrainingStatus:
+      type: object
+      required: [courseId, courseNo, title, blockInspection, validityMonths, document, state, completedAt, expiresAt, documentRevision]
+      properties:
+        courseId: { type: string, format: uuid }
+        courseNo: { type: string }
+        title: { type: string }
+        blockInspection: { type: boolean }
+        validityMonths: { type: [integer, 'null'] }
+        document: { $ref: '#/components/schemas/TrainingCourseDocument' }
+        state: { type: string, enum: [QUALIFIED, EXPIRING, EXPIRED, RETRAINING, MISSING], description: 'EXPIRING은 만료 30일 이내, RETRAINING은 미결 재교육, MISSING은 PASS 기록 없음' }
+        completedAt: { type: [string, 'null'], format: date-time }
+        expiresAt: { type: [string, 'null'], format: date-time }
+        documentRevision: { type: [string, 'null'] }
+    TrainingMatrixCourse:
+      type: object
+      required: [courseId, courseNo, title, active, trainees]
+      properties:
+        courseId: { type: string, format: uuid }
+        courseNo: { type: string }
+        title: { type: string }
+        active: { type: boolean }
+        trainees:
+          type: array
+          items:
+            type: object
+            required: [traineeId, displayName, state, latestResult, latestCompletedAt, expiresAt, documentRevision, retrainingRevision]
+            properties:
+              traineeId: { type: string }
+              displayName: { type: [string, 'null'] }
+              state: { type: string, enum: [QUALIFIED, EXPIRING, EXPIRED, RETRAINING, MISSING] }
+              latestResult: { type: [string, 'null'], enum: [PASS, FAIL, null] }
+              latestCompletedAt: { type: [string, 'null'], format: date-time }
+              expiresAt: { type: [string, 'null'], format: date-time }
+              documentRevision: { type: [string, 'null'] }
+              retrainingRevision: { type: [string, 'null'], description: 미결 재교육의 문서 개정 }
