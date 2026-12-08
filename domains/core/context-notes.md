@@ -371,19 +371,19 @@
 - 재발 확인(미수정, 별도). reference E2E 첫 단계 500은 API 재기동 직후 `GET supplier-scorecard`의 Prisma 풀 대기 초과(`Timed out fetching a new connection`, pool timeout 10s)로 2회 재현. 병렬 쿼리 + 로컬 내장 PG 콜드스타트 의심. O3 관측/O1 하드닝에서 pool_timeout·쿼리 직렬화 검토.
 - 주의. Windows venv `python.exe`는 런처라 실제 서버가 자식 프로세스 → 시험 종료 시 `taskkill /T`.
 
-## 2026-12-08 인계 (변경관리 완료 → COPQ 착수)
+## 2026-12-08 인계 (COPQ 완료 → ●○○ APQP·PPAP·AI 착수)
 1. 완료
-- P1~P13, O1~O3, 변경관리 4M·ECN(DEC-044). API origin/mkharry `6698077`(마이그레이션 `1_change_requests`, 개발 DB `qms`는 `0_init` resolve 후 deploy, drift 0), 단위 129/129, E2E change 8·p12 11·p13 8·p8 12, 계약 0.18.0-chg(162 Operation). Web 로컬 22커밋(끝 `a3d7799`, H-10 번들). AX-QMS `8cd1a19`, 루트 collab H-10 `d4e3ad1`.
-- COPQ 범위 grill-me 완료 → DEC-QMS-WEB-045(QMS 입력+표준 단가 추정, PAF 4분류·고정 요소 코드, 추가 전용·역분개·월 마감(입력자≠마감자), 월별 추이·Pareto·매출 대비 %·협력사 구상(SCAR 연결·평가표 반영)·qms_bi 뷰).
+- P1~P13, O1~O3, 변경관리(DEC-044), 품질비용 COPQ(DEC-045). API origin/mkharry `c98a582`(COPQ 4커밋 `102c5d1`~, 마이그레이션 `2_copq` 개발 DB `qms`·`qms_o2` 적용, qms_bi `v_copq` 적용), 단위 133/133, E2E copq 9·p11 9·p6 10·change 8. 계약 0.19.0-copq(176 Operation, AX-QMS `e96da6e`). Web COPQ 화면 4개(/copq, /copq/entries·rates·chargebacks)·평가표 열 — tsc 통과, 브라우저로 기록·역분개 확인. Web 커밋은 web-commit 스펙 `scratchpad/copq-web.tsv`(split-push 끝난 뒤 실행).
 2. 남은 일(순서)
-1) COPQ 구현(DEC-045): 모델·마이그레이션 `2_copq` → API·단위·E2E → 계약 0.19.0 → Web → 체크리스트. 완료 조건: 위 ①~④ E2E로 확인.
+1) Web COPQ 2커밋(web-commit.sh) → hold-list H-10 웹 커밋 수·API 해시 갱신(루트 collab) → AX-QMS push.
 2) ●○○: APQP·PPAP·초도품, AI 지원 → ●●○ 10개(교육, 고객 불만, 협력사, 내부감사, 설비 보전, PFMEA, 신뢰성, 알림, BI, 연계). 각 grill-me 후 DEC-046~.
 3) O4 검증(docker 빌드·compose·migrate·실 pg_dump 복구 리허설), O5 전환. B-PC: H-10 번들 push, H-09·H-04·H-05·H-06.
-3. 결정 대기: AX-QMS mkharry→main PR(사용자), DEC-QP-003(R4), 진척 보고서 artifact 재게시 시점(로컬 v1.5까지, 변경관리 기준선 미추가).
+3. 결정 대기: AX-QMS mkharry→main PR(사용자), DEC-QP-003(R4), 진척 보고서 artifact 재게시 시점(로컬 v1.5, 변경관리·COPQ 미반영).
 4. 환경
-- 백그라운드: PG 55432, Mock Keycloak 8081, Mock PLM 4041(`/engineering-changes` 포함 새 버전), mock-notify 4051, API 4070·4071(변경관리 빌드). 도구 원본 `%LOCALAPPDATA%\ax-qms-tools\`. API 종료는 `netstat -ano`·`tasklist` 확인 후 taskkill(TaskStop만으론 node 잔존). qms-web preview 3004 → API 4070. 비밀값은 노트에 쓰지 않는다.
+- 백그라운드: PG 55432, Mock Keycloak 8081, Mock PLM 4041, mock-notify 4051, API 4070·4071(COPQ 빌드). 도구 원본 `%LOCALAPPDATA%\ax-qms-tools\`. API 종료는 `netstat -ano` 확인 후 taskkill(TaskStop만으론 node 잔존). qms-web preview 3004 → API 4070(PLM 미연계라 제품명 대신 ID 앞자리 표시). 비밀값은 노트에 쓰지 않는다.
 5. 주의
 - AX-Platform blobless → `git status`·`diff --stat` 금지. split-push(느림, 백그라운드)·web-commit 동시 실행 금지. A-PC에 docker·pg_dump 없음.
-- 마이그레이션 생성: `git show HEAD:platform/apps/qms/prisma/schema.prisma`를 임시 파일로 두고 `prisma migrate diff --from-schema-datamodel <옛> --to-schema-datamodel prisma/schema.prisma --script`. `prisma generate`는 API 중지 후(엔진 DLL 잠금).
-- PLM ECR/ECO는 AX-PLM 도메인 계약(camelCase, 목록 배열) 기준이고 실 PLM 구현은 미확인, 회사 범위 필드 없음(ponytail 주석). 감사로그 조회 API 없음(E2E는 DB 확인).
-- Windows curl 본문 한글 깨짐 → node. bash heredoc에 복잡한 Python 금지(따옴표 파싱 실패) → 스크래치 파일로. `.env*` 읽지 않는다.
+- 마이그레이션 생성: `git show HEAD:platform/apps/qms/prisma/schema.prisma`를 임시 파일로 두고 `prisma migrate diff --from-schema-datamodel <옛> --to-schema-datamodel prisma/schema.prisma --script`. `prisma generate`는 API 중지 후(엔진 DLL 잠금). DB URL은 start-one.sh에서 읽되 출력하지 않는다(bash `${U/..}` 치환 금지 — `?`가 글롭, sed 사용).
+- COPQ 월 마감은 해제 불가 → E2E는 과거 임의 월(1000~1999년) 사용. 마감 월 기록의 역분개는 현재 월에 쌓인다(개발 DB 2026-12에 E2E 역분개 잔존).
+- openapi 추가 시 description은 JSON 문자열로 넣는다(`: ` 포함 평문은 YAML 오류). js-yaml은 `AX-Platform/platform/node_modules/.pnpm/js-yaml@4.3.0/node_modules/js-yaml`.
+- Windows curl 본문 한글 깨짐 → node. bash heredoc에 복잡한 Python 금지 → 스크래치 파일로. `.env*` 읽지 않는다.
