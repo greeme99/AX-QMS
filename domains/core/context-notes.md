@@ -371,12 +371,12 @@
 - 재발 확인(미수정, 별도). reference E2E 첫 단계 500은 API 재기동 직후 `GET supplier-scorecard`의 Prisma 풀 대기 초과(`Timed out fetching a new connection`, pool timeout 10s)로 2회 재현. 병렬 쿼리 + 로컬 내장 PG 콜드스타트 의심. O3 관측/O1 하드닝에서 pool_timeout·쿼리 직렬화 검토.
 - 주의. Windows venv `python.exe`는 런처라 실제 서버가 자식 프로세스 → 시험 종료 시 `taskkill /T`.
 
-## 2026-12-08 인계 (COPQ 완료 → ●○○ APQP·PPAP·AI 착수)
+## 2026-12-09 인계 (COPQ 완료 → APQP·PPAP 범위 확정, 구현 착수)
 1. 완료
-- P1~P13, O1~O3, 변경관리(DEC-044), 품질비용 COPQ(DEC-045). API origin/mkharry `c98a582`(COPQ 4커밋 `102c5d1`~, 마이그레이션 `2_copq` 개발 DB `qms`·`qms_o2` 적용, qms_bi `v_copq` 적용), 단위 133/133, E2E copq 9·p11 9·p6 10·change 8. 계약 0.19.0-copq(176 Operation, AX-QMS `e96da6e`). Web COPQ 화면 4개(/copq, /copq/entries·rates·chargebacks)·평가표 열 — tsc 통과, 브라우저로 기록·역분개 확인. Web 커밋은 web-commit 스펙 `scratchpad/copq-web.tsv`(split-push 끝난 뒤 실행).
+- P1~P13, O1~O3, 변경관리(DEC-044), 품질비용 COPQ(DEC-045; Web 24커밋 로컬, 끝 `5ca4c66`, H-10 갱신·push 완료). API origin/mkharry `c98a582`(COPQ 4커밋 `102c5d1`~, 마이그레이션 `2_copq` 개발 DB `qms`·`qms_o2` 적용, qms_bi `v_copq` 적용), 단위 133/133, E2E copq 9·p11 9·p6 10·change 8. 계약 0.19.0-copq(176 Operation, AX-QMS `e96da6e`). Web COPQ 화면·평가표 열 완료.
 2. 남은 일(순서)
-1) Web COPQ 2커밋(web-commit.sh) → hold-list H-10 웹 커밋 수·API 해시 갱신(루트 collab) → AX-QMS push.
-2) ●○○: APQP·PPAP·초도품, AI 지원 → ●●○ 10개(교육, 고객 불만, 협력사, 내부감사, 설비 보전, PFMEA, 신뢰성, 알림, BI, 연계). 각 grill-me 후 DEC-046~.
+1) APQP·PPAP·AS9102 구현(DEC-QMS-WEB-046 확정, AX-QMS `cb69de9`): 모델 `3_apqp_ppap` → API(프로젝트·5단계 게이트·PPAP 18요소/레벨 1~5 고정 매트릭스·제출 수동 기록) → 단위·E2E → 계약 0.20.0 → Web(+FAI AS9102 인쇄) → 체크리스트. 완료 조건: 필수 산출물 미충족 게이트 422·작성자≠승인자·레벨별 필수 요소 미충족 제출 422를 E2E로 확인.
+2) ●○○: AI 지원(APQP 다음) → ●●○ 10개(교육, 고객 불만, 협력사, 내부감사, 설비 보전, PFMEA, 신뢰성, 알림, BI, 연계). 각 grill-me 후 DEC-046~.
 3) O4 검증(docker 빌드·compose·migrate·실 pg_dump 복구 리허설), O5 전환. B-PC: H-10 번들 push, H-09·H-04·H-05·H-06.
 3. 결정 대기: AX-QMS mkharry→main PR(사용자), DEC-QP-003(R4), 진척 보고서 artifact 재게시 시점(로컬 v1.5, 변경관리·COPQ 미반영).
 4. 환경
