@@ -371,18 +371,21 @@
 - 재발 확인(미수정, 별도). reference E2E 첫 단계 500은 API 재기동 직후 `GET supplier-scorecard`의 Prisma 풀 대기 초과(`Timed out fetching a new connection`, pool timeout 10s)로 2회 재현. 병렬 쿼리 + 로컬 내장 PG 콜드스타트 의심. O3 관측/O1 하드닝에서 pool_timeout·쿼리 직렬화 검토.
 - 주의. Windows venv `python.exe`는 런처라 실제 서버가 자식 프로세스 → 시험 종료 시 `taskkill /T`.
 
-## 2026-12-08 인계 (O3 완료)
+## 2026-12-08 인계 (O3 완료 → 기능 격차 개발로 전환)
 1. 완료
-- P13 교육 완료, DEC-038·039 추가 결정 기록 `36eae56`.
-- O1 하드닝(DEC-040 `a983e55`, 계약 0.17.1-o1 `8c0b176`): API push `d978157`(CAPA 조치 소속 검증, 보안)·`bdf51dc`(FAI 본인 반려 403)·`6f11fa0`(알림 첫 기동 SKIPPED)·`7590278`(DB 풀 기본값). Web 로컬 `5e77b3c`(알림 SKIPPED 라벨)·`fd07d7c`(PFMEA DRAFT 편집, 행 편집기 분리)·`9cf462b`(관리계획 DRAFT 편집)·`a98dd85`(신뢰성 계획 DRAFT 편집). 단위 121/121, E2E api 13·p8 12·p10 10·p13 8·p7 7, 브라우저 확인.
-- O2 패키징(DEC-041 `867c25c`): API push `29f32b9`까지 4개(Prisma baseline `prisma/migrations/0_init`, health version=QMS_BUILD, API Dockerfile, `infra/qms/` compose·qms.env.example·README). Web 로컬 `14c9792` Web Dockerfile. 새 DB(내장 PG `qms_o2`)에 migrate deploy·drift 0, E2E p7·p10·p12·p13 통과. 기존 dev DB도 drift 0(resolve --applied 0_init 가능, 미실행).
-- A-PC·B-PC 분기 정리(DEC-042): 정본 mkharry, B-PC `bpc/qms-p10-continue`는 참고용. O3(DEC-043): API `cb0e1be` 요청 로그(B-PC 이식)·`80dbb64` 백업 job·`3d83af9` compose backup profile·runbook. 단위 125/125, E2E api 13·p13 8·p8 12.
-2. 남은 일(순서)
-1) O4 검증(docker 있는 환경에서 이미지 빌드·compose 기동·migrate 포함), 실 pg_dump 백업·복구 리허설 포함. 2) O5 전환(각 착수 전 grill-me).
-3) B-PC: H-10 번들(웹 20커밋, 끝 `14c9792`) push, H-09, H-04, H-05, H-06.
-3. 결정 대기: AX-QMS mkharry→main PR(사용자 직접), DEC-QP-003(R4) 착수.
+- P1~P13, O1(DEC-040)·O2(DEC-041)·O3(DEC-043) 완료. A-PC·B-PC 분기 정리 DEC-042(정본 mkharry, B-PC `bpc/qms-p10-continue`는 참고용). API origin/mkharry `3d83af9`, 단위 125/125, E2E api 13·p8 12·p13 8. Web 로컬 20커밋(끝 `14c9792`, H-10 번들).
+- 진척 보고서 `docs/progress-report/index.html`(artifact 원본)에 v1.4(P8~P13)·v1.5(O1~O3) 기준선 추가·기능 비고 7건 갱신, 로컬 렌더 확인. artifact(slug 22a53f23-…, 라이브 `1796341360-d1a5`) 재게시는 아직 안 함. 루트 `AX-QMS 개발 진척현황.html`은 사용자 편집본(v1.2 번호 충돌) 그대로 둠. 두 파일 모두 사용자 미커밋 변경이라 커밋하지 않는다.
+2. 남은 일(순서, 사용자 지시 2026-12-08)
+1) 기능 격차 개발: 진척 보고서 "경쟁 대비 수준" AX-QMS 열 기준 ○○○ → ●○○ → ●●○ 순으로 모두 ●●●(표준 기능)까지. 각 항목 착수 전 grill-me로 ●●● 기준·범위 확정, 결정은 DEC-QMS-WEB-044부터.
+   - ○○○: 변경관리(4M·ECN, PLM·MES 변경 이벤트), 품질비용(COPQ, NCR·클레임 비용).
+   - ●○○: APQP·PPAP·초도품(현재 FAI 경량판), AI 지원(초안·추천, 실 모델은 B-PC).
+   - ●●○: 교육·자격, 고객 불만(고객별 SLA·포털), 협력사(포털), 내부감사(연간 일정·감사원 자격), 설비 보전, PFMEA, 신뢰성, 알림, BI, ERP·MES·PLM 연계.
+   - 단계마다 계약·체크리스트·진척 보고서 기준선 추가.
+2) 그 뒤 O4 검증(docker 환경: 이미지 빌드·compose·migrate·실 pg_dump 복구 리허설), O5 전환.
+3) B-PC: H-10 번들 push, H-09, H-04, H-05, H-06.
+3. 결정 대기: AX-QMS mkharry→main PR(사용자 직접), DEC-QP-003(R4), 진척 보고서 artifact 재게시 시점.
 4. 환경
-- 백그라운드: 내장 PG 55432, Mock Keycloak 8081, Mock PLM 4041, mock-notify 4051, API 4070·4071(`bash $TEMP/start-one.sh <포트>`, O1 빌드). TaskStop만으로는 API node가 남음 → `netstat -ano`로 PID·`tasklist`로 node 확인 후 종료. qms-web preview 3004(로그인: `localhost:8081/__set-session?user=…` 후 SSO 로그인 버튼, 127.0.0.1은 쿠키 불일치). 비밀값은 노트에 쓰지 않는다.
+- 백그라운드: PG 55432, Mock Keycloak 8081, Mock PLM 4041, mock-notify 4051, API 4070·4071(O3 빌드). 도구 스크립트 원본은 `%LOCALAPPDATA%\ax-qms-tools\`(split-push·web-commit·start-one, $TEMP 사본은 정리될 수 있음). TaskStop만으로는 API node가 남음 → `netstat -ano`·`tasklist` 확인 후 종료. qms-web preview 3004(`localhost:8081/__set-session?user=…` 후 SSO 버튼). 비밀값은 노트에 쓰지 않는다.
 5. 주의
-- AX-Platform은 blobless → `git status`·`diff --stat` 금지. API 분할 push `bash $TEMP/split-push.sh origin/mkharry <spec>`(웹 재배치·번들 포함, 느림), 웹 로컬 커밋 `bash $TEMP/web-commit.sh <spec>`. 동시 실행 금지(같은 ref). origin/mkharry `3d83af9`. A-PC에는 docker 없음.
-- 재부팅 후 재기동: Mock은 `apps/qms`에서 `node tests/e2e/mock-{keycloak,plm,notify}.mjs`, PG `bash "$LOCALAPPDATA/ax-qms-pg/start.sh"`(17.6, 데이터 `%LOCALAPPDATA%\ax-qms-pg\data`. 예전 %TEMP% 경로는 임시 폴더 정리로 바이너리가 지워져 2026-12-08 npm 캐시 오프라인 재설치·데이터 복사로 옮김, 원본 데이터는 남겨 둠), `prisma generate`는 API 중지 후. Windows curl 본문 한글은 깨짐 → ASCII나 node로. `.env*` 파일은 읽지 않는다.
+- AX-Platform은 blobless → `git status`·`diff --stat` 금지. API push `bash split-push.sh origin/mkharry <spec>`(웹 재배치·번들 포함, 느림), 웹 로컬 커밋 `bash web-commit.sh <spec>`, 동시 실행 금지. A-PC에는 docker·pg_dump 없음.
+- 재부팅 후: Mock은 `apps/qms`에서 `node tests/e2e/mock-{keycloak,plm,notify}.mjs`, PG `bash "$LOCALAPPDATA/ax-qms-pg/start.sh"`(17.6, 데이터 `%LOCALAPPDATA%\ax-qms-pg\data`; 옛 %TEMP% 경로는 바이너리 삭제로 폐기, 원본 데이터만 남김), `prisma generate`는 API 중지 후. Windows curl 본문 한글 깨짐 → node로. Python 문자열의 경로는 raw string(`\336` 8진 이스케이프 사고). `.env*` 읽지 않는다.
