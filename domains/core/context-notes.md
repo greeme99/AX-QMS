@@ -371,17 +371,17 @@
 - 재발 확인(미수정, 별도). reference E2E 첫 단계 500은 API 재기동 직후 `GET supplier-scorecard`의 Prisma 풀 대기 초과(`Timed out fetching a new connection`, pool timeout 10s)로 2회 재현. 병렬 쿼리 + 로컬 내장 PG 콜드스타트 의심. O3 관측/O1 하드닝에서 pool_timeout·쿼리 직렬화 검토.
 - 주의. Windows venv `python.exe`는 런처라 실제 서버가 자식 프로세스 → 시험 종료 시 `taskkill /T`.
 
-## 2026-12-08 인계 (O1 하드닝 진행 중 — 홀딩)
+## 2026-12-08 인계 (O1 완료)
 1. 완료
-- P13 교육 완료(체크리스트). DEC-038 시료 수 부족 허용·DEC-039 한계 2건 수용 기록 `36eae56`.
-- O1(DEC-QMS-WEB-040 `a983e55`, 계약 0.17.1-o1 `8c0b176`) API push: `d978157` CAPA 조치 완료는 경로 CAPA 소속만(아니면 404, 보안), `bdf51dc` FAI 작성자 본인 반려 403, `6f11fa0` 알림 채널 첫 기동 전 이벤트 SKIPPED, `7590278` DATABASE_URL 풀 기본값(connection_limit 10·pool_timeout 30, `tests/e2e/README.md` 운영 권장). 단위 121/121, E2E api 13·p8 12·p10 10·p13 8·p7 7 통과.
+- P13 교육 완료, DEC-038·039 추가 결정 기록 `36eae56`.
+- O1 하드닝(DEC-040 `a983e55`, 계약 0.17.1-o1 `8c0b176`): API push `d978157`(CAPA 조치 소속 검증, 보안)·`bdf51dc`(FAI 본인 반려 403)·`6f11fa0`(알림 첫 기동 SKIPPED)·`7590278`(DB 풀 기본값). Web 로컬 `5e77b3c`(알림 SKIPPED 라벨)·`fd07d7c`(PFMEA DRAFT 편집, 행 편집기 분리)·`9cf462b`(관리계획 DRAFT 편집)·`a98dd85`(신뢰성 계획 DRAFT 편집). 단위 121/121, E2E api 13·p8 12·p10 10·p13 8·p7 7, 브라우저 확인.
 2. 남은 일(순서)
-1) O1 웹(AX-Platform 작업트리 미커밋, tsc 통과·브라우저 미확인): `qms-web/app/notifications/page.tsx`(SKIPPED 라벨), `pfmeas/items-editor.tsx` 신규(행 편집기 분리)·`pfmeas/page.tsx`(사용)·`pfmeas/[id]/page.tsx`(DRAFT "초안 편집": 제목·행 PATCH), `control-plans/items-editor.tsx` 신규·`control-plans/page.tsx`(사용). 할 일: `control-plans/[id]/page.tsx` DRAFT 편집(단계·특성 행, 연결 PFMEA는 `GET pfmeas/{pfmeaId}`로 행 후보), `reliability/[id]/page.tsx` DRAFT 항목 편집(PATCH는 items 전체 교체, 작성 폼 행 편집기 분리 재사용) → tsc → 브라우저(engineer로 DRAFT 작성→편집→저장, 버전 충돌 409 표시) → `bash $TEMP/web-commit.sh <spec>`로 화면별 커밋(알림 라벨 / PFMEA / 관리계획 / 신뢰성) → H-10 보류 목록(웹 커밋 수·API 해시) → 체크리스트 O1 줄.
-2) O2 패키징, O3 관측·백업, O4 검증, O5 전환(각 착수 전 grill-me).
-3) B-PC: H-10 번들(웹 15+커밋) push, H-09, H-04, H-05, H-06.
+1) O2 패키징(착수 전 grill-me: 배포 형태·대상 환경·이미지/프로세스 관리·마이그레이션 절차).
+2) O3 관측·백업, O4 검증, O5 전환(각 착수 전 grill-me).
+3) B-PC: H-10 번들(웹 19커밋, 끝 `a98dd85`) push, H-09, H-04, H-05, H-06.
 3. 결정 대기: AX-QMS mkharry→main PR(사용자 직접), DEC-QP-003(R4) 착수.
 4. 환경
-- 백그라운드: 내장 PG 55432, Mock Keycloak 8081, Mock PLM 4041, mock-notify 4051, API 4070·4071(`bash $TEMP/start-one.sh <포트>`, O1 빌드 반영). TaskStop만으로는 API node가 남음 → `netstat -ano`로 PID 확인·`tasklist`로 node 확인 후 종료. qms-web preview 3004(로그인: `localhost:8081/__set-session?user=…` 후 SSO 로그인 버튼, 127.0.0.1은 쿠키 불일치). 비밀값은 노트에 쓰지 않는다.
+- 백그라운드: 내장 PG 55432, Mock Keycloak 8081, Mock PLM 4041, mock-notify 4051, API 4070·4071(`bash $TEMP/start-one.sh <포트>`, O1 빌드). TaskStop만으로는 API node가 남음 → `netstat -ano`로 PID·`tasklist`로 node 확인 후 종료. qms-web preview 3004(로그인: `localhost:8081/__set-session?user=…` 후 SSO 로그인 버튼, 127.0.0.1은 쿠키 불일치). 비밀값은 노트에 쓰지 않는다.
 5. 주의
-- AX-Platform은 blobless → `git status`·`diff --stat` 금지. API 분할 push `bash $TEMP/split-push.sh origin/mkharry <spec>`(로컬 웹 커밋 재배치·번들 재생성 포함, 느림), 웹 로컬 커밋 `bash $TEMP/web-commit.sh <spec>`. 둘을 동시에 돌리지 않는다(같은 ref). origin/mkharry `7590278`, 로컬 웹 15커밋.
-- 재부팅 후 재기동: Mock은 `apps/qms`에서 `node tests/e2e/mock-{keycloak,plm,notify}.mjs`, PG `%TEMP%\claude\336a1ec52ec2a304\ec0588b3-b5ee-49a9-9ab6-7182d21b723f\scratchpad\pg\start.mjs`, `prisma generate`는 API 중지 후. Windows curl 본문 한글은 깨짐 → ASCII나 node로. `.env*` 파일은 읽지 않는다(권한 거부됨).
+- AX-Platform은 blobless → `git status`·`diff --stat` 금지. API 분할 push `bash $TEMP/split-push.sh origin/mkharry <spec>`(웹 재배치·번들 포함, 느림), 웹 로컬 커밋 `bash $TEMP/web-commit.sh <spec>`. 동시 실행 금지(같은 ref). origin/mkharry `7590278`.
+- 재부팅 후 재기동: Mock은 `apps/qms`에서 `node tests/e2e/mock-{keycloak,plm,notify}.mjs`, PG `%TEMP%\claudeÞa1ec52ec2a304\ec0588b3-b5ee-49a9-9ab6-7182d21b723f\scratchpad\pg\start.mjs`, `prisma generate`는 API 중지 후. Windows curl 본문 한글은 깨짐 → ASCII나 node로. `.env*` 파일은 읽지 않는다.
