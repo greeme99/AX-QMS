@@ -384,4 +384,4 @@
 - 백그라운드: 내장 PG 55432, Mock Keycloak 8081, Mock PLM 4041, mock-notify 4051, API 4070·4071(`bash $TEMP/start-one.sh <포트>`, O1 빌드). TaskStop만으로는 API node가 남음 → `netstat -ano`로 PID·`tasklist`로 node 확인 후 종료. qms-web preview 3004(로그인: `localhost:8081/__set-session?user=…` 후 SSO 로그인 버튼, 127.0.0.1은 쿠키 불일치). 비밀값은 노트에 쓰지 않는다.
 5. 주의
 - AX-Platform은 blobless → `git status`·`diff --stat` 금지. API 분할 push `bash $TEMP/split-push.sh origin/mkharry <spec>`(웹 재배치·번들 포함, 느림), 웹 로컬 커밋 `bash $TEMP/web-commit.sh <spec>`. 동시 실행 금지(같은 ref). origin/mkharry `7590278`.
-- 재부팅 후 재기동: Mock은 `apps/qms`에서 `node tests/e2e/mock-{keycloak,plm,notify}.mjs`, PG `%TEMP%\claudeÞa1ec52ec2a304\ec0588b3-b5ee-49a9-9ab6-7182d21b723f\scratchpad\pg\start.mjs`, `prisma generate`는 API 중지 후. Windows curl 본문 한글은 깨짐 → ASCII나 node로. `.env*` 파일은 읽지 않는다.
+- 재부팅 후 재기동: Mock은 `apps/qms`에서 `node tests/e2e/mock-{keycloak,plm,notify}.mjs`, PG `%TEMP%\claude\336a1ec52ec2a304\ec0588b3-b5ee-49a9-9ab6-7182d21b723f\scratchpad\pg\start.mjs`, `prisma generate`는 API 중지 후. Windows curl 본문 한글은 깨짐 → ASCII나 node로. `.env*` 파일은 읽지 않는다.
