@@ -381,7 +381,7 @@
 3) O4 검증(docker 빌드·compose·migrate·실 pg_dump 복구 리허설), O5 전환. B-PC: H-10 번들 push, H-09·H-04·H-05·H-06.
 3. 결정 대기: AX-QMS mkharry→main PR(사용자), DEC-QP-003(R4), 진척 보고서 artifact 재게시 시점(로컬 v1.5까지, 변경관리 기준선 미추가).
 4. 환경
-- 백그라운드: PG 55432, Mock Keycloak 8081, Mock PLM 4041(`/engineering-changes` 포함 새 버전), mock-notify 4051, API 4070·4071(변경관리 빌드). 도구 원본 `%LOCALAPPDATA%x-qms-tools\`. API 종료는 `netstat -ano`·`tasklist` 확인 후 taskkill(TaskStop만으론 node 잔존). qms-web preview 3004 → API 4070. 비밀값은 노트에 쓰지 않는다.
+- 백그라운드: PG 55432, Mock Keycloak 8081, Mock PLM 4041(`/engineering-changes` 포함 새 버전), mock-notify 4051, API 4070·4071(변경관리 빌드). 도구 원본 `%LOCALAPPDATA%\ax-qms-tools\`. API 종료는 `netstat -ano`·`tasklist` 확인 후 taskkill(TaskStop만으론 node 잔존). qms-web preview 3004 → API 4070. 비밀값은 노트에 쓰지 않는다.
 5. 주의
 - AX-Platform blobless → `git status`·`diff --stat` 금지. split-push(느림, 백그라운드)·web-commit 동시 실행 금지. A-PC에 docker·pg_dump 없음.
 - 마이그레이션 생성: `git show HEAD:platform/apps/qms/prisma/schema.prisma`를 임시 파일로 두고 `prisma migrate diff --from-schema-datamodel <옛> --to-schema-datamodel prisma/schema.prisma --script`. `prisma generate`는 API 중지 후(엔진 DLL 잠금).
