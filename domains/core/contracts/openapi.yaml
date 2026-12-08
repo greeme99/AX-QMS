@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: AX-QMS Domain API G0 Baseline
-  version: 0.17.0-p13
-  description: 2026-07-18 사용자 승인 Contract-First G0 기준선(32 Operation)에 2026-10-12 DEC-QMS-WEB-008 추적 연결 3 Operation, DEC-QMS-WEB-009 문서관리 11 Operation을 추가했다. P6(DEC-QMS-WEB-030) 고객 불만·8D·SCAR·협력사 평가표 11 Operation. DEC-QMS-WEB-031 사용자명 디렉터리·고객·협력사 열람 범위, DEC-QMS-WEB-032 PLM 제품 마스터 연계 3 Operation. P7(DEC-QMS-WEB-033) 내부감사·지적·통합 조치 16 Operation. P8(DEC-QMS-WEB-034) PFMEA·관리계획·초도품 검사 21 Operation. P12(DEC-QMS-WEB-038) 신뢰성 시험 계획·결과·예정·고장 Pareto 11 Operation. P13(DEC-QMS-WEB-039) 교육 과정·이수 기록·내 현황·자격 매트릭스 8 Operation.
+  version: 0.17.1-o1
+  description: 2026-07-18 사용자 승인 Contract-First G0 기준선(32 Operation)에 2026-10-12 DEC-QMS-WEB-008 추적 연결 3 Operation, DEC-QMS-WEB-009 문서관리 11 Operation을 추가했다. P6(DEC-QMS-WEB-030) 고객 불만·8D·SCAR·협력사 평가표 11 Operation. DEC-QMS-WEB-031 사용자명 디렉터리·고객·협력사 열람 범위, DEC-QMS-WEB-032 PLM 제품 마스터 연계 3 Operation. P7(DEC-QMS-WEB-033) 내부감사·지적·통합 조치 16 Operation. P8(DEC-QMS-WEB-034) PFMEA·관리계획·초도품 검사 21 Operation. P12(DEC-QMS-WEB-038) 신뢰성 시험 계획·결과·예정·고장 Pareto 11 Operation. P13(DEC-QMS-WEB-039) 교육 과정·이수 기록·내 현황·자격 매트릭스 8 Operation. O1(DEC-QMS-WEB-040) 하드닝 — Operation 추가 없음.
 servers:
   - url: /
 security:
@@ -591,6 +591,7 @@ paths:
     post:
       tags: [CAPA]
       operationId: completeCapaAction
+      description: qms:engineer. CAPA가 IN_PROGRESS여야 한다(409). actionId가 경로의 CAPA 소속이 아니면 404(DEC-QMS-WEB-040). 마지막 미완료 조치가 완료되면 CAPA는 EFFECTIVENESS_REVIEW.
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/IfMatchVersion'
@@ -2425,7 +2426,7 @@ paths:
     post:
       tags: [QualityPlanning]
       operationId: rejectFirstArticleInspection
-      description: FAI 반려(qms:approver). SUBMITTED에서만(409). reason 필수(400). 승인과 달리 작성자 본인 반려 제한과 전 특성 합격 조건은 없다. ncrId·evidenceUri 연결 규칙은 제출과 같다(422).
+      description: FAI 반려(qms:approver). SUBMITTED에서만(409). reason 필수(400). 작성자 본인 반려는 403(DEC-QMS-WEB-040). 승인과 달리 전 특성 합격 조건은 없다. ncrId·evidenceUri 연결 규칙은 제출과 같다(422).
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/IfMatchVersion'
@@ -2518,7 +2519,7 @@ paths:
       operationId: listNotificationDeliveries
       description: 같은 역할. 본인 회사 발송 기록 최신 100건. 기록은 이벤트(또는 일일 요약 키)×채널마다 1건(유일키)이라 중복 발송이 없다. 실패 시 1·2·4·8·16분 백오프로 재시도하고 첫 시도+재시도 5회 실패 시 FAILED. lastError는 HTTP 상태만(URL·토큰 제거, 200자).
       parameters:
-        - { name: status, in: query, required: false, schema: { type: string, enum: [PENDING, SENT, FAILED] } }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [PENDING, SENT, FAILED, SKIPPED] } }
         - { name: channel, in: query, required: false, schema: { type: string, enum: [SLACK, TELEGRAM] } }
       responses:
         '200':
@@ -4635,7 +4636,7 @@ components:
         key: { type: string, description: 'outbox:<outboxId> 또는 digest:<YYYY-MM-DD>:<회사>' }
         eventType: { type: string }
         channel: { type: string, enum: [SLACK, TELEGRAM] }
-        status: { type: string, enum: [PENDING, SENT, FAILED] }
+        status: { type: string, enum: [PENDING, SENT, FAILED, SKIPPED], description: SKIPPED는 채널 첫 기동 전 이벤트(발송하지 않음·재발송 불가, DEC-QMS-WEB-040) }
         attempts: { type: integer, minimum: 0, maximum: 6 }
         nextAttemptAt: { type: [string, 'null'], format: date-time }
         lastError: { type: [string, 'null'], maxLength: 200 }
