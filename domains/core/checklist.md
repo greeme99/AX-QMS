@@ -132,5 +132,6 @@
 - [x] O3 관측·백업(DEC-QMS-WEB-042·043). B-PC X-Request-Id 구조화 JSON 접근 로그 이식(실서버 확인: 안전한 ID 전파·위험 ID는 UUID·쿼리 미기록), `infra/qms/qms-backup.sh` compose 1회성 job(qms 스키마 dump+통제문서 tar, SHA256SUMS, 검증 모드, 복구는 `--yes`+DB 이름 일치·복구 전 스냅샷, Prisma 쿼리 제거), 관측·경보 기준 runbook. API `cb0e1be`·`80dbb64`·`3d83af9`, 단위 125/125, E2E api 13·p13 8·p8 12. 실 pg_dump 백업·복구 리허설은 O4(docker 환경).
 - [x] 변경관리 4M·ECN(DEC-QMS-WEB-044). 요청 시 제품의 ACTIVE 검사기준·PFMEA·관리계획·신뢰성 계획·작업표준 EFFECTIVE 문서·연결 교육 과정 자동 영향 목록, 항목별 판정 후 승인 요청, 승인 직무분리, 고객 승인 증빙 전 시행 불가, 개정 필요 항목 새 개정(같은 번호·다른 개정·활성) 연결, 종결은 시행 이후 FAI 승인 또는 검사 Lot 합격 + 강화 검사 N Lot, PLM ECR/ECO 조회 연결(스냅샷), 협력사 4M 대리 등록. API 12 Operation·마이그레이션 `1_change_requests`(개발 DB·새 DB drift 0), 단위 129/129·change E2E 8/8·p12 11·p13 8·p8 12 회귀, 계약 0.18.0-chg, API `6698077`, Web 2화면 로컬 커밋(H-10), 브라우저 확인(목록·상세·판정 저장·승인 요청).
 - [x] 품질비용 COPQ(DEC-QMS-WEB-045). PAF 4분류·고정 비용 요소 24종, 제품·공수 표준 단가(추가 전용·발효일) 서버 계산, NCR·고객 불만 수량×단가 추정 제안, 추가 전용 기록·역분개(1회, 마감 월은 현재 월에), 월 매출·마감(승인자, 그 달 입력자 제외, 해제 없음), 월별 추이·COPQ/매출 %·실패 비용 Pareto(제품·불량·협력사), 협력사 구상 청구·회수·면제(청구자 제외)와 평가표 귀책 COPQ·구상 열, qms_bi `v_copq`. 마이그레이션 `2_copq`, 계약 0.19.0-copq(14 Operation), 단위 133/133, E2E copq 9·p11 9·p6 10·change 8.
+- [ ] APQP 5단계 게이트·PPAP 18요소·AS9102 인쇄(DEC-QMS-WEB-046).
 - [ ] O4 검증, O5 전환.
 
