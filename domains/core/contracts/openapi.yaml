@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: AX-QMS Domain API G0 Baseline
-  version: 0.18.0-chg
-  description: 2026-07-18 사용자 승인 Contract-First G0 기준선(32 Operation)에 2026-10-12 DEC-QMS-WEB-008 추적 연결 3 Operation, DEC-QMS-WEB-009 문서관리 11 Operation을 추가했다. P6(DEC-QMS-WEB-030) 고객 불만·8D·SCAR·협력사 평가표 11 Operation. DEC-QMS-WEB-031 사용자명 디렉터리·고객·협력사 열람 범위, DEC-QMS-WEB-032 PLM 제품 마스터 연계 3 Operation. P7(DEC-QMS-WEB-033) 내부감사·지적·통합 조치 16 Operation. P8(DEC-QMS-WEB-034) PFMEA·관리계획·초도품 검사 21 Operation. P12(DEC-QMS-WEB-038) 신뢰성 시험 계획·결과·예정·고장 Pareto 11 Operation. P13(DEC-QMS-WEB-039) 교육 과정·이수 기록·내 현황·자격 매트릭스 8 Operation. O1(DEC-QMS-WEB-040) 하드닝 — Operation 추가 없음. 변경관리(DEC-QMS-WEB-044) 4M 변경 12 Operation.
+  version: 0.19.0-copq
+  description: 2026-07-18 사용자 승인 Contract-First G0 기준선(32 Operation)에 2026-10-12 DEC-QMS-WEB-008 추적 연결 3 Operation, DEC-QMS-WEB-009 문서관리 11 Operation을 추가했다. P6(DEC-QMS-WEB-030) 고객 불만·8D·SCAR·협력사 평가표 11 Operation. DEC-QMS-WEB-031 사용자명 디렉터리·고객·협력사 열람 범위, DEC-QMS-WEB-032 PLM 제품 마스터 연계 3 Operation. P7(DEC-QMS-WEB-033) 내부감사·지적·통합 조치 16 Operation. P8(DEC-QMS-WEB-034) PFMEA·관리계획·초도품 검사 21 Operation. P12(DEC-QMS-WEB-038) 신뢰성 시험 계획·결과·예정·고장 Pareto 11 Operation. P13(DEC-QMS-WEB-039) 교육 과정·이수 기록·내 현황·자격 매트릭스 8 Operation. O1(DEC-QMS-WEB-040) 하드닝 — Operation 추가 없음. 변경관리(DEC-QMS-WEB-044) 4M 변경 12 Operation. 품질비용(DEC-QMS-WEB-045) COPQ 14 Operation, 협력사 평가표에 귀책 COPQ·구상 필드.
 servers:
   - url: /
 security:
@@ -30,6 +30,8 @@ tags:
     description: AI-assistant 기록 근거 질의응답·인용(P9, DEC-QMS-WEB-035, 구 Copilot). 쓰기 없음.
   - name: Notifications
     description: Slack·Telegram 알림 상태·발송 이력·재발송(P10, DEC-QMS-WEB-036). 채널·이벤트는 서버 환경변수로 고정.
+  - name: Copq
+    description: 품질비용 COPQ(DEC-QMS-WEB-045). PAF 4분류·고정 비용 요소, 표준 단가 추정, 추가 전용 기록(역분개), 월 매출·마감(입력자≠마감자), 추이·Pareto, 협력사 구상 청구·회수.
   - name: Change
     description: 4M 변경관리(DEC-QMS-WEB-044). Man·Machine·Material·Method 변경 요청→영향 평가→승인(직무분리)→시행(고객 승인 증빙)→새 개정 연결→종결(초품 검증·강화 검사 기간), PLM ECR/ECO 조회 연결, 협력사 4M 대리 등록.
   - name: Reliability
@@ -3082,6 +3084,254 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ChangeRequest' }
         default: { $ref: '#/components/responses/Problem' }
+  /api/v1/copq/rates:
+    get:
+      tags: [Copq]
+      operationId: listCopqRates
+      description: "READERS. 표준 단가 목록(scope별 발효일 내림차순, 최대 500)."
+      parameters:
+        - { name: kind, in: query, required: false, schema: { type: string, enum: [PRODUCT_UNIT, LABOR_HOUR] } }
+        - { name: productId, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: 결과
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/CopqRate' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Copq]
+      operationId: createCopqRate
+      description: "qms:engineer. 추가 전용. PRODUCT_UNIT은 productId 필수(PLM 제품 확인), LABOR_HOUR는 productId 불가(422). 같은 scope·발효일 중복 409."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateCopqRate' }
+      responses:
+        '201':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CopqRate' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/copq/entries:
+    get:
+      tags: [Copq]
+      operationId: listCopqEntries
+      description: "READERS. 비용 기록 목록(최신순, 최대 500)."
+      parameters:
+        - { name: period, in: query, required: false, schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' } }
+        - { name: sourceType, in: query, required: false, schema: { type: string, enum: [NCR, COMPLAINT, SCAR, INSPECTION_LOT, NONE] } }
+        - { name: sourceId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: supplierCode, in: query, required: false, schema: { type: string } }
+      responses:
+        '200':
+          description: 결과
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/CopqEntry' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Copq]
+      operationId: createCopqEntry
+      description: "qms:engineer. 추가 전용. category는 element로 서버가 정한다. MANUAL은 amount 필수, STANDARD_RATE는 quantity(제품 단가, productId 필요) 또는 hours(공수 단가) 중 하나로 서버가 계산(그 달 말일까지 발효된 최근 단가, 없으면 422). 출처는 회사 안에서 존재해야 하고(422) 제품·협력사·불량 코드 기본값을 준다. 미래 월 422, 마감 월 409."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateCopqEntry' }
+      responses:
+        '201':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CopqEntry' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/copq/entries/{id}/reverse:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Copq]
+      operationId: reverseCopqEntry
+      description: "qms:engineer. 역분개: 금액·수량·공수의 부호를 바꾼 새 기록(reversesId). 원 기록의 달이 마감됐으면 현재 월에 기록. 원 기록당 1회(409), 역분개 기록은 다시 역분개 불가(422)."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonBody' }
+      responses:
+        '201':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CopqEntry' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/copq/suggestions:
+    get:
+      tags: [Copq]
+      operationId: suggestCopqAmount
+      description: "READERS. NCR·고객 불만의 수량 × 현재 월 제품 단가 추정액(기록하지 않음). 제품·수량·단가가 없으면 amount null."
+      parameters:
+        - { name: sourceType, in: query, required: true, schema: { type: string, enum: [NCR, COMPLAINT] } }
+        - { name: sourceId, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CopqSuggestion' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/copq/periods:
+    get:
+      tags: [Copq]
+      operationId: listCopqPeriods
+      description: "READERS. 범위(기본 최근 12개월, 최대 24개월) 안의 월 상태·매출."
+      parameters:
+        - { name: from, in: query, required: false, schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' } }
+        - { name: to, in: query, required: false, schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' } }
+      responses:
+        '200':
+          description: 결과
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/CopqPeriod' } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/copq/periods/{period}/revenue:
+    parameters:
+      - { name: period, in: path, required: true, schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' } }
+    put:
+      tags: [Copq]
+      operationId: setCopqRevenue
+      description: "qms:engineer. 월 매출 수동 입력(감사로그 전후값). 미래 월 422, 마감 월 409."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CopqRevenue' }
+      responses:
+        '200':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CopqPeriod' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/copq/periods/{period}/close:
+    parameters:
+      - { name: period, in: path, required: true, schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' } }
+    post:
+      tags: [Copq]
+      operationId: closeCopqPeriod
+      description: "qms:approver. 지난 달만(진행 중·미래 422). 그 달에 기록을 입력한 사람은 마감 불가(403). 이미 마감 409. If-Match-Version은 선택. 마감 해제 없음 — 정정은 현재 월 역분개."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CopqPeriod' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/copq/summary:
+    get:
+      tags: [Copq]
+      operationId: getCopqSummary
+      description: "READERS. 월별 PAF 4분류 합계·총액·매출 대비 %(매출 없으면 null)·마감 여부와 실패 비용(내부·외부) Pareto(제품·불량 코드·협력사, 상위 10, 누적 %)."
+      parameters:
+        - { name: from, in: query, required: false, schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' } }
+        - { name: to, in: query, required: false, schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' } }
+      responses:
+        '200':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CopqSummary' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/copq/chargebacks:
+    get:
+      tags: [Copq]
+      operationId: listSupplierChargebacks
+      description: "READERS. 협력사 구상 청구 목록."
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [OPEN, SETTLED, WAIVED] } }
+        - { name: supplierCode, in: query, required: false, schema: { type: string } }
+      responses:
+        '200':
+          description: 결과
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/SupplierChargeback' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Copq]
+      operationId: createSupplierChargeback
+      description: "qms:engineer. scarId는 같은 협력사 SCAR여야 한다(422). 미래 월 422."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateSupplierChargeback' }
+      responses:
+        '201':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SupplierChargeback' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/copq/chargebacks/{id}/recover:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Copq]
+      operationId: recoverSupplierChargeback
+      description: "qms:engineer. OPEN만(409). 누적 회수액이 청구액을 넘으면 422, 같아지면 SETTLED."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RecoverChargeback' }
+      responses:
+        '201':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SupplierChargeback' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/copq/chargebacks/{id}/waive:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Copq]
+      operationId: waiveSupplierChargeback
+      description: "qms:approver. OPEN만(409). 청구자 본인은 면제 불가(403)."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonBody' }
+      responses:
+        '201':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SupplierChargeback' }
+        default: { $ref: '#/components/responses/Problem' }
 components:
   securitySchemes:
     oidc:
@@ -4591,6 +4841,9 @@ components:
               ppm: { type: [number, 'null'] }
               scarOnTimeRate: { type: [number, 'null'], description: 0~1 }
               scarClosureRate: { type: [number, 'null'], description: 0~1 }
+              copqAmount: { type: number, description: 협력사 귀책 실패 비용 합계(COPQ, 기간이 걸친 월). 등급 산식 제외(DEC-QMS-WEB-045) }
+              chargebackClaimed: { type: number, description: 구상 청구액 합계(면제 제외) }
+              chargebackRecovered: { type: number, description: 구상 회수액 합계(면제 제외) }
               grade: { type: [string, 'null'], enum: [A, B, C, null] }
     ProblemDetails:
       type: object
@@ -5215,3 +5468,166 @@ components:
         type: { type: string, enum: [ECR, ECO] }
         status: { type: string }
         title: { type: string }
+    CopqPeriodKey:
+      type: string
+      pattern: '^\d{4}-(0[1-9]|1[0-2])$'
+      description: Asia/Seoul 기준 월(YYYY-MM)
+    CopqElement:
+      type: string
+      description: 고정 비용 요소. 예방 QUALITY_PLANNING·TRAINING·SUPPLIER_DEVELOPMENT·PREVENTIVE_MAINTENANCE·PREVENTION_OTHER, 평가 INCOMING_INSPECTION·PROCESS_INSPECTION·FINAL_INSPECTION·CALIBRATION·RELIABILITY_TEST·QUALITY_AUDIT·APPRAISAL_OTHER, 내부 실패 SCRAP·REWORK·REINSPECTION·DOWNGRADE·DOWNTIME·INTERNAL_FAILURE_OTHER, 외부 실패 WARRANTY·RETURN_FREIGHT·CUSTOMER_SORTING·CLAIM_PENALTY·FIELD_SERVICE·EXTERNAL_FAILURE_OTHER.
+      enum: [QUALITY_PLANNING, TRAINING, SUPPLIER_DEVELOPMENT, PREVENTIVE_MAINTENANCE, PREVENTION_OTHER, INCOMING_INSPECTION, PROCESS_INSPECTION, FINAL_INSPECTION, CALIBRATION, RELIABILITY_TEST, QUALITY_AUDIT, APPRAISAL_OTHER, SCRAP, REWORK, REINSPECTION, DOWNGRADE, DOWNTIME, INTERNAL_FAILURE_OTHER, WARRANTY, RETURN_FREIGHT, CUSTOMER_SORTING, CLAIM_PENALTY, FIELD_SERVICE, EXTERNAL_FAILURE_OTHER]
+    CopqRate:
+      type: object
+      required: [id, kind, productId, amount, effectiveFrom, createdBy, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [PRODUCT_UNIT, LABOR_HOUR] }
+        productId: { type: [string, 'null'], format: uuid }
+        amount: { type: string, description: 'Decimal(18,2) 문자열. 제품 1개당 또는 시간당' }
+        effectiveFrom: { type: string, format: date-time, description: 발효일(자정 UTC) }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+    CreateCopqRate:
+      type: object
+      required: [kind, amount, effectiveFrom]
+      properties:
+        kind: { type: string, enum: [PRODUCT_UNIT, LABOR_HOUR] }
+        productId: { type: string, format: uuid }
+        amount: { type: number, minimum: 0.01, description: 소수 2자리 }
+        effectiveFrom: { type: string, format: date }
+    CopqEntry:
+      type: object
+      required: [id, period, category, element, amount, basis, sourceType, createdBy, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        period: { $ref: '#/components/schemas/CopqPeriodKey' }
+        category: { type: string, enum: [PREVENTION, APPRAISAL, INTERNAL_FAILURE, EXTERNAL_FAILURE] }
+        element: { $ref: '#/components/schemas/CopqElement' }
+        amount: { type: string, description: 'Decimal(18,2) 문자열. 역분개는 음수' }
+        quantity: { type: [string, 'null'] }
+        hours: { type: [string, 'null'] }
+        basis: { type: string, enum: [MANUAL, STANDARD_RATE] }
+        rateId: { type: [string, 'null'], format: uuid }
+        sourceType: { type: string, enum: [NCR, COMPLAINT, SCAR, INSPECTION_LOT, NONE] }
+        sourceId: { type: [string, 'null'], format: uuid }
+        productId: { type: [string, 'null'], format: uuid }
+        defectCode: { type: [string, 'null'] }
+        supplierCode: { type: [string, 'null'], description: 협력사 귀책 }
+        memo: { type: [string, 'null'] }
+        reversesId: { type: [string, 'null'], format: uuid }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+    CreateCopqEntry:
+      type: object
+      required: [period, element, basis, sourceType]
+      properties:
+        period: { $ref: '#/components/schemas/CopqPeriodKey' }
+        element: { $ref: '#/components/schemas/CopqElement' }
+        basis: { type: string, enum: [MANUAL, STANDARD_RATE] }
+        amount: { type: number, minimum: 0.01, description: MANUAL 전용 }
+        quantity: { type: number, description: STANDARD_RATE 제품 단가용 }
+        hours: { type: number, description: STANDARD_RATE 공수 단가용 }
+        sourceType: { type: string, enum: [NCR, COMPLAINT, SCAR, INSPECTION_LOT, NONE] }
+        sourceId: { type: string, format: uuid, description: NONE이 아니면 필수 }
+        productId: { type: string, format: uuid }
+        defectCode: { type: string }
+        supplierCode: { type: string }
+        memo: { type: string, maxLength: 1000 }
+    CopqSuggestion:
+      type: object
+      required: [sourceType, sourceId, period, element, productId, supplierCode, defectCode, quantity, unitRate, rateId, amount]
+      properties:
+        sourceType: { type: string, enum: [NCR, COMPLAINT] }
+        sourceId: { type: string, format: uuid }
+        period: { $ref: '#/components/schemas/CopqPeriodKey' }
+        element: { type: string, description: NCR SCRAP, 고객 불만 WARRANTY }
+        productId: { type: [string, 'null'], format: uuid }
+        supplierCode: { type: [string, 'null'] }
+        defectCode: { type: [string, 'null'] }
+        quantity: { type: [string, 'null'] }
+        unitRate: { type: [string, 'null'] }
+        rateId: { type: [string, 'null'], format: uuid }
+        amount: { type: [string, 'null'] }
+    CopqPeriod:
+      type: object
+      required: [id, period, revenue, status, version]
+      properties:
+        id: { type: string, format: uuid }
+        period: { $ref: '#/components/schemas/CopqPeriodKey' }
+        revenue: { type: [string, 'null'] }
+        status: { type: string, enum: [OPEN, CLOSED] }
+        closedBy: { type: [string, 'null'] }
+        closedAt: { type: [string, 'null'], format: date-time }
+        version: { type: integer }
+    CopqRevenue:
+      type: object
+      required: [revenue]
+      properties:
+        revenue: { type: number, minimum: 0 }
+    CopqParetoItem:
+      type: object
+      required: [key, amount, cumulativePercent]
+      properties:
+        key: { type: string }
+        amount: { type: number }
+        cumulativePercent: { type: number }
+    CopqSummary:
+      type: object
+      required: [from, to, months, pareto]
+      properties:
+        from: { $ref: '#/components/schemas/CopqPeriodKey' }
+        to: { $ref: '#/components/schemas/CopqPeriodKey' }
+        months:
+          type: array
+          items:
+            type: object
+            required: [period, prevention, appraisal, internalFailure, externalFailure, total, revenue, ratio, closed]
+            properties:
+              period: { $ref: '#/components/schemas/CopqPeriodKey' }
+              prevention: { type: number }
+              appraisal: { type: number }
+              internalFailure: { type: number }
+              externalFailure: { type: number }
+              total: { type: number }
+              revenue: { type: [number, 'null'] }
+              ratio: { type: [number, 'null'], description: COPQ/매출 % }
+              closed: { type: boolean }
+        pareto:
+          type: object
+          required: [products, defects, suppliers]
+          properties:
+            products: { type: array, items: { $ref: '#/components/schemas/CopqParetoItem' } }
+            defects: { type: array, items: { $ref: '#/components/schemas/CopqParetoItem' } }
+            suppliers: { type: array, items: { $ref: '#/components/schemas/CopqParetoItem' } }
+    SupplierChargeback:
+      type: object
+      required: [id, supplierCode, scarId, period, claimedAmount, recoveredAmount, status, version, createdBy, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        supplierCode: { type: string }
+        scarId: { type: [string, 'null'], format: uuid }
+        period: { $ref: '#/components/schemas/CopqPeriodKey' }
+        claimedAmount: { type: string }
+        recoveredAmount: { type: string }
+        status: { type: string, enum: [OPEN, SETTLED, WAIVED] }
+        memo: { type: [string, 'null'] }
+        waiveReason: { type: [string, 'null'] }
+        settledBy: { type: [string, 'null'] }
+        settledAt: { type: [string, 'null'], format: date-time }
+        version: { type: integer }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+    CreateSupplierChargeback:
+      type: object
+      required: [supplierCode, period, claimedAmount]
+      properties:
+        supplierCode: { type: string }
+        scarId: { type: string, format: uuid }
+        period: { $ref: '#/components/schemas/CopqPeriodKey' }
+        claimedAmount: { type: number, minimum: 0.01 }
+        memo: { type: string, maxLength: 1000 }
+    RecoverChargeback:
+      type: object
+      required: [amount]
+      properties:
+        amount: { type: number, minimum: 0.01 }
