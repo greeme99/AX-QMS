@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: AX-QMS Domain API G0 Baseline
-  version: 0.17.1-o1
-  description: 2026-07-18 사용자 승인 Contract-First G0 기준선(32 Operation)에 2026-10-12 DEC-QMS-WEB-008 추적 연결 3 Operation, DEC-QMS-WEB-009 문서관리 11 Operation을 추가했다. P6(DEC-QMS-WEB-030) 고객 불만·8D·SCAR·협력사 평가표 11 Operation. DEC-QMS-WEB-031 사용자명 디렉터리·고객·협력사 열람 범위, DEC-QMS-WEB-032 PLM 제품 마스터 연계 3 Operation. P7(DEC-QMS-WEB-033) 내부감사·지적·통합 조치 16 Operation. P8(DEC-QMS-WEB-034) PFMEA·관리계획·초도품 검사 21 Operation. P12(DEC-QMS-WEB-038) 신뢰성 시험 계획·결과·예정·고장 Pareto 11 Operation. P13(DEC-QMS-WEB-039) 교육 과정·이수 기록·내 현황·자격 매트릭스 8 Operation. O1(DEC-QMS-WEB-040) 하드닝 — Operation 추가 없음.
+  version: 0.18.0-chg
+  description: 2026-07-18 사용자 승인 Contract-First G0 기준선(32 Operation)에 2026-10-12 DEC-QMS-WEB-008 추적 연결 3 Operation, DEC-QMS-WEB-009 문서관리 11 Operation을 추가했다. P6(DEC-QMS-WEB-030) 고객 불만·8D·SCAR·협력사 평가표 11 Operation. DEC-QMS-WEB-031 사용자명 디렉터리·고객·협력사 열람 범위, DEC-QMS-WEB-032 PLM 제품 마스터 연계 3 Operation. P7(DEC-QMS-WEB-033) 내부감사·지적·통합 조치 16 Operation. P8(DEC-QMS-WEB-034) PFMEA·관리계획·초도품 검사 21 Operation. P12(DEC-QMS-WEB-038) 신뢰성 시험 계획·결과·예정·고장 Pareto 11 Operation. P13(DEC-QMS-WEB-039) 교육 과정·이수 기록·내 현황·자격 매트릭스 8 Operation. O1(DEC-QMS-WEB-040) 하드닝 — Operation 추가 없음. 변경관리(DEC-QMS-WEB-044) 4M 변경 12 Operation.
 servers:
   - url: /
 security:
@@ -30,6 +30,8 @@ tags:
     description: AI-assistant 기록 근거 질의응답·인용(P9, DEC-QMS-WEB-035, 구 Copilot). 쓰기 없음.
   - name: Notifications
     description: Slack·Telegram 알림 상태·발송 이력·재발송(P10, DEC-QMS-WEB-036). 채널·이벤트는 서버 환경변수로 고정.
+  - name: Change
+    description: 4M 변경관리(DEC-QMS-WEB-044). Man·Machine·Material·Method 변경 요청→영향 평가→승인(직무분리)→시행(고객 승인 증빙)→새 개정 연결→종결(초품 검증·강화 검사 기간), PLM ECR/ECO 조회 연결, 협력사 4M 대리 등록.
   - name: Reliability
     description: 제품 신뢰성 보증(P12, DEC-QMS-WEB-038). 제품별 ORT·환경·수명 시험 계획(승인), 결과 서버 판정·불합격 NCR 자동 발행, 주기 예정·초과, 고장 Pareto.
   - name: Training
@@ -2855,6 +2857,231 @@ paths:
             application/json:
               schema: { type: array, items: { $ref: '#/components/schemas/TrainingMatrixCourse' } }
         default: { $ref: '#/components/responses/Problem' }
+  /api/v1/change-requests:
+    get:
+      tags: [Change]
+      operationId: listChangeRequests
+      description: 열람 역할은 qms:engineer·reviewer·approver·effectiveness-reviewer·viewer·inspector. 타사·없음 404. 최신순 200건.
+      parameters:
+        - { name: status, in: query, required: false, schema: { $ref: '#/components/schemas/ChangeRequestStatus' } }
+        - { name: productId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: supplierCode, in: query, required: false, schema: { type: string, maxLength: 64 } }
+      responses:
+        '200':
+          description: 결과
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/ChangeRequest' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Change]
+      operationId: createChangeRequest
+      description: qms:engineer. DRAFT로 생성하고 대상 제품의 ACTIVE 검사기준·PFMEA·관리계획·신뢰성 계획, 그 검사기준 작업표준의 EFFECTIVE 문서, 그 문서에 연결된 활성 교육 과정을 impacts(PENDING)로 자동 목록화한다. 제품은 PLM 검증(422). origin SUPPLIER는 supplierCode 필수, INTERNAL은 금지(422). plmChangeId는 PLM ECR/ECO 조회로 검증(미연계·없음·REJECTED·CANCELLED 422, PLM 장애 503)하고 번호·유형·상태를 스냅샷. changeNo 중복 409.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateChangeRequest' }
+      responses:
+        '201':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChangeRequest' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/change-requests/plm-changes:
+    get:
+      tags: [Change]
+      operationId: listPlmEngineeringChanges
+      description: 열람 역할은 qms:engineer·reviewer·approver·effectiveness-reviewer·viewer·inspector. 타사·없음 404. PLM ECR/ECO 목록(캐시 없음, 미연계면 빈 배열, PLM 장애 503). 4M 변경 연결 후보 선택용.
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [DRAFT, SUBMITTED, IMPACT_ANALYSIS, APPROVED, CONVERTED, REJECTED, IN_IMPLEMENTATION, COMPLETED, CANCELLED] } }
+      responses:
+        '200':
+          description: 결과
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/PlmEngineeringChange' } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/change-requests/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Change]
+      operationId: getChangeRequest
+      description: 열람 역할은 qms:engineer·reviewer·approver·effectiveness-reviewer·viewer·inspector. 타사·없음 404.
+      responses:
+        '200':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChangeRequest' }
+        default: { $ref: '#/components/responses/Problem' }
+    patch:
+      tags: [Change]
+      operationId: updateChangeRequest
+      description: qms:engineer. DRAFT에서만(409) 영향 항목 판정(REVISION_REQUIRED|NO_IMPACT, PENDING 되돌리기 400). 모르는·중복 key 422.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateChangeRequest' }
+      responses:
+        '200':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChangeRequest' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/change-requests/{id}/submit:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Change]
+      operationId: submitChangeRequest
+      description: qms:engineer. DRAFT → PENDING_APPROVAL(아니면 409). PENDING 판정이 남으면 422. 본문 없음.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      responses:
+        '201':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChangeRequest' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/change-requests/{id}/approve:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Change]
+      operationId: approveChangeRequest
+      description: qms:approver. PENDING_APPROVAL → APPROVED(아니면 409). 작성자 본인 403. 본문 없음.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      responses:
+        '201':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChangeRequest' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/change-requests/{id}/reject:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Change]
+      operationId: rejectChangeRequest
+      description: qms:approver. PENDING_APPROVAL → REJECTED(종결). reason 필수(400).
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonBody' }
+      responses:
+        '201':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChangeRequest' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/change-requests/{id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Change]
+      operationId: cancelChangeRequest
+      description: qms:engineer. DRAFT·PENDING_APPROVAL·APPROVED → CANCELLED(아니면 409). reason 필수(400).
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonBody' }
+      responses:
+        '201':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChangeRequest' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/change-requests/{id}/implement:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Change]
+      operationId: implementChangeRequest
+      description: qms:engineer. APPROVED → IN_IMPLEMENTATION(아니면 409). customerApprovalRequired면 customerApprovalReference 필수(422). implementedAt이 초품 검증·강화 검사의 기준 시각.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ImplementChangeRequest' }
+      responses:
+        '201':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChangeRequest' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/change-requests/{id}/revisions:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Change]
+      operationId: linkChangeRevision
+      description: qms:engineer. IN_IMPLEMENTATION에서 REVISION_REQUIRED 항목에 새 개정을 연결(아니면 409·422). 검사기준·PFMEA·관리계획·신뢰성 계획은 같은 번호의 다른 ACTIVE 개정, 문서는 같은 문서의 다른 EFFECTIVE 개정(DocumentVersion id), 교육 과정은 같은 과정이며 요청 이후 갱신(version 증가)됐어야 한다. 다시 연결하면 교체.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LinkChangeRevision' }
+      responses:
+        '201':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChangeRequest' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/change-requests/{id}/close:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Change]
+      operationId: closeChangeRequest
+      description: qms:engineer 또는 qms:approver. IN_IMPLEMENTATION → CLOSED(아니면 409). REVISION_REQUIRED 항목이 모두 연결돼야 하고(422), 검증 증빙은 같은 제품의 시행 이후 생성된 APPROVED FAI 또는 COMPLETED/PASS 검사 Lot(422). tightenedLots가 있으면 시행 이후 같은 제품 PASS Lot이 그 수 이상이어야 한다(422).
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CloseChangeRequest' }
+      responses:
+        '201':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChangeRequest' }
+        default: { $ref: '#/components/responses/Problem' }
 components:
   securitySchemes:
     oidc:
@@ -4879,3 +5106,112 @@ components:
               expiresAt: { type: [string, 'null'], format: date-time }
               documentRevision: { type: [string, 'null'] }
               retrainingRevision: { type: [string, 'null'], description: 미결 재교육의 문서 개정 }
+    ChangeRequestStatus: { type: string, enum: [DRAFT, PENDING_APPROVAL, APPROVED, IN_IMPLEMENTATION, CLOSED, REJECTED, CANCELLED] }
+    ChangeImpact:
+      type: object
+      required: [key, itemType, itemId, itemNo, revision, verdict]
+      properties:
+        key: { type: string, description: '"<itemType>:<itemId>"' }
+        itemType: { type: string, enum: [INSPECTION_SPEC, PFMEA, CONTROL_PLAN, RELIABILITY_PLAN, DOCUMENT, TRAINING_COURSE] }
+        itemId: { type: string, format: uuid, description: 문서는 ControlledDocument id, 그 외는 항목 id }
+        itemNo: { type: string }
+        revision: { type: [string, 'null'], description: 요청 시점 개정(교육 과정은 null) }
+        baseVersion: { type: integer, description: 교육 과정의 요청 시점 version }
+        verdict: { type: string, enum: [PENDING, REVISION_REQUIRED, NO_IMPACT] }
+        note: { type: [string, 'null'] }
+        newItemId: { type: [string, 'null'], format: uuid }
+        newRevision: { type: [string, 'null'], description: '연결된 새 개정(교육 과정은 "v<version>")' }
+    ChangeRequest:
+      type: object
+      required: [id, companyCode, changeNo, title, category, description, productId, origin, customerApprovalRequired, impacts, status, createdBy, version, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        companyCode: { type: string }
+        changeNo: { type: string }
+        title: { type: string }
+        category: { type: string, enum: [MAN, MACHINE, MATERIAL, METHOD] }
+        description: { type: string }
+        productId: { type: string, format: uuid }
+        origin: { type: string, enum: [INTERNAL, SUPPLIER] }
+        supplierCode: { type: [string, 'null'] }
+        plmChangeId: { type: [string, 'null'], format: uuid }
+        plmChangeNo: { type: [string, 'null'] }
+        plmChangeType: { type: [string, 'null'], enum: [ECR, ECO, null] }
+        plmChangeStatus: { type: [string, 'null'], description: 연결 시점 PLM 상태 스냅샷 }
+        customerApprovalRequired: { type: boolean }
+        customerApprovalReference: { type: [string, 'null'] }
+        tightenedLots: { type: [integer, 'null'] }
+        impacts: { type: array, items: { $ref: '#/components/schemas/ChangeImpact' } }
+        status: { $ref: '#/components/schemas/ChangeRequestStatus' }
+        rejectReason: { type: [string, 'null'] }
+        createdBy: { type: string }
+        approvedBy: { type: [string, 'null'] }
+        approvedAt: { type: [string, 'null'], format: date-time }
+        implementedBy: { type: [string, 'null'] }
+        implementedAt: { type: [string, 'null'], format: date-time }
+        verificationType: { type: [string, 'null'], enum: [FAI, LOT, null] }
+        verificationId: { type: [string, 'null'], format: uuid }
+        closedBy: { type: [string, 'null'] }
+        closedAt: { type: [string, 'null'], format: date-time }
+        version: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    CreateChangeRequest:
+      type: object
+      required: [changeNo, title, category, description, productId, origin]
+      properties:
+        changeNo: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' }
+        title: { type: string, maxLength: 300 }
+        category: { type: string, enum: [MAN, MACHINE, MATERIAL, METHOD] }
+        description: { type: string, maxLength: 4000 }
+        productId: { type: string, format: uuid }
+        origin: { type: string, enum: [INTERNAL, SUPPLIER] }
+        supplierCode: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' }
+        plmChangeId: { type: string, format: uuid }
+        customerApprovalRequired: { type: boolean, default: false }
+        tightenedLots: { type: integer, minimum: 1, maximum: 100 }
+    UpdateChangeRequest:
+      type: object
+      required: [impacts]
+      properties:
+        impacts:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            type: object
+            required: [key, verdict]
+            properties:
+              key: { type: string }
+              verdict: { type: string, enum: [REVISION_REQUIRED, NO_IMPACT] }
+              note: { type: string, maxLength: 1000 }
+    ReasonBody:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 1, maxLength: 2000 }
+    ImplementChangeRequest:
+      type: object
+      properties:
+        customerApprovalReference: { type: string, minLength: 1, maxLength: 300 }
+    LinkChangeRevision:
+      type: object
+      required: [key, newItemId]
+      properties:
+        key: { type: string }
+        newItemId: { type: string, format: uuid }
+    CloseChangeRequest:
+      type: object
+      required: [verificationType, verificationId]
+      properties:
+        verificationType: { type: string, enum: [FAI, LOT] }
+        verificationId: { type: string, format: uuid }
+    PlmEngineeringChange:
+      type: object
+      required: [id, changeNo, type, status, title]
+      properties:
+        id: { type: string, format: uuid }
+        changeNo: { type: string }
+        type: { type: string, enum: [ECR, ECO] }
+        status: { type: string }
+        title: { type: string }
