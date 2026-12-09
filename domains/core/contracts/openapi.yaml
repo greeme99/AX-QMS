@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: AX-QMS Domain API G0 Baseline
-  version: 0.19.0-copq
-  description: 2026-07-18 사용자 승인 Contract-First G0 기준선(32 Operation)에 2026-10-12 DEC-QMS-WEB-008 추적 연결 3 Operation, DEC-QMS-WEB-009 문서관리 11 Operation을 추가했다. P6(DEC-QMS-WEB-030) 고객 불만·8D·SCAR·협력사 평가표 11 Operation. DEC-QMS-WEB-031 사용자명 디렉터리·고객·협력사 열람 범위, DEC-QMS-WEB-032 PLM 제품 마스터 연계 3 Operation. P7(DEC-QMS-WEB-033) 내부감사·지적·통합 조치 16 Operation. P8(DEC-QMS-WEB-034) PFMEA·관리계획·초도품 검사 21 Operation. P12(DEC-QMS-WEB-038) 신뢰성 시험 계획·결과·예정·고장 Pareto 11 Operation. P13(DEC-QMS-WEB-039) 교육 과정·이수 기록·내 현황·자격 매트릭스 8 Operation. O1(DEC-QMS-WEB-040) 하드닝 — Operation 추가 없음. 변경관리(DEC-QMS-WEB-044) 4M 변경 12 Operation. 품질비용(DEC-QMS-WEB-045) COPQ 14 Operation, 협력사 평가표에 귀책 COPQ·구상 필드.
+  version: 0.20.0-apqp
+  description: 2026-07-18 사용자 승인 Contract-First G0 기준선(32 Operation)에 2026-10-12 DEC-QMS-WEB-008 추적 연결 3 Operation, DEC-QMS-WEB-009 문서관리 11 Operation을 추가했다. P6(DEC-QMS-WEB-030) 고객 불만·8D·SCAR·협력사 평가표 11 Operation. DEC-QMS-WEB-031 사용자명 디렉터리·고객·협력사 열람 범위, DEC-QMS-WEB-032 PLM 제품 마스터 연계 3 Operation. P7(DEC-QMS-WEB-033) 내부감사·지적·통합 조치 16 Operation. P8(DEC-QMS-WEB-034) PFMEA·관리계획·초도품 검사 21 Operation. P12(DEC-QMS-WEB-038) 신뢰성 시험 계획·결과·예정·고장 Pareto 11 Operation. P13(DEC-QMS-WEB-039) 교육 과정·이수 기록·내 현황·자격 매트릭스 8 Operation. O1(DEC-QMS-WEB-040) 하드닝 — Operation 추가 없음. 변경관리(DEC-QMS-WEB-044) 4M 변경 12 Operation. 품질비용(DEC-QMS-WEB-045) COPQ 14 Operation, 협력사 평가표에 귀책 COPQ·구상 필드. APQP·PPAP(DEC-QMS-WEB-046) APQP 프로젝트·게이트 6, PPAP 제출 6 Operation.
 servers:
   - url: /
 security:
@@ -30,6 +30,8 @@ tags:
     description: AI-assistant 기록 근거 질의응답·인용(P9, DEC-QMS-WEB-035, 구 Copilot). 쓰기 없음.
   - name: Notifications
     description: Slack·Telegram 알림 상태·발송 이력·재발송(P10, DEC-QMS-WEB-036). 채널·이벤트는 서버 환경변수로 고정.
+  - name: Apqp
+    description: APQP 5단계 프로젝트 게이트·PPAP 18요소 제출(DEC-QMS-WEB-046). 고정 산출물·레벨 매트릭스, 시스템 기록 자동 연결, 고객 결정 수동 기록.
   - name: Copq
     description: 품질비용 COPQ(DEC-QMS-WEB-045). PAF 4분류·고정 비용 요소, 표준 단가 추정, 추가 전용 기록(역분개), 월 매출·마감(입력자≠마감자), 추이·Pareto, 협력사 구상 청구·회수.
   - name: Change
@@ -3332,6 +3334,224 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/SupplierChargeback' }
         default: { $ref: '#/components/responses/Problem' }
+  /api/v1/apqp-projects:
+    get:
+      tags: [Apqp]
+      operationId: listApqpProjects
+      description: "READERS. APQP 프로젝트 목록(최신순, 최대 200)."
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [ACTIVE, COMPLETED, CANCELLED] } }
+        - { name: productId, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: 결과
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/ApqpProject' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Apqp]
+      operationId: createApqpProject
+      description: "qms:engineer. 제품별 프로젝트. 표준 산출물 13개(5단계)를 서버가 만든다. 제품은 PLM 확인(422), 번호 중복 409."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateApqpProject' }
+      responses:
+        '201':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApqpProjectView' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/apqp-projects/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [Apqp]
+      operationId: getApqpProject
+      description: "READERS. 프로젝트 상세. systemOk는 같은 제품의 ACTIVE PFMEA·ACTIVE 관리계획·APPROVED FAI 충족 여부, gateMissing은 현재 단계 미충족 필수 산출물."
+      responses:
+        '200':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApqpProjectView' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/apqp-projects/{id}/deliverables:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [Apqp]
+      operationId: setApqpDeliverable
+      description: "qms:engineer. 문서형 산출물 증빙 설정(관리 문서 또는 http(s) URL), refType 생략 시 해제. 시스템 산출물(PFMEA·CONTROL_PLAN·FAI)은 설정 불가(422), 시작 전 단계 422, ACTIVE만 409."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SetApqpDeliverable' }
+      responses:
+        '201':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApqpProjectView' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/apqp-projects/{id}/gates/approve:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [Apqp]
+      operationId: approveApqpGate
+      description: "qms:approver. 현재 단계 필수 산출물이 모두 충족돼야 통과(미충족 목록과 함께 422, 예외 통과 없음). 작성자 본인 403. 마지막 단계 승인이면 COMPLETED."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      responses:
+        '201':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApqpProjectView' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/apqp-projects/{id}/cancel:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [Apqp]
+      operationId: cancelApqpProject
+      description: "qms:engineer. ACTIVE만(409). 사유 필수."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonBody' }
+      responses:
+        '201':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApqpProjectView' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/ppap-submissions:
+    get:
+      tags: [Apqp]
+      operationId: listPpapSubmissions
+      description: "READERS. PPAP 제출 건 목록(최신순, 최대 200)."
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [DRAFT, SUBMITTED, APPROVED, REJECTED] } }
+        - { name: productId, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: 결과
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/PpapSubmission' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Apqp]
+      operationId: createPpapSubmission
+      description: "qms:engineer. 제출 레벨(1~5)에 따라 AIAG 18요소의 요구 수준(SUBMIT·RETAIN·OPTIONAL)을 서버 고정 매트릭스로 만든다. apqpProjectId는 같은 제품이어야 한다(422)."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreatePpapSubmission' }
+      responses:
+        '201':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PpapSubmission' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/ppap-submissions/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [Apqp]
+      operationId: getPpapSubmission
+      description: "READERS. PPAP 제출 건 상세(18요소)."
+      responses:
+        '200':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PpapSubmission' }
+        default: { $ref: '#/components/responses/Problem' }
+    patch:
+      tags: [Apqp]
+      operationId: updatePpapSubmission
+      description: "qms:engineer. DRAFT만(409). level 변경은 요구 수준만 바꾸고 증빙은 유지. 요소 증빙: SYSTEM(6 PFMEA·7 관리계획·9 FAI, 같은 제품 ACTIVE/APPROVED만), DOCUMENT, URL. N/A는 2·3·4·10·12·13·14·17만 허용하며 사유 5자 이상."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdatePpapSubmission' }
+      responses:
+        '200':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PpapSubmission' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/ppap-submissions/{id}/submit:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [Apqp]
+      operationId: submitPpapSubmission
+      description: "qms:engineer. 고객 제출 기록. 제출(SUBMIT) 요소에 증빙 또는 허용된 N/A가 모두 있어야 한다(누락 요소 번호와 함께 422). 시스템 증빙은 제출 시 재확인."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SubmitPpap' }
+      responses:
+        '201':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PpapSubmission' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/ppap-submissions/{id}/decision:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [Apqp]
+      operationId: decidePpapSubmission
+      description: "qms:approver. 고객 승인·반려 수동 기록. SUBMITTED만(409), 제출자 본인 403, 반려는 customerNote 필수(422). 결정 후 변경은 새 건."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PpapDecision' }
+      responses:
+        '201':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PpapSubmission' }
+        default: { $ref: '#/components/responses/Problem' }
 components:
   securitySchemes:
     oidc:
@@ -5631,3 +5851,123 @@ components:
       required: [amount]
       properties:
         amount: { type: number, minimum: 0.01 }
+    ApqpDeliverable:
+      type: object
+      required: [key, phase, kind, required, refType, refId, refUri]
+      properties:
+        key: { type: string, enum: [PROJECT_PLAN, DESIGN_GOALS, PRELIMINARY_BOM, DESIGN_REVIEW, DRAWINGS_SPECS, PROCESS_FLOW, PFMEA, CONTROL_PLAN, MSA_PLAN, CAPABILITY_STUDY, FAI, LESSONS_LEARNED, CUSTOMER_FEEDBACK] }
+        phase: { type: integer, minimum: 1, maximum: 5, description: '1 계획, 2 제품 설계, 3 공정 설계, 4 제품·공정 검증, 5 피드백·개선' }
+        kind: { type: string, enum: [SYSTEM, DOCUMENT], description: SYSTEM은 같은 제품의 ACTIVE PFMEA·ACTIVE 관리계획·APPROVED FAI로 서버가 판정 }
+        required: { type: boolean }
+        refType: { type: [string, 'null'], enum: [DOCUMENT, URL, null] }
+        refId: { type: [string, 'null'], format: uuid }
+        refUri: { type: [string, 'null'] }
+    ApqpProject:
+      type: object
+      required: [id, projectNo, title, productId, status, currentPhase, deliverables, gates, version, createdBy, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        projectNo: { type: string }
+        title: { type: string }
+        productId: { type: string, format: uuid }
+        status: { type: string, enum: [ACTIVE, COMPLETED, CANCELLED] }
+        currentPhase: { type: integer, minimum: 1, maximum: 5 }
+        deliverables: { type: array, items: { $ref: '#/components/schemas/ApqpDeliverable' } }
+        gates: { type: object, additionalProperties: { type: object, properties: { approvedBy: { type: string }, approvedAt: { type: string, format: date-time } } }, description: '단계 번호별 게이트 승인 기록' }
+        cancelReason: { type: [string, 'null'] }
+        version: { type: integer }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+    ApqpProjectView:
+      allOf:
+        - $ref: '#/components/schemas/ApqpProject'
+        - type: object
+          required: [systemOk, gateMissing]
+          properties:
+            systemOk: { type: object, additionalProperties: { type: boolean }, description: 'PFMEA·CONTROL_PLAN·FAI 충족 여부' }
+            gateMissing: { type: array, items: { type: string }, description: ACTIVE 프로젝트의 현재 단계 미충족 필수 산출물 키 }
+    CreateApqpProject:
+      type: object
+      required: [projectNo, title, productId]
+      properties:
+        projectNo: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' }
+        title: { type: string, maxLength: 300 }
+        productId: { type: string, format: uuid }
+    SetApqpDeliverable:
+      type: object
+      required: [key]
+      properties:
+        key: { type: string }
+        refType: { type: [string, 'null'], enum: [DOCUMENT, URL, null], description: 생략·null이면 증빙 해제 }
+        refId: { type: string, format: uuid, description: DOCUMENT일 때 관리 문서 ID }
+        refUri: { type: string, maxLength: 2000, description: URL일 때 http(s) 주소 }
+    PpapElement:
+      type: object
+      required: [no, requirement, notApplicable, note, refType, refId, refUri]
+      properties:
+        no: { type: integer, minimum: 1, maximum: 18, description: 'AIAG 18요소 번호(1 설계 기록 … 18 PSW)' }
+        requirement: { type: string, enum: [SUBMIT, RETAIN, OPTIONAL], description: 제출 레벨별 서버 고정 매트릭스 }
+        notApplicable: { type: boolean }
+        note: { type: [string, 'null'] }
+        refType: { type: [string, 'null'], enum: [SYSTEM, DOCUMENT, URL, null] }
+        refId: { type: [string, 'null'], format: uuid }
+        refUri: { type: [string, 'null'] }
+    PpapSubmission:
+      type: object
+      required: [id, ppapNo, productId, customerCode, level, elements, status, version, createdBy, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        ppapNo: { type: string }
+        productId: { type: string, format: uuid }
+        apqpProjectId: { type: [string, 'null'], format: uuid }
+        customerCode: { type: string }
+        level: { type: integer, minimum: 1, maximum: 5 }
+        elements: { type: array, items: { $ref: '#/components/schemas/PpapElement' } }
+        status: { type: string, enum: [DRAFT, SUBMITTED, APPROVED, REJECTED] }
+        submittedBy: { type: [string, 'null'] }
+        submittedAt: { type: [string, 'null'], format: date-time }
+        customerDocumentNo: { type: [string, 'null'] }
+        decidedBy: { type: [string, 'null'] }
+        decidedAt: { type: [string, 'null'], format: date-time }
+        customerNote: { type: [string, 'null'] }
+        version: { type: integer }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+    CreatePpapSubmission:
+      type: object
+      required: [ppapNo, productId, customerCode, level]
+      properties:
+        ppapNo: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' }
+        productId: { type: string, format: uuid }
+        apqpProjectId: { type: string, format: uuid }
+        customerCode: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' }
+        level: { type: integer, minimum: 1, maximum: 5 }
+    UpdatePpapSubmission:
+      type: object
+      description: level 또는 elements 중 하나 이상 필요(422)
+      properties:
+        level: { type: integer, minimum: 1, maximum: 5 }
+        elements:
+          type: array
+          minItems: 1
+          maxItems: 18
+          items:
+            type: object
+            required: [no]
+            properties:
+              no: { type: integer, minimum: 1, maximum: 18 }
+              notApplicable: { type: boolean }
+              note: { type: string, maxLength: 1000 }
+              refType: { type: [string, 'null'], enum: [SYSTEM, DOCUMENT, URL, null] }
+              refId: { type: string, format: uuid }
+              refUri: { type: string, maxLength: 2000 }
+    SubmitPpap:
+      type: object
+      properties:
+        customerDocumentNo: { type: string, maxLength: 128 }
+    PpapDecision:
+      type: object
+      required: [decision]
+      properties:
+        decision: { type: string, enum: [APPROVED, REJECTED] }
+        customerNote: { type: string, maxLength: 2000, description: 반려 시 필수 }
