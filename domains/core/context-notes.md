@@ -371,12 +371,13 @@
 - 재발 확인(미수정, 별도). reference E2E 첫 단계 500은 API 재기동 직후 `GET supplier-scorecard`의 Prisma 풀 대기 초과(`Timed out fetching a new connection`, pool timeout 10s)로 2회 재현. 병렬 쿼리 + 로컬 내장 PG 콜드스타트 의심. O3 관측/O1 하드닝에서 pool_timeout·쿼리 직렬화 검토.
 - 주의. Windows venv `python.exe`는 런처라 실제 서버가 자식 프로세스 → 시험 종료 시 `taskkill /T`.
 
-## 2026-12-09 인계 (●○○ 전부 완료 — AI 지원 DEC-047 → 다음 ●●○ grill-me)
+## 2026-12-09 인계 (●●○ 협력사 DEC-049 1단계 완료 → 2단계 인증서 만료)
 1. 완료
 - P1~P13, O1~O3, 변경관리(DEC-044), COPQ(DEC-045), APQP·PPAP·AS9102(DEC-046), AI 지원(DEC-047). API origin/mkharry `888276e`(정책·mock·스키마 `4_assistant_ai` 개발 DB `qms`·`qms_o2` 적용 / 서비스·컨트롤러 / E2E 3커밋). 단위 146/146, E2E assistant-ai 10·p9 8. 계약 0.21.0-ai(191 Operation). Web 로컬 `e2dbb21`(총 로컬 웹 28커밋, H-10 갱신·번들 재생성): AI-assistant 질의·초안·해석 탭, 복사·사용 표시 분리(클립보드 차단 환경 대비). 4070을 임시 mock으로 띄워 브라우저 확인 후 원복.
 - AI 저장 형식: AssistantExchange.kind(QA|초안 kind|해석 kind), usedAt. NCR_CODE는 citations에 추천 코드, 해석은 droppedCitations에 unverifiedNumbers.
+- 협력사 1단계(DEC-049-1): API origin/mkharry `18eb0b0`(src/supplier·`5_supplier` 적용·lot 게이트 supplierStatusAcknowledged), 계약 0.22.0-supplier(198 ops), Web 로컬 29커밋(/suppliers). DEC-048·049 합의는 g2-web-approval.md.
 2. 남은 일(순서)
-1) ●●○ 10개(교육, 고객 불만, 협력사, 내부감사, 설비 보전, PFMEA, 신뢰성, 알림, BI, 연계). 각각 사용자 `/grill-me` 후 DEC-048~. 첫 항목 선택은 사용자.
+1) 협력사 2~8단계(인증서 만료 → 포털 기반 → SCAR 응답·업로드 → 평가표·공지 → 알림 → SQA → 협력사 PPAP 제출), 이어서 나머지 ●●○ 9개(각각 사용자 `/grill-me` 후 DEC-050~).
 2) O4 검증(docker 빌드·compose·migrate·실 pg_dump 복구 리허설), O5 전환. B-PC: H-10 번들 push, H-09·H-04·H-05·H-06.
 3. 결정 대기: AX-QMS mkharry→main PR(사용자), DEC-QP-003(R4), 진척 보고서 artifact 재게시 시점(로컬 v1.5, 변경관리·COPQ 미반영).
 4. 환경
