@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: AX-QMS Domain API G0 Baseline
-  version: 0.22.0-supplier
+  version: 0.23.0-supplier-cert
   description: 2026-07-18 사용자 승인 Contract-First G0 기준선(32 Operation)에 2026-10-12 DEC-QMS-WEB-008 추적 연결 3 Operation, DEC-QMS-WEB-009 문서관리 11 Operation을 추가했다. P6(DEC-QMS-WEB-030) 고객 불만·8D·SCAR·협력사 평가표 11 Operation. DEC-QMS-WEB-031 사용자명 디렉터리·고객·협력사 열람 범위, DEC-QMS-WEB-032 PLM 제품 마스터 연계 3 Operation. P7(DEC-QMS-WEB-033) 내부감사·지적·통합 조치 16 Operation. P8(DEC-QMS-WEB-034) PFMEA·관리계획·초도품 검사 21 Operation. P12(DEC-QMS-WEB-038) 신뢰성 시험 계획·결과·예정·고장 Pareto 11 Operation. P13(DEC-QMS-WEB-039) 교육 과정·이수 기록·내 현황·자격 매트릭스 8 Operation. O1(DEC-QMS-WEB-040) 하드닝 — Operation 추가 없음. 변경관리(DEC-QMS-WEB-044) 4M 변경 12 Operation. 품질비용(DEC-QMS-WEB-045) COPQ 14 Operation, 협력사 평가표에 귀책 COPQ·구상 필드. APQP·PPAP(DEC-QMS-WEB-046) APQP 프로젝트·게이트 6, PPAP 제출 6 Operation. AI 지원(DEC-QMS-WEB-047) 초안·해석·사용 표시 3 Operation, 질의 범위에 PFMEA·관리계획·FAI·APQP·PPAP·변경·COPQ 추가.
 servers:
   - url: /
@@ -3292,6 +3292,74 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Supplier' }
         default: { $ref: '#/components/responses/Problem' }
+  /api/v1/supplier-certificates:
+    get:
+      tags: [Supplier]
+      operationId: listSupplierCertificates
+      description: "READERS. 전 협력사 인증서 점검(만료일순, 최대 1000). state는 서버가 만료일로 계산(VALID, 90일 이내 EXPIRING, 지난 EXPIRED). 협력사 코드·이름·ASL 상태 포함."
+      parameters:
+        - { name: state, in: query, required: false, schema: { type: string, enum: [VALID, EXPIRING, EXPIRED] } }
+      responses:
+        '200':
+          description: 결과
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/SupplierCertificateOverview' } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/supplier-certificates/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    patch:
+      tags: [Supplier]
+      operationId: renewSupplierCertificate
+      description: "qms:engineer. 갱신: 만료일만 현재보다 늦출 수 있다(같거나 당기면 422). 낙관적 잠금(409), 감사 RENEW."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RenewSupplierCertificate' }
+      responses:
+        '200':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SupplierCertificate' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/suppliers/{id}/certificates:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Supplier]
+      operationId: listSupplierCertificatesOf
+      description: "READERS. 협력사 1곳의 인증서(만료일순). 타사 협력사는 404."
+      responses:
+        '200':
+          description: 결과
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/SupplierCertificate' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Supplier]
+      operationId: createSupplierCertificate
+      description: "qms:engineer. 인증서 등록(ISO9001·IATF16949·ISO14001·ISO45001·OTHER). 같은 협력사·표준·번호 중복 409, 만료일이 발급일 이후가 아니거나 없는 날짜면 422. ASL 연동: 만료된 인증서가 있는 협력사의 승인(APPROVED) 요청은 422."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateSupplierCertificate' }
+      responses:
+        '201':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SupplierCertificate' }
+        default: { $ref: '#/components/responses/Problem' }
   /api/v1/copq/entries:
     get:
       tags: [Copq]
@@ -5591,6 +5659,45 @@ components:
         version: { type: integer }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
+    CreateSupplierCertificate:
+      type: object
+      required: [standard, certNo, issuer, issuedOn, expiresOn]
+      properties:
+        standard: { type: string, enum: [ISO9001, IATF16949, ISO14001, ISO45001, OTHER] }
+        certNo: { type: string, minLength: 1, maxLength: 100 }
+        issuer: { type: string, minLength: 1, maxLength: 200 }
+        issuedOn: { type: string, format: date }
+        expiresOn: { type: string, format: date }
+    RenewSupplierCertificate:
+      type: object
+      required: [expiresOn]
+      properties:
+        expiresOn: { type: string, format: date }
+    SupplierCertificate:
+      type: object
+      required: [id, companyCode, supplierId, standard, certNo, issuer, issuedOn, expiresOn, state, createdBy, version, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        companyCode: { type: string }
+        supplierId: { type: string, format: uuid }
+        standard: { type: string, enum: [ISO9001, IATF16949, ISO14001, ISO45001, OTHER] }
+        certNo: { type: string }
+        issuer: { type: string }
+        issuedOn: { type: string, format: date-time }
+        expiresOn: { type: string, format: date-time }
+        state: { type: string, enum: [VALID, EXPIRING, EXPIRED], description: 서버가 만료일(UTC 날짜)로 계산 }
+        createdBy: { type: string }
+        version: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    SupplierCertificateOverview:
+      allOf:
+        - $ref: '#/components/schemas/SupplierCertificate'
+        - type: object
+          properties:
+            supplierCode: { type: [string, 'null'] }
+            supplierName: { type: [string, 'null'] }
+            supplierStatus: { type: [string, 'null'] }
     NotificationStatus:
       type: object
       required: [channels, events, digestHour]
