@@ -371,11 +371,15 @@
 - 재발 확인(미수정, 별도). reference E2E 첫 단계 500은 API 재기동 직후 `GET supplier-scorecard`의 Prisma 풀 대기 초과(`Timed out fetching a new connection`, pool timeout 10s)로 2회 재현. 병렬 쿼리 + 로컬 내장 PG 콜드스타트 의심. O3 관측/O1 하드닝에서 pool_timeout·쿼리 직렬화 검토.
 - 주의. Windows venv `python.exe`는 런처라 실제 서버가 자식 프로세스 → 시험 종료 시 `taskkill /T`.
 
-## 2026-12-09 인계 (APQP·PPAP·AS9102 완료 → AI 지원 착수)
+## 2026-12-09 인계 (APQP·PPAP·AS9102 완료 → AI 지원 구현 중)
 1. 완료
 - P1~P13, O1~O3, 변경관리(DEC-044), COPQ(DEC-045), APQP·PPAP·AS9102(DEC-046). API origin/mkharry `ab8a494`(모델·마이그레이션 `3_apqp_ppap` 개발 DB `qms`·`qms_o2` 적용, API, 테스트 3커밋). 단위 140/140, E2E apqp 9·p8 12·copq 9·change 8. 계약 0.20.0-apqp(188 Operation, AX-QMS `fd81b11`). Web 3커밋 로컬(끝 `1ac12f8`, 총 로컬 웹 27커밋, H-10 갱신·번들 재생성): /apqp(목록·등록), /apqp/[id](단계·산출물 증빙·게이트 승인·취소), /ppap(목록·등록), /ppap/[id](18요소·레벨·제출·고객 결정), FAI AS9102 인쇄 뷰, 메뉴. tsc 통과, 브라우저로 목록·상세·편집 모달·인쇄 뷰 확인.
 2. 남은 일(순서)
-1) ●○○ AI 지원: 사용자가 `/grill-me`로 범위 확정 → DEC-047 → 구현.
+1) ●○○ AI 지원 구현 중 — DEC-QMS-WEB-047 확정(g2-web-approval.md). AX-Platform `apps/qms/src/assistant` 변경은 전부 미커밋·미빌드.
+ - 완료: `assistant.policy.ts` — RECORD_TYPES 13종(+PFMEA·CONTROL_PLAN·FAI·APQP·PPAP·CHANGE·COPQ), `maskText`(URL·이메일·긴 숫자·지정 코드), `toExcerpt` 마스킹(r.mask), 인용 정규식 RECORD_TYPES 기반, DRAFT_KINDS·INSIGHT_KINDS·DRAFT_SCOPE, `buildDraftPrompt`·`parseCodeSuggestions`·`buildInsightPrompt`·`unverifiedNumbers`. tsc 미실행.
+ - 다시 작성(적용 안 됨): `assistant.provider.ts` MockProvider — `<task:KIND>` 분기, 프롬프트에 `__FAIL__`이면 throw, NCR_CODE는 `<catalog>` 첫 코드 + 카탈로그 밖 코드, 해석은 facts 첫 숫자 + 987654. `assistant.dto.ts` — DraftDto(kind, situation 5~2000), InsightDto(kind, specificationCode, characteristicCode, from, to).
+ - 남음: 서비스 `draft`·`insight`·`markUsed`(collect에 scope 인자, 신규 유형은 열람 역할만, 불만·변경의 고객·협력사 코드 mask) → 컨트롤러 `POST assistant/drafts`·`assistant/insights`·`assistant/conversations/:id/use` → 스키마 AssistantExchange.kind(기본 QA)·usedAt + 마이그레이션 `4_assistant_ai` → 단위 → E2E(mock 4071: 권한 밖 기록 미포함, 없는 인용·카탈로그 밖 코드 제거, 마스킹, `__FAIL__` 502 뒤 수기 NCR 정상, 사용 감사로그, 해석 unverifiedNumbers에 987654) → 계약 0.21.0 → Web(AI-assistant 화면 초안·해석 탭, 복사 후 `사용` 호출) → 체크리스트·인계.
+ - 해석 사실 수집: SPC는 SpcService.variableChart + spcSignal 최근 20건, COPQ는 CopqService.summary(열람 역할만), 브리핑은 NCR 상태별·24시간 신규·기한 초과 조치·CAPA·열린 SPC 신호·열린 불만 건수(사람 ID 제외).
 2) ●●○ 10개(교육, 고객 불만, 협력사, 내부감사, 설비 보전, PFMEA, 신뢰성, 알림, BI, 연계). 각 grill-me 후 DEC-048~.
 3) O4 검증(docker 빌드·compose·migrate·실 pg_dump 복구 리허설), O5 전환. B-PC: H-10 번들 push, H-09·H-04·H-05·H-06.
 3. 결정 대기: AX-QMS mkharry→main PR(사용자), DEC-QP-003(R4), 진척 보고서 artifact 재게시 시점(로컬 v1.5, 변경관리·COPQ 미반영).
@@ -387,3 +391,4 @@
 - COPQ 월 마감은 해제 불가 → E2E는 과거 임의 월(1000~1999년) 사용. 마감 월 기록의 역분개는 현재 월에 쌓인다(개발 DB 2026-12에 E2E 역분개 잔존).
 - openapi 추가 시 description은 JSON 문자열로 넣는다(`: ` 포함 평문은 YAML 오류). js-yaml은 `AX-Platform/platform/node_modules/.pnpm/js-yaml@4.3.0/node_modules/js-yaml`.
 - Windows curl 본문 한글 깨짐 → node. bash heredoc에 복잡한 Python 금지 → 스크래치 파일로. `.env*` 읽지 않는다.
+- `/tmp`는 Windows python에서 안 보인다 → 스크래치패드 경로(`cygpath -m`) 사용. Python 문자열 안에 넣은 정규식 백슬래시가 깨지므로 TS 편집은 Edit 도구로. stdin 없는 `cat > 파일`은 멈춘다. migrate deploy용 DB URL은 `sed -n "s/.*DATABASE_URL='\([^']*\)'.*/\1/p"`로 읽고 `55432/qms?`만 치환(출력 금지).
