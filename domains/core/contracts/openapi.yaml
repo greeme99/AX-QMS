@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: AX-QMS Domain API G0 Baseline
-  version: 0.24.0-portal
+  version: 0.25.0-portal-scar
   description: 2026-07-18 사용자 승인 Contract-First G0 기준선(32 Operation)에 2026-10-12 DEC-QMS-WEB-008 추적 연결 3 Operation, DEC-QMS-WEB-009 문서관리 11 Operation을 추가했다. P6(DEC-QMS-WEB-030) 고객 불만·8D·SCAR·협력사 평가표 11 Operation. DEC-QMS-WEB-031 사용자명 디렉터리·고객·협력사 열람 범위, DEC-QMS-WEB-032 PLM 제품 마스터 연계 3 Operation. P7(DEC-QMS-WEB-033) 내부감사·지적·통합 조치 16 Operation. P8(DEC-QMS-WEB-034) PFMEA·관리계획·초도품 검사 21 Operation. P12(DEC-QMS-WEB-038) 신뢰성 시험 계획·결과·예정·고장 Pareto 11 Operation. P13(DEC-QMS-WEB-039) 교육 과정·이수 기록·내 현황·자격 매트릭스 8 Operation. O1(DEC-QMS-WEB-040) 하드닝 — Operation 추가 없음. 변경관리(DEC-QMS-WEB-044) 4M 변경 12 Operation. 품질비용(DEC-QMS-WEB-045) COPQ 14 Operation, 협력사 평가표에 귀책 COPQ·구상 필드. APQP·PPAP(DEC-QMS-WEB-046) APQP 프로젝트·게이트 6, PPAP 제출 6 Operation. AI 지원(DEC-QMS-WEB-047) 초안·해석·사용 표시 3 Operation, 질의 범위에 PFMEA·관리계획·FAI·APQP·PPAP·변경·COPQ 추가.
 servers:
   - url: /
@@ -3390,6 +3390,140 @@ paths:
             application/json:
               schema: { type: array, items: { $ref: '#/components/schemas/PortalCertificate' } }
         default: { $ref: '#/components/responses/Problem' }
+  /api/v1/portal/scars:
+    get:
+      tags: [Portal]
+      operationId: listPortalScars
+      description: "협력사 포털(DEC-QMS-WEB-049-4). 자기 협력사 SCAR 목록(최신순 200건). 허용 목록 필드만 반환: 발행자·검토자·사내 연결(NCR·불만)·응답 입력자 ID는 숨긴다. 포털 realm(ax-partners) 토큰만 허용하며 내부 realm 토큰은 401. 협력사 코드는 토큰의 supplier_code 클레임에서만 얻고, 타사 SCAR는 404(존재 여부 비노출), 해지 협력사 403."
+      security:
+        - partnerOidc: []
+      responses:
+        '200':
+          description: 결과
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/PortalScar' } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/portal/scars/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Portal]
+      operationId: getPortalScar
+      description: "협력사 포털(DEC-QMS-WEB-049-4). 자기 SCAR 상세. 반려 사유(comment)는 재응답을 위해 보여준다. 포털 realm(ax-partners) 토큰만 허용하며 내부 realm 토큰은 401. 협력사 코드는 토큰의 supplier_code 클레임에서만 얻고, 타사 SCAR는 404(존재 여부 비노출), 해지 협력사 403."
+      security:
+        - partnerOidc: []
+      responses:
+        '200':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalScar' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/portal/scars/{id}/response:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Portal]
+      operationId: respondPortalScar
+      description: "협력사 포털(DEC-QMS-WEB-049-4). 협력사가 자기 SCAR에 직접 응답한다(응답 channel=PORTAL). ISSUED에서만(그 외 409), RESPONDED로 전이, 낙관적 잠금(If-Match-Version 불일치 409). 반려 후 재응답 가능. 포털 realm(ax-partners) 토큰만 허용하며 내부 realm 토큰은 401. 협력사 코드는 토큰의 supplier_code 클레임에서만 얻고, 타사 SCAR는 404(존재 여부 비노출), 해지 협력사 403. 멱등 키 범위에 협력사 코드가 포함되어 타사가 같은 키를 재생할 수 없다."
+      security:
+        - partnerOidc: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ScarResponseInput' }
+      responses:
+        '201':
+          description: 갱신된 SCAR(포털 보기)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalScar' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/portal/scars/{id}/attachments:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Portal]
+      operationId: listPortalScarAttachments
+      description: "협력사 포털(DEC-QMS-WEB-049-4). 자기 SCAR에 올린 증빙 목록(허용 목록 필드만). 협력사는 내려받을 수 없다. 포털 realm(ax-partners) 토큰만 허용하며 내부 realm 토큰은 401. 협력사 코드는 토큰의 supplier_code 클레임에서만 얻고, 타사 SCAR는 404(존재 여부 비노출), 해지 협력사 403."
+      security:
+        - partnerOidc: []
+      responses:
+        '200':
+          description: 결과
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/PortalScarAttachment' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Portal]
+      operationId: uploadPortalScarAttachment
+      description: "협력사 포털(DEC-QMS-WEB-049-4). 증빙 파일 업로드(multipart 필드 file, 선택 note). 허용 확장자 pdf·png·jpg·jpeg·xlsx, 10MB 이하(초과 413), SCAR당 20개(초과 422), 확장자·파일 시그니처 일치(불일치·빈 파일·허용 외 형식 422). SHA-256 내용 주소 저장이라 같은 내용 재업로드는 기존 첨부를 돌려준다. SCAR가 ISSUED일 때만(그 외 409). 업로드는 내용 해시로 멱등이므로 Idempotency-Key 재생 대상이 아니다(같은 키로 다른 파일도 각각 처리). 포털 realm(ax-partners) 토큰만 허용하며 내부 realm 토큰은 401. 협력사 코드는 토큰의 supplier_code 클레임에서만 얻고, 타사 SCAR는 404(존재 여부 비노출), 해지 협력사 403."
+      security:
+        - partnerOidc: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+                note: { type: string, maxLength: 500 }
+      responses:
+        '201':
+          description: 저장된 첨부(허용 목록 필드)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalScarAttachment' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/scars/{id}/attachments:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Portal]
+      operationId: listScarAttachments
+      description: "SCAR 증빙 목록(사내, qms:engineer·inspector·reviewer·approver, viewer 403). 업로드한 협력사 사용자 ID·이름 포함. 포털 토큰은 401."
+      responses:
+        '200':
+          description: 결과
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/ScarAttachment' } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/scar-attachments/{id}/file:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [SupplierQuality]
+      operationId: downloadScarAttachment
+      description: "협력사 증빙 내려받기(사내 전용: qms:engineer·inspector·reviewer·approver). 저장된 SHA-256과 대조해 불일치면 409(위변조·손상). 매 다운로드 감사(DOWNLOAD). 협력사(포털)는 내려받을 수 없다."
+      responses:
+        '200':
+          description: 증빙 파일
+          headers:
+            X-Content-SHA256: { schema: { type: string } }
+            X-Content-Type-Options: { schema: { type: string, const: nosniff } }
+            Content-Security-Policy: { schema: { type: string, const: "default-src 'none'; sandbox" } }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        default: { $ref: '#/components/responses/Problem' }
+
   /api/v1/copq/entries:
     get:
       tags: [Copq]
@@ -5295,7 +5429,8 @@ components:
               correctiveAction: { type: string }
               preventiveAction: { type: string }
               respondedAt: { type: string, format: date-time }
-              enteredBy: { type: string, description: 대리 입력한 사내 엔지니어 }
+              enteredBy: { type: string, description: 대리 입력한 사내 엔지니어 또는 협력사 포털 사용자 }
+              channel: { type: string, enum: [PORTAL], description: 협력사 포털 직접 입력이면 PORTAL }
         reviews:
           type: array
           items:
@@ -5750,6 +5885,59 @@ components:
         issuedOn: { type: string, format: date-time }
         expiresOn: { type: string, format: date-time }
         state: { type: string, enum: [VALID, EXPIRING, EXPIRED] }
+    PortalScar:
+      type: object
+      required: [id, scarNo, title, description, dueAt, status, version, overdue, responses, reviews]
+      properties:
+        id: { type: string, format: uuid }
+        scarNo: { type: string }
+        title: { type: string }
+        description: { type: string }
+        dueAt: { type: string, format: date-time }
+        status: { type: string, enum: [ISSUED, RESPONDED, CLOSED] }
+        version: { type: integer }
+        overdue: { type: boolean }
+        responses:
+          type: array
+          items:
+            type: object
+            required: [containment, rootCause, correctiveAction, respondedAt]
+            properties:
+              containment: { type: string }
+              rootCause: { type: string }
+              correctiveAction: { type: string }
+              preventiveAction: { type: string }
+              respondedAt: { type: string, format: date-time }
+              channel: { type: string, enum: [PORTAL], description: 협력사 직접 입력이면 PORTAL, 사내 대리 입력이면 없음 }
+        reviews:
+          type: array
+          items:
+            type: object
+            required: [result, comment, reviewedAt]
+            properties:
+              result: { type: string, enum: [ACCEPTED, REJECTED] }
+              comment: { type: [string, 'null'], description: 반려 사유 }
+              reviewedAt: { type: string, format: date-time }
+    PortalScarAttachment:
+      type: object
+      required: [id, fileName, fileMime, fileSize, fileSha256, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        fileName: { type: string }
+        fileMime: { type: string }
+        fileSize: { type: integer }
+        fileSha256: { type: string }
+        note: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }
+    ScarAttachment:
+      allOf:
+        - $ref: '#/components/schemas/PortalScarAttachment'
+        - type: object
+          required: [scarId, uploadedBy]
+          properties:
+            scarId: { type: string, format: uuid }
+            uploadedBy: { type: string, description: 협력사 포털 사용자 ID }
+            uploadedByName: { type: [string, 'null'] }
     NotificationStatus:
       type: object
       required: [channels, events, digestHour]
