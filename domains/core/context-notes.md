@@ -371,16 +371,16 @@
 - 재발 확인(미수정, 별도). reference E2E 첫 단계 500은 API 재기동 직후 `GET supplier-scorecard`의 Prisma 풀 대기 초과(`Timed out fetching a new connection`, pool timeout 10s)로 2회 재현. 병렬 쿼리 + 로컬 내장 PG 콜드스타트 의심. O3 관측/O1 하드닝에서 pool_timeout·쿼리 직렬화 검토.
 - 주의. Windows venv `python.exe`는 런처라 실제 서버가 자식 프로세스 → 시험 종료 시 `taskkill /T`.
 
-## 2026-12-09 인계 (COPQ 완료 → APQP·PPAP 범위 확정, 구현 착수)
+## 2026-12-09 인계 (APQP·PPAP·AS9102 완료 → AI 지원 착수)
 1. 완료
-- P1~P13, O1~O3, 변경관리(DEC-044), 품질비용 COPQ(DEC-045; Web 24커밋 로컬, 끝 `5ca4c66`, H-10 갱신·push 완료). API origin/mkharry `c98a582`(COPQ 4커밋 `102c5d1`~, 마이그레이션 `2_copq` 개발 DB `qms`·`qms_o2` 적용, qms_bi `v_copq` 적용), 단위 133/133, E2E copq 9·p11 9·p6 10·change 8. 계약 0.19.0-copq(176 Operation, AX-QMS `e96da6e`). Web COPQ 화면·평가표 열 완료.
+- P1~P13, O1~O3, 변경관리(DEC-044), COPQ(DEC-045), APQP·PPAP·AS9102(DEC-046). API origin/mkharry `ab8a494`(모델·마이그레이션 `3_apqp_ppap` 개발 DB `qms`·`qms_o2` 적용, API, 테스트 3커밋). 단위 140/140, E2E apqp 9·p8 12·copq 9·change 8. 계약 0.20.0-apqp(188 Operation, AX-QMS `fd81b11`). Web 3커밋 로컬(끝 `1ac12f8`, 총 로컬 웹 27커밋, H-10 갱신·번들 재생성): /apqp(목록·등록), /apqp/[id](단계·산출물 증빙·게이트 승인·취소), /ppap(목록·등록), /ppap/[id](18요소·레벨·제출·고객 결정), FAI AS9102 인쇄 뷰, 메뉴. tsc 통과, 브라우저로 목록·상세·편집 모달·인쇄 뷰 확인.
 2. 남은 일(순서)
-1) APQP·PPAP·AS9102 구현(DEC-QMS-WEB-046 확정, AX-QMS `cb69de9`): 모델 `3_apqp_ppap` → API(프로젝트·5단계 게이트·PPAP 18요소/레벨 1~5 고정 매트릭스·제출 수동 기록) → 단위·E2E → 계약 0.20.0 → Web(+FAI AS9102 인쇄) → 체크리스트. 완료 조건: 필수 산출물 미충족 게이트 422·작성자≠승인자·레벨별 필수 요소 미충족 제출 422를 E2E로 확인.
-2) ●○○: AI 지원(APQP 다음) → ●●○ 10개(교육, 고객 불만, 협력사, 내부감사, 설비 보전, PFMEA, 신뢰성, 알림, BI, 연계). 각 grill-me 후 DEC-046~.
+1) ●○○ AI 지원: 사용자가 `/grill-me`로 범위 확정 → DEC-047 → 구현.
+2) ●●○ 10개(교육, 고객 불만, 협력사, 내부감사, 설비 보전, PFMEA, 신뢰성, 알림, BI, 연계). 각 grill-me 후 DEC-048~.
 3) O4 검증(docker 빌드·compose·migrate·실 pg_dump 복구 리허설), O5 전환. B-PC: H-10 번들 push, H-09·H-04·H-05·H-06.
 3. 결정 대기: AX-QMS mkharry→main PR(사용자), DEC-QP-003(R4), 진척 보고서 artifact 재게시 시점(로컬 v1.5, 변경관리·COPQ 미반영).
 4. 환경
-- 백그라운드: PG 55432, Mock Keycloak 8081, Mock PLM 4041, mock-notify 4051, API 4070·4071(COPQ 빌드). 도구 원본 `%LOCALAPPDATA%\ax-qms-tools\`. API 종료는 `netstat -ano` 확인 후 taskkill(TaskStop만으론 node 잔존). qms-web preview 3004 → API 4070(PLM 미연계라 제품명 대신 ID 앞자리 표시). 비밀값은 노트에 쓰지 않는다.
+- 백그라운드: PG 55432, Mock Keycloak 8081, Mock PLM 4041, mock-notify 4051, API 4070·4071(APQP 빌드). 도구 원본 `%LOCALAPPDATA%\ax-qms-tools\`. API 종료는 `netstat -ano` 확인 후 taskkill(TaskStop만으론 node 잔존). qms-web preview 3004 → API 4070(PLM 미연계라 제품명 대신 ID 앞자리 표시). 비밀값은 노트에 쓰지 않는다.
 5. 주의
 - AX-Platform blobless → `git status`·`diff --stat` 금지. split-push(느림, 백그라운드)·web-commit 동시 실행 금지. A-PC에 docker·pg_dump 없음.
 - 마이그레이션 생성: `git show HEAD:platform/apps/qms/prisma/schema.prisma`를 임시 파일로 두고 `prisma migrate diff --from-schema-datamodel <옛> --to-schema-datamodel prisma/schema.prisma --script`. `prisma generate`는 API 중지 후(엔진 DLL 잠금). DB URL은 start-one.sh에서 읽되 출력하지 않는다(bash `${U/..}` 치환 금지 — `?`가 글롭, sed 사용).
