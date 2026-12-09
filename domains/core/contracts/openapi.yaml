@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: AX-QMS Domain API G0 Baseline
-  version: 0.18.0-chg
-  description: 2026-07-18 사용자 승인 Contract-First G0 기준선(32 Operation)에 2026-10-12 DEC-QMS-WEB-008 추적 연결 3 Operation, DEC-QMS-WEB-009 문서관리 11 Operation을 추가했다. P6(DEC-QMS-WEB-030) 고객 불만·8D·SCAR·협력사 평가표 11 Operation. DEC-QMS-WEB-031 사용자명 디렉터리·고객·협력사 열람 범위, DEC-QMS-WEB-032 PLM 제품 마스터 연계 3 Operation. P7(DEC-QMS-WEB-033) 내부감사·지적·통합 조치 16 Operation. P8(DEC-QMS-WEB-034) PFMEA·관리계획·초도품 검사 21 Operation. P12(DEC-QMS-WEB-038) 신뢰성 시험 계획·결과·예정·고장 Pareto 11 Operation. P13(DEC-QMS-WEB-039) 교육 과정·이수 기록·내 현황·자격 매트릭스 8 Operation. O1(DEC-QMS-WEB-040) 하드닝 — Operation 추가 없음. 변경관리(DEC-QMS-WEB-044) 4M 변경 12 Operation.
+  version: 0.25.0-portal-scar
+  description: 2026-07-18 사용자 승인 Contract-First G0 기준선(32 Operation)에 2026-10-12 DEC-QMS-WEB-008 추적 연결 3 Operation, DEC-QMS-WEB-009 문서관리 11 Operation을 추가했다. P6(DEC-QMS-WEB-030) 고객 불만·8D·SCAR·협력사 평가표 11 Operation. DEC-QMS-WEB-031 사용자명 디렉터리·고객·협력사 열람 범위, DEC-QMS-WEB-032 PLM 제품 마스터 연계 3 Operation. P7(DEC-QMS-WEB-033) 내부감사·지적·통합 조치 16 Operation. P8(DEC-QMS-WEB-034) PFMEA·관리계획·초도품 검사 21 Operation. P12(DEC-QMS-WEB-038) 신뢰성 시험 계획·결과·예정·고장 Pareto 11 Operation. P13(DEC-QMS-WEB-039) 교육 과정·이수 기록·내 현황·자격 매트릭스 8 Operation. O1(DEC-QMS-WEB-040) 하드닝 — Operation 추가 없음. 변경관리(DEC-QMS-WEB-044) 4M 변경 12 Operation. 품질비용(DEC-QMS-WEB-045) COPQ 14 Operation, 협력사 평가표에 귀책 COPQ·구상 필드. APQP·PPAP(DEC-QMS-WEB-046) APQP 프로젝트·게이트 6, PPAP 제출 6 Operation. AI 지원(DEC-QMS-WEB-047) 초안·해석·사용 표시 3 Operation, 질의 범위에 PFMEA·관리계획·FAI·APQP·PPAP·변경·COPQ 추가.
 servers:
   - url: /
 security:
@@ -30,6 +30,14 @@ tags:
     description: AI-assistant 기록 근거 질의응답·인용(P9, DEC-QMS-WEB-035, 구 Copilot). 쓰기 없음.
   - name: Notifications
     description: Slack·Telegram 알림 상태·발송 이력·재발송(P10, DEC-QMS-WEB-036). 채널·이벤트는 서버 환경변수로 고정.
+  - name: Supplier
+    description: 협력사 마스터·ASL 상태(DEC-QMS-WEB-049). 상태 변경은 요청→다른 승인자 결정, 이력 추가만, 보류·해지 협력사 수입검사 Lot은 명시 확인 필요.
+  - name: Portal
+    description: 외부 포털(DEC-QMS-WEB-048·049). 별도 Keycloak realm(ax-partners) 토큰과 supplier_code·customer_code 클레임으로만 접근, 타사 데이터는 404.
+  - name: Apqp
+    description: APQP 5단계 프로젝트 게이트·PPAP 18요소 제출(DEC-QMS-WEB-046). 고정 산출물·레벨 매트릭스, 시스템 기록 자동 연결, 고객 결정 수동 기록.
+  - name: Copq
+    description: 품질비용 COPQ(DEC-QMS-WEB-045). PAF 4분류·고정 비용 요소, 표준 단가 추정, 추가 전용 기록(역분개), 월 매출·마감(입력자≠마감자), 추이·Pareto, 협력사 구상 청구·회수.
   - name: Change
     description: 4M 변경관리(DEC-QMS-WEB-044). Man·Machine·Material·Method 변경 요청→영향 평가→승인(직무분리)→시행(고객 승인 증빙)→새 개정 연결→종결(초품 검증·강화 검사 기간), PLM ECR/ECO 조회 연결, 협력사 4M 대리 등록.
   - name: Reliability
@@ -2461,7 +2469,7 @@ paths:
     post:
       tags: [Assistant]
       operationId: askAssistant
-      description: 모든 QMS 역할. 서버가 질문 키워드(2자 이상 토큰, 최대 8개)로 호출자가 읽을 수 있는 NCR·CAPA·내부감사·지적·불만·조치를 같은 회사 안에서 합계 최대 20건 골라 허용 필드 발췌만 공급자에 보낸다(검사원은 감사·지적·불만 제외, 조치는 본인 담당만). 인용은 보낸 기록 ref만 인정하고 나머지는 답변에서 지우고 droppedCitations에 둔다. 근거 기록이 0건이면 공급자를 부르지 않고 안내 답변을 준다(latencyMs=0). 질문·답변·인용을 추가 전용으로 저장하고 platform audit를 남긴다. 미설정 503, 공급자 실패·타임아웃 502(상세 미노출).
+      description: 모든 QMS 역할. 서버가 질문 키워드(2자 이상 토큰, 최대 8개)로 호출자가 읽을 수 있는 NCR·CAPA·내부감사·지적·불만·조치·PFMEA·관리계획·FAI·APQP·PPAP·변경·COPQ를 같은 회사 안에서 합계 최대 20건 골라 허용 필드 발췌만 공급자에 보낸다(검사원은 NCR·CAPA·본인 담당 조치만. DEC-QMS-WEB-047 확대분은 열람 역할 전용). 불만·PPAP 고객 코드, 변경·COPQ 협력사 코드, URL·이메일·긴 숫자열은 마스킹한다. 인용은 보낸 기록 ref만 인정하고 나머지는 답변에서 지우고 droppedCitations에 둔다. 근거 기록이 0건이면 공급자를 부르지 않고 안내 답변을 준다(latencyMs=0). 질문·답변·인용을 추가 전용으로 저장하고 platform audit를 남긴다. 미설정 503, 공급자 실패·타임아웃 502(상세 미노출).
       requestBody:
         required: true
         content:
@@ -2494,10 +2502,59 @@ paths:
     get:
       tags: [Assistant]
       operationId: getAssistantConversation
-      description: 본인 질의 상세. 타인·타사는 404. 수정·삭제 API는 없다.
+      description: 본인 질의·초안·해석 상세. 타인·타사는 404. 수정·삭제 API는 없다(초안 사용 표시만 별도). NCR_CODE는 citations에 추천 코드(code·name·reason), 해석은 droppedCitations에 unverifiedNumbers를 저장한다.
       responses:
         '200':
           description: 저장된 질의
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssistantConversation' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/assistant/drafts:
+    post:
+      tags: [Assistant]
+      operationId: createAssistantDraft
+      description: "모든 QMS 역할(DEC-QMS-WEB-047). kind별 유사 사례 유형(NCR_CODE: NCR, CAPA_8D: NCR·CAPA·불만, COMPLAINT_REPLY: 불만·CAPA, FINDING_TEXT: 지적·감사, PFMEA_RISK: PFMEA·NCR)만 상황 설명 키워드로 호출자 열람 범위 안에서 최대 20건 골라 마스킹(URL·이메일·긴 숫자열·고객·협력사 코드) 발췌와 함께 보낸다. 사례가 0건이어도 상황 설명만으로 공급자를 부른다. NCR_CODE는 회사 활성 DEFECT 카탈로그를 함께 보내고 카탈로그 밖 코드는 버려 droppedCitations에 둔다(최대 3개, 카탈로그가 비면 422). 그 밖의 초안은 인용 검증. PFMEA_RISK는 S/O/D·AP 점수를 쓰지 않는다. 초안은 저장만 하고 QMS 기록에 쓰지 않는다(사람이 복사해 화면에 붙인다). 미설정 503, 공급자 실패 502."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AssistantDraftRequest' }
+      responses:
+        '201':
+          description: "초안"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssistantDraft' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/assistant/insights:
+    post:
+      tags: [Assistant]
+      operationId: createAssistantInsight
+      description: "DEC-QMS-WEB-047. 서버가 집계한 사실(facts)만 보내 해석을 받는다. SPC: 모든 QMS 역할, specificationCode·characteristicCode 필수(누락 422, 계량형 특성 없음 404) — 관리한계·공정능력·최근 점·최근 신호. COPQ: 열람 역할(검사원 403), from·to(YYYY-MM) — 월별 집계·불량 코드·협력사 Pareto(협력사 코드는 순위 라벨로 마스킹). BRIEFING: 열람 역할 — 상태별 건수·기한 지난 조치·미확인 SPC 신호. 답변 속 2자리 이상 숫자 중 facts에 없는 것은 unverifiedNumbers로 돌려준다(판정·승인 아님). 미설정 503, 공급자 실패 502."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AssistantInsightRequest' }
+      responses:
+        '201':
+          description: "해석"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssistantInsight' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/assistant/conversations/{id}/use:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Assistant]
+      operationId: markAssistantDraftUsed
+      description: "DEC-QMS-WEB-047. 본인 초안(kind가 초안 종류)을 화면에 옮겨 썼음을 표시한다(usedAt, platform audit USE_DRAFT). 이미 표시된 건은 그대로 돌려준다. 질의응답·해석 422, 타인·타사 404."
+      responses:
+        '201':
+          description: "표시된 대화"
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AssistantConversation' }
@@ -3082,11 +3139,832 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ChangeRequest' }
         default: { $ref: '#/components/responses/Problem' }
+  /api/v1/copq/rates:
+    get:
+      tags: [Copq]
+      operationId: listCopqRates
+      description: "READERS. 표준 단가 목록(scope별 발효일 내림차순, 최대 500)."
+      parameters:
+        - { name: kind, in: query, required: false, schema: { type: string, enum: [PRODUCT_UNIT, LABOR_HOUR] } }
+        - { name: productId, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: 결과
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/CopqRate' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Copq]
+      operationId: createCopqRate
+      description: "qms:engineer. 추가 전용. PRODUCT_UNIT은 productId 필수(PLM 제품 확인), LABOR_HOUR는 productId 불가(422). 같은 scope·발효일 중복 409."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateCopqRate' }
+      responses:
+        '201':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CopqRate' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/suppliers:
+    get:
+      tags: [Supplier]
+      operationId: listSuppliers
+      description: "READERS. 협력사 마스터 목록(코드순, 최대 500). q는 코드·이름 부분 일치."
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [CANDIDATE, APPROVED, CONDITIONAL, HOLD, TERMINATED] } }
+        - { name: q, in: query, required: false, schema: { type: string, maxLength: 64 } }
+      responses:
+        '200':
+          description: "결과"
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Supplier' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Supplier]
+      operationId: createSupplier
+      description: "qms:engineer. 후보(CANDIDATE) 상태로 등록(DEC-QMS-WEB-049). 같은 회사 코드 중복 409."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateSupplier' }
+      responses:
+        '201':
+          description: "결과"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Supplier' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/suppliers/unregistered-codes:
+    get:
+      tags: [Supplier]
+      operationId: listUnregisteredSupplierCodes
+      description: "engineer·reviewer·approver·viewer. SCAR·수입검사 Lot·COPQ·변경에 쓰였지만 마스터에 없는 협력사 코드(대소문자 무시). 기존 문자열 코드는 그대로 두고 등록을 유도한다."
+      responses:
+        '200':
+          description: "결과"
+          content:
+            application/json:
+              schema: { type: object, required: [codes], properties: { codes: { type: array, items: { type: string } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/suppliers/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Supplier]
+      operationId: getSupplier
+      description: "READERS. 협력사 1건(상태 이력·대기 요청 포함). 타사는 404."
+      responses:
+        '200':
+          description: "결과"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Supplier' }
+        default: { $ref: '#/components/responses/Problem' }
+    patch:
+      tags: [Supplier]
+      operationId: updateSupplier
+      description: "qms:engineer. 이름·담당 이메일 수정(둘 다 비면 422). 낙관적 잠금(409)."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateSupplier' }
+      responses:
+        '200':
+          description: "결과"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Supplier' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/suppliers/{id}/status-requests:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Supplier]
+      operationId: requestSupplierStatus
+      description: "qms:engineer. ASL 상태 변경 요청. 진행 중 요청이 있으면 409, 같은 상태·CANDIDATE로 되돌림 422. 승인 전에는 상태가 바뀌지 않는다."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SupplierStatusRequest' }
+      responses:
+        '201':
+          description: "결과"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Supplier' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/suppliers/{id}/status-requests/decision:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Supplier]
+      operationId: decideSupplierStatus
+      description: "qms:approver. 요청자와 다른 사용자만 결정(본인 403, 대기 요청 없음 409). 반려는 note 필수(422). 승인하면 상태가 바뀌고 이력이 추가만 된다. HOLD·TERMINATED 협력사의 수입검사 Lot 생성은 supplierStatusAcknowledged=true가 없으면 422."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SupplierStatusDecision' }
+      responses:
+        '201':
+          description: "결과"
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Supplier' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/supplier-certificates:
+    get:
+      tags: [Supplier]
+      operationId: listSupplierCertificates
+      description: "READERS. 전 협력사 인증서 점검(만료일순, 최대 1000). state는 서버가 만료일로 계산(VALID, 90일 이내 EXPIRING, 지난 EXPIRED). 협력사 코드·이름·ASL 상태 포함."
+      parameters:
+        - { name: state, in: query, required: false, schema: { type: string, enum: [VALID, EXPIRING, EXPIRED] } }
+      responses:
+        '200':
+          description: 결과
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/SupplierCertificateOverview' } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/supplier-certificates/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    patch:
+      tags: [Supplier]
+      operationId: renewSupplierCertificate
+      description: "qms:engineer. 갱신: 만료일만 현재보다 늦출 수 있다(같거나 당기면 422). 낙관적 잠금(409), 감사 RENEW."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RenewSupplierCertificate' }
+      responses:
+        '200':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SupplierCertificate' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/suppliers/{id}/certificates:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Supplier]
+      operationId: listSupplierCertificatesOf
+      description: "READERS. 협력사 1곳의 인증서(만료일순). 타사 협력사는 404."
+      responses:
+        '200':
+          description: 결과
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/SupplierCertificate' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Supplier]
+      operationId: createSupplierCertificate
+      description: "qms:engineer. 인증서 등록(ISO9001·IATF16949·ISO14001·ISO45001·OTHER). 같은 협력사·표준·번호 중복 409, 만료일이 발급일 이후가 아니거나 없는 날짜면 422. ASL 연동: 만료된 인증서가 있는 협력사의 승인(APPROVED) 요청은 422."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateSupplierCertificate' }
+      responses:
+        '201':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SupplierCertificate' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/portal/supplier:
+    get:
+      tags: [Portal]
+      operationId: getPortalSupplier
+      description: "협력사 포털(DEC-QMS-WEB-049-3). 자기 협력사의 코드·이름·ASL 상태·담당 이메일만 반환하고 이력·대기 요청 등 내부 메모는 숨긴다. 포털 realm(ax-partners) 토큰만 허용하며 내부 realm 토큰은 401(반대도 같다). 협력사 코드는 요청 값이 아니라 토큰의 supplier_code 클레임에서만 얻는다. 마스터에 없는 코드 또는 타사 회사는 404, 해지(TERMINATED) 협력사는 403, 클레임 없음·형식 오류·고객 전용 토큰은 403, 포털 미구성 서버는 503."
+      security:
+        - partnerOidc: []
+      responses:
+        '200':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalSupplier' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/portal/certificates:
+    get:
+      tags: [Portal]
+      operationId: listPortalCertificates
+      description: "협력사 포털(DEC-QMS-WEB-049-3). 자기 협력사의 인증서와 서버 계산 만료 상태. 포털 realm(ax-partners) 토큰만 허용하며 내부 realm 토큰은 401(반대도 같다). 협력사 코드는 요청 값이 아니라 토큰의 supplier_code 클레임에서만 얻는다. 마스터에 없는 코드 또는 타사 회사는 404, 해지(TERMINATED) 협력사는 403, 클레임 없음·형식 오류·고객 전용 토큰은 403, 포털 미구성 서버는 503."
+      security:
+        - partnerOidc: []
+      responses:
+        '200':
+          description: 결과
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/PortalCertificate' } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/portal/scars:
+    get:
+      tags: [Portal]
+      operationId: listPortalScars
+      description: "협력사 포털(DEC-QMS-WEB-049-4). 자기 협력사 SCAR 목록(최신순 200건). 허용 목록 필드만 반환: 발행자·검토자·사내 연결(NCR·불만)·응답 입력자 ID는 숨긴다. 포털 realm(ax-partners) 토큰만 허용하며 내부 realm 토큰은 401. 협력사 코드는 토큰의 supplier_code 클레임에서만 얻고, 타사 SCAR는 404(존재 여부 비노출), 해지 협력사 403."
+      security:
+        - partnerOidc: []
+      responses:
+        '200':
+          description: 결과
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/PortalScar' } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/portal/scars/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Portal]
+      operationId: getPortalScar
+      description: "협력사 포털(DEC-QMS-WEB-049-4). 자기 SCAR 상세. 반려 사유(comment)는 재응답을 위해 보여준다. 포털 realm(ax-partners) 토큰만 허용하며 내부 realm 토큰은 401. 협력사 코드는 토큰의 supplier_code 클레임에서만 얻고, 타사 SCAR는 404(존재 여부 비노출), 해지 협력사 403."
+      security:
+        - partnerOidc: []
+      responses:
+        '200':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalScar' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/portal/scars/{id}/response:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Portal]
+      operationId: respondPortalScar
+      description: "협력사 포털(DEC-QMS-WEB-049-4). 협력사가 자기 SCAR에 직접 응답한다(응답 channel=PORTAL). ISSUED에서만(그 외 409), RESPONDED로 전이, 낙관적 잠금(If-Match-Version 불일치 409). 반려 후 재응답 가능. 포털 realm(ax-partners) 토큰만 허용하며 내부 realm 토큰은 401. 협력사 코드는 토큰의 supplier_code 클레임에서만 얻고, 타사 SCAR는 404(존재 여부 비노출), 해지 협력사 403. 멱등 키 범위에 협력사 코드가 포함되어 타사가 같은 키를 재생할 수 없다."
+      security:
+        - partnerOidc: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ScarResponseInput' }
+      responses:
+        '201':
+          description: 갱신된 SCAR(포털 보기)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalScar' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/portal/scars/{id}/attachments:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Portal]
+      operationId: listPortalScarAttachments
+      description: "협력사 포털(DEC-QMS-WEB-049-4). 자기 SCAR에 올린 증빙 목록(허용 목록 필드만). 협력사는 내려받을 수 없다. 포털 realm(ax-partners) 토큰만 허용하며 내부 realm 토큰은 401. 협력사 코드는 토큰의 supplier_code 클레임에서만 얻고, 타사 SCAR는 404(존재 여부 비노출), 해지 협력사 403."
+      security:
+        - partnerOidc: []
+      responses:
+        '200':
+          description: 결과
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/PortalScarAttachment' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Portal]
+      operationId: uploadPortalScarAttachment
+      description: "협력사 포털(DEC-QMS-WEB-049-4). 증빙 파일 업로드(multipart 필드 file, 선택 note). 허용 확장자 pdf·png·jpg·jpeg·xlsx, 10MB 이하(초과 413), SCAR당 20개(초과 422), 확장자·파일 시그니처 일치(불일치·빈 파일·허용 외 형식 422). SHA-256 내용 주소 저장이라 같은 내용 재업로드는 기존 첨부를 돌려준다. SCAR가 ISSUED일 때만(그 외 409). 업로드는 내용 해시로 멱등이므로 Idempotency-Key 재생 대상이 아니다(같은 키로 다른 파일도 각각 처리). 포털 realm(ax-partners) 토큰만 허용하며 내부 realm 토큰은 401. 협력사 코드는 토큰의 supplier_code 클레임에서만 얻고, 타사 SCAR는 404(존재 여부 비노출), 해지 협력사 403."
+      security:
+        - partnerOidc: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+                note: { type: string, maxLength: 500 }
+      responses:
+        '201':
+          description: 저장된 첨부(허용 목록 필드)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalScarAttachment' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/scars/{id}/attachments:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Portal]
+      operationId: listScarAttachments
+      description: "SCAR 증빙 목록(사내, qms:engineer·inspector·reviewer·approver, viewer 403). 업로드한 협력사 사용자 ID·이름 포함. 포털 토큰은 401."
+      responses:
+        '200':
+          description: 결과
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/ScarAttachment' } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/scar-attachments/{id}/file:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [SupplierQuality]
+      operationId: downloadScarAttachment
+      description: "협력사 증빙 내려받기(사내 전용: qms:engineer·inspector·reviewer·approver). 저장된 SHA-256과 대조해 불일치면 409(위변조·손상). 매 다운로드 감사(DOWNLOAD). 협력사(포털)는 내려받을 수 없다."
+      responses:
+        '200':
+          description: 증빙 파일
+          headers:
+            X-Content-SHA256: { schema: { type: string } }
+            X-Content-Type-Options: { schema: { type: string, const: nosniff } }
+            Content-Security-Policy: { schema: { type: string, const: "default-src 'none'; sandbox" } }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/copq/entries:
+    get:
+      tags: [Copq]
+      operationId: listCopqEntries
+      description: "READERS. 비용 기록 목록(최신순, 최대 500)."
+      parameters:
+        - { name: period, in: query, required: false, schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' } }
+        - { name: sourceType, in: query, required: false, schema: { type: string, enum: [NCR, COMPLAINT, SCAR, INSPECTION_LOT, NONE] } }
+        - { name: sourceId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: supplierCode, in: query, required: false, schema: { type: string } }
+      responses:
+        '200':
+          description: 결과
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/CopqEntry' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Copq]
+      operationId: createCopqEntry
+      description: "qms:engineer. 추가 전용. category는 element로 서버가 정한다. MANUAL은 amount 필수, STANDARD_RATE는 quantity(제품 단가, productId 필요) 또는 hours(공수 단가) 중 하나로 서버가 계산(그 달 말일까지 발효된 최근 단가, 없으면 422). 출처는 회사 안에서 존재해야 하고(422) 제품·협력사·불량 코드 기본값을 준다. 미래 월 422, 마감 월 409."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateCopqEntry' }
+      responses:
+        '201':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CopqEntry' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/copq/entries/{id}/reverse:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Copq]
+      operationId: reverseCopqEntry
+      description: "qms:engineer. 역분개: 금액·수량·공수의 부호를 바꾼 새 기록(reversesId). 원 기록의 달이 마감됐으면 현재 월에 기록. 원 기록당 1회(409), 역분개 기록은 다시 역분개 불가(422)."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonBody' }
+      responses:
+        '201':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CopqEntry' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/copq/suggestions:
+    get:
+      tags: [Copq]
+      operationId: suggestCopqAmount
+      description: "READERS. NCR·고객 불만의 수량 × 현재 월 제품 단가 추정액(기록하지 않음). 제품·수량·단가가 없으면 amount null."
+      parameters:
+        - { name: sourceType, in: query, required: true, schema: { type: string, enum: [NCR, COMPLAINT] } }
+        - { name: sourceId, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CopqSuggestion' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/copq/periods:
+    get:
+      tags: [Copq]
+      operationId: listCopqPeriods
+      description: "READERS. 범위(기본 최근 12개월, 최대 24개월) 안의 월 상태·매출."
+      parameters:
+        - { name: from, in: query, required: false, schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' } }
+        - { name: to, in: query, required: false, schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' } }
+      responses:
+        '200':
+          description: 결과
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/CopqPeriod' } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/copq/periods/{period}/revenue:
+    parameters:
+      - { name: period, in: path, required: true, schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' } }
+    put:
+      tags: [Copq]
+      operationId: setCopqRevenue
+      description: "qms:engineer. 월 매출 수동 입력(감사로그 전후값). 미래 월 422, 마감 월 409."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CopqRevenue' }
+      responses:
+        '200':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CopqPeriod' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/copq/periods/{period}/close:
+    parameters:
+      - { name: period, in: path, required: true, schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' } }
+    post:
+      tags: [Copq]
+      operationId: closeCopqPeriod
+      description: "qms:approver. 지난 달만(진행 중·미래 422). 그 달에 기록을 입력한 사람은 마감 불가(403). 이미 마감 409. If-Match-Version은 선택. 마감 해제 없음 — 정정은 현재 월 역분개."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CopqPeriod' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/copq/summary:
+    get:
+      tags: [Copq]
+      operationId: getCopqSummary
+      description: "READERS. 월별 PAF 4분류 합계·총액·매출 대비 %(매출 없으면 null)·마감 여부와 실패 비용(내부·외부) Pareto(제품·불량 코드·협력사, 상위 10, 누적 %)."
+      parameters:
+        - { name: from, in: query, required: false, schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' } }
+        - { name: to, in: query, required: false, schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' } }
+      responses:
+        '200':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CopqSummary' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/copq/chargebacks:
+    get:
+      tags: [Copq]
+      operationId: listSupplierChargebacks
+      description: "READERS. 협력사 구상 청구 목록."
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [OPEN, SETTLED, WAIVED] } }
+        - { name: supplierCode, in: query, required: false, schema: { type: string } }
+      responses:
+        '200':
+          description: 결과
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/SupplierChargeback' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Copq]
+      operationId: createSupplierChargeback
+      description: "qms:engineer. scarId는 같은 협력사 SCAR여야 한다(422). 미래 월 422."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateSupplierChargeback' }
+      responses:
+        '201':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SupplierChargeback' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/copq/chargebacks/{id}/recover:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Copq]
+      operationId: recoverSupplierChargeback
+      description: "qms:engineer. OPEN만(409). 누적 회수액이 청구액을 넘으면 422, 같아지면 SETTLED."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RecoverChargeback' }
+      responses:
+        '201':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SupplierChargeback' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/copq/chargebacks/{id}/waive:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Copq]
+      operationId: waiveSupplierChargeback
+      description: "qms:approver. OPEN만(409). 청구자 본인은 면제 불가(403)."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonBody' }
+      responses:
+        '201':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SupplierChargeback' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/apqp-projects:
+    get:
+      tags: [Apqp]
+      operationId: listApqpProjects
+      description: "READERS. APQP 프로젝트 목록(최신순, 최대 200)."
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [ACTIVE, COMPLETED, CANCELLED] } }
+        - { name: productId, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: 결과
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/ApqpProject' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Apqp]
+      operationId: createApqpProject
+      description: "qms:engineer. 제품별 프로젝트. 표준 산출물 13개(5단계)를 서버가 만든다. 제품은 PLM 확인(422), 번호 중복 409."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateApqpProject' }
+      responses:
+        '201':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApqpProjectView' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/apqp-projects/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [Apqp]
+      operationId: getApqpProject
+      description: "READERS. 프로젝트 상세. systemOk는 같은 제품의 ACTIVE PFMEA·ACTIVE 관리계획·APPROVED FAI 충족 여부, gateMissing은 현재 단계 미충족 필수 산출물."
+      responses:
+        '200':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApqpProjectView' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/apqp-projects/{id}/deliverables:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [Apqp]
+      operationId: setApqpDeliverable
+      description: "qms:engineer. 문서형 산출물 증빙 설정(관리 문서 또는 http(s) URL), refType 생략 시 해제. 시스템 산출물(PFMEA·CONTROL_PLAN·FAI)은 설정 불가(422), 시작 전 단계 422, ACTIVE만 409."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SetApqpDeliverable' }
+      responses:
+        '201':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApqpProjectView' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/apqp-projects/{id}/gates/approve:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [Apqp]
+      operationId: approveApqpGate
+      description: "qms:approver. 현재 단계 필수 산출물이 모두 충족돼야 통과(미충족 목록과 함께 422, 예외 통과 없음). 작성자 본인 403. 마지막 단계 승인이면 COMPLETED."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      responses:
+        '201':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApqpProjectView' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/apqp-projects/{id}/cancel:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [Apqp]
+      operationId: cancelApqpProject
+      description: "qms:engineer. ACTIVE만(409). 사유 필수."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonBody' }
+      responses:
+        '201':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApqpProjectView' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/ppap-submissions:
+    get:
+      tags: [Apqp]
+      operationId: listPpapSubmissions
+      description: "READERS. PPAP 제출 건 목록(최신순, 최대 200)."
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [DRAFT, SUBMITTED, APPROVED, REJECTED] } }
+        - { name: productId, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: 결과
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/PpapSubmission' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Apqp]
+      operationId: createPpapSubmission
+      description: "qms:engineer. 제출 레벨(1~5)에 따라 AIAG 18요소의 요구 수준(SUBMIT·RETAIN·OPTIONAL)을 서버 고정 매트릭스로 만든다. apqpProjectId는 같은 제품이어야 한다(422)."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreatePpapSubmission' }
+      responses:
+        '201':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PpapSubmission' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/ppap-submissions/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [Apqp]
+      operationId: getPpapSubmission
+      description: "READERS. PPAP 제출 건 상세(18요소)."
+      responses:
+        '200':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PpapSubmission' }
+        default: { $ref: '#/components/responses/Problem' }
+    patch:
+      tags: [Apqp]
+      operationId: updatePpapSubmission
+      description: "qms:engineer. DRAFT만(409). level 변경은 요구 수준만 바꾸고 증빙은 유지. 요소 증빙: SYSTEM(6 PFMEA·7 관리계획·9 FAI, 같은 제품 ACTIVE/APPROVED만), DOCUMENT, URL. N/A는 2·3·4·10·12·13·14·17만 허용하며 사유 5자 이상."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdatePpapSubmission' }
+      responses:
+        '200':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PpapSubmission' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/ppap-submissions/{id}/submit:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [Apqp]
+      operationId: submitPpapSubmission
+      description: "qms:engineer. 고객 제출 기록. 제출(SUBMIT) 요소에 증빙 또는 허용된 N/A가 모두 있어야 한다(누락 요소 번호와 함께 422). 시스템 증빙은 제출 시 재확인."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SubmitPpap' }
+      responses:
+        '201':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PpapSubmission' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/ppap-submissions/{id}/decision:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [Apqp]
+      operationId: decidePpapSubmission
+      description: "qms:approver. 고객 승인·반려 수동 기록. SUBMITTED만(409), 제출자 본인 403, 반려는 customerNote 필수(422). 결정 후 변경은 새 건."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PpapDecision' }
+      responses:
+        '201':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PpapSubmission' }
+        default: { $ref: '#/components/responses/Problem' }
 components:
   securitySchemes:
     oidc:
       type: openIdConnect
       openIdConnectUrl: https://iam.ax.local/realms/ax/.well-known/openid-configuration
+    partnerOidc:
+      type: openIdConnect
+      openIdConnectUrl: https://iam.ax.local/realms/ax-partners/.well-known/openid-configuration
 
   parameters:
     AnalyticsFrom:
@@ -3431,6 +4309,9 @@ components:
       type: object
       allOf:
         - $ref: '#/components/schemas/InspectionLotFields'
+        - type: object
+          properties:
+            supplierStatusAcknowledged: { type: boolean, description: 'DEC-QMS-WEB-049. 협력사가 HOLD·TERMINATED이면 true여야 Lot 생성(아니면 422).' }
       unevaluatedProperties: false
       required: [inspectionType, productId, sourceReference]
 
@@ -4548,7 +5429,8 @@ components:
               correctiveAction: { type: string }
               preventiveAction: { type: string }
               respondedAt: { type: string, format: date-time }
-              enteredBy: { type: string, description: 대리 입력한 사내 엔지니어 }
+              enteredBy: { type: string, description: 대리 입력한 사내 엔지니어 또는 협력사 포털 사용자 }
+              channel: { type: string, enum: [PORTAL], description: 협력사 포털 직접 입력이면 PORTAL }
         reviews:
           type: array
           items:
@@ -4591,6 +5473,9 @@ components:
               ppm: { type: [number, 'null'] }
               scarOnTimeRate: { type: [number, 'null'], description: 0~1 }
               scarClosureRate: { type: [number, 'null'], description: 0~1 }
+              copqAmount: { type: number, description: 협력사 귀책 실패 비용 합계(COPQ, 기간이 걸친 월). 등급 산식 제외(DEC-QMS-WEB-045) }
+              chargebackClaimed: { type: number, description: 구상 청구액 합계(면제 제외) }
+              chargebackRecovered: { type: number, description: 구상 회수액 합계(면제 제외) }
               grade: { type: [string, 'null'], enum: [A, B, C, null] }
     ProblemDetails:
       type: object
@@ -4806,8 +5691,8 @@ components:
       type: object
       required: [ref, type, id, title]
       properties:
-        ref: { type: string, description: 'NCR:<uuid>, CAPA:<uuid>, AUDIT:<auditNo>, FINDING:<findingNo>, COMPLAINT:<complaintNo>, ACTION:<uuid>' }
-        type: { type: string, enum: [NCR, CAPA, AUDIT, FINDING, COMPLAINT, ACTION] }
+        ref: { type: string, description: 'NCR:<uuid>, CAPA:<uuid>, AUDIT:<auditNo>, FINDING:<findingNo>, COMPLAINT:<complaintNo>, ACTION:<uuid>, PFMEA:<pfmeaNo>, CONTROL_PLAN:<planNo>, FAI:<faiNo>, APQP:<projectNo>, PPAP:<ppapNo>, CHANGE:<changeNo>, COPQ:<uuid>' }
+        type: { type: string, enum: [NCR, CAPA, AUDIT, FINDING, COMPLAINT, ACTION, PFMEA, CONTROL_PLAN, FAI, APQP, PPAP, CHANGE, COPQ] }
         id: { type: string }
         title: { type: string }
     AssistantAnswer:
@@ -4824,9 +5709,11 @@ components:
         recordCount: { type: integer, minimum: 0, maximum: 20 }
     AssistantConversationSummary:
       type: object
-      required: [id, question, provider, recordCount, createdAt]
+      required: [id, kind, question, provider, recordCount, createdAt]
       properties:
         id: { type: string, format: uuid }
+        kind: { type: string, description: 'QA(질의응답) | 초안 kind | 해석 kind' }
+        usedAt: { type: [string, 'null'], format: date-time }
         question: { type: string }
         provider: { type: string }
         recordCount: { type: integer }
@@ -4835,12 +5722,222 @@ components:
       allOf:
         - $ref: '#/components/schemas/AssistantAnswer'
         - type: object
-          required: [companyCode, actorId, question, createdAt]
+          required: [companyCode, actorId, kind, question, createdAt]
           properties:
+            kind: { type: string }
+            usedAt: { type: [string, 'null'], format: date-time }
             companyCode: { type: string }
             actorId: { type: string }
             question: { type: string }
             createdAt: { type: string, format: date-time }
+    AssistantDraftRequest:
+      type: object
+      required: [kind, situation]
+      properties:
+        kind: { type: string, enum: [NCR_CODE, CAPA_8D, COMPLAINT_REPLY, FINDING_TEXT, PFMEA_RISK] }
+        situation: { type: string, minLength: 5, maxLength: 2000, description: 앞뒤 공백 제거 후 검사. 외부 전송 전 마스킹 }
+    AssistantCodeSuggestion:
+      type: object
+      required: [code, name, reason]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        reason: { type: string }
+    AssistantDraft:
+      allOf:
+        - $ref: '#/components/schemas/AssistantAnswer'
+        - type: object
+          required: [kind]
+          properties:
+            kind: { type: string, enum: [NCR_CODE, CAPA_8D, COMPLAINT_REPLY, FINDING_TEXT, PFMEA_RISK] }
+            suggestions: { type: array, maxItems: 3, items: { $ref: '#/components/schemas/AssistantCodeSuggestion' }, description: NCR_CODE만. droppedCitations는 카탈로그 밖 코드 }
+    AssistantInsightRequest:
+      type: object
+      required: [kind]
+      properties:
+        kind: { type: string, enum: [SPC, COPQ, BRIEFING] }
+        specificationCode: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' }
+        characteristicCode: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' }
+        from: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+        to: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+    AssistantInsight:
+      type: object
+      required: [id, kind, answer, unverifiedNumbers, facts, provider, latencyMs]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [SPC, COPQ, BRIEFING] }
+        answer: { type: string }
+        unverifiedNumbers: { type: array, items: { type: string } }
+        facts: { type: string, description: 공급자에 보낸 집계 사실 원문 }
+        provider: { type: string }
+        model: { type: [string, 'null'] }
+        latencyMs: { type: integer, minimum: 0 }
+    CreateSupplier:
+      type: object
+      required: [code, name]
+      properties:
+        code: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' }
+        name: { type: string, minLength: 1, maxLength: 300 }
+        contactEmail: { type: string, format: email, maxLength: 254 }
+    UpdateSupplier:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 300 }
+        contactEmail: { type: string, format: email, maxLength: 254 }
+    SupplierStatusRequest:
+      type: object
+      required: [status, reason]
+      properties:
+        status: { type: string, enum: [CANDIDATE, APPROVED, CONDITIONAL, HOLD, TERMINATED] }
+        reason: { type: string, minLength: 1, maxLength: 2000 }
+    SupplierStatusDecision:
+      type: object
+      required: [decision]
+      properties:
+        decision: { type: string, enum: [APPROVED, REJECTED] }
+        note: { type: string, maxLength: 2000, description: 반려 시 필수 }
+    SupplierStatusHistory:
+      type: object
+      required: [from, to, outcome, requestedBy, decidedBy, decidedAt]
+      properties:
+        from: { type: string }
+        to: { type: string }
+        outcome: { type: string, enum: [APPROVED, REJECTED] }
+        reason: { type: [string, 'null'] }
+        note: { type: [string, 'null'] }
+        requestedBy: { type: [string, 'null'] }
+        decidedBy: { type: string }
+        decidedAt: { type: string, format: date-time }
+    Supplier:
+      type: object
+      required: [id, companyCode, code, name, status, history, createdBy, version, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        companyCode: { type: string }
+        code: { type: string }
+        name: { type: string }
+        contactEmail: { type: [string, 'null'] }
+        status: { type: string, enum: [CANDIDATE, APPROVED, CONDITIONAL, HOLD, TERMINATED] }
+        pendingStatus: { type: [string, 'null'], enum: [CANDIDATE, APPROVED, CONDITIONAL, HOLD, TERMINATED, null] }
+        pendingReason: { type: [string, 'null'] }
+        pendingBy: { type: [string, 'null'] }
+        pendingAt: { type: [string, 'null'], format: date-time }
+        history: { type: array, items: { $ref: '#/components/schemas/SupplierStatusHistory' } }
+        createdBy: { type: string }
+        version: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    CreateSupplierCertificate:
+      type: object
+      required: [standard, certNo, issuer, issuedOn, expiresOn]
+      properties:
+        standard: { type: string, enum: [ISO9001, IATF16949, ISO14001, ISO45001, OTHER] }
+        certNo: { type: string, minLength: 1, maxLength: 100 }
+        issuer: { type: string, minLength: 1, maxLength: 200 }
+        issuedOn: { type: string, format: date }
+        expiresOn: { type: string, format: date }
+    RenewSupplierCertificate:
+      type: object
+      required: [expiresOn]
+      properties:
+        expiresOn: { type: string, format: date }
+    SupplierCertificate:
+      type: object
+      required: [id, companyCode, supplierId, standard, certNo, issuer, issuedOn, expiresOn, state, createdBy, version, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        companyCode: { type: string }
+        supplierId: { type: string, format: uuid }
+        standard: { type: string, enum: [ISO9001, IATF16949, ISO14001, ISO45001, OTHER] }
+        certNo: { type: string }
+        issuer: { type: string }
+        issuedOn: { type: string, format: date-time }
+        expiresOn: { type: string, format: date-time }
+        state: { type: string, enum: [VALID, EXPIRING, EXPIRED], description: 서버가 만료일(UTC 날짜)로 계산 }
+        createdBy: { type: string }
+        version: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    SupplierCertificateOverview:
+      allOf:
+        - $ref: '#/components/schemas/SupplierCertificate'
+        - type: object
+          properties:
+            supplierCode: { type: [string, 'null'] }
+            supplierName: { type: [string, 'null'] }
+            supplierStatus: { type: [string, 'null'] }
+    PortalSupplier:
+      type: object
+      required: [code, name, status]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        status: { type: string, enum: [CANDIDATE, APPROVED, CONDITIONAL, HOLD, TERMINATED] }
+        contactEmail: { type: [string, 'null'] }
+    PortalCertificate:
+      type: object
+      required: [id, standard, certNo, issuer, issuedOn, expiresOn, state]
+      properties:
+        id: { type: string, format: uuid }
+        standard: { type: string, enum: [ISO9001, IATF16949, ISO14001, ISO45001, OTHER] }
+        certNo: { type: string }
+        issuer: { type: string }
+        issuedOn: { type: string, format: date-time }
+        expiresOn: { type: string, format: date-time }
+        state: { type: string, enum: [VALID, EXPIRING, EXPIRED] }
+    PortalScar:
+      type: object
+      required: [id, scarNo, title, description, dueAt, status, version, overdue, responses, reviews]
+      properties:
+        id: { type: string, format: uuid }
+        scarNo: { type: string }
+        title: { type: string }
+        description: { type: string }
+        dueAt: { type: string, format: date-time }
+        status: { type: string, enum: [ISSUED, RESPONDED, CLOSED] }
+        version: { type: integer }
+        overdue: { type: boolean }
+        responses:
+          type: array
+          items:
+            type: object
+            required: [containment, rootCause, correctiveAction, respondedAt]
+            properties:
+              containment: { type: string }
+              rootCause: { type: string }
+              correctiveAction: { type: string }
+              preventiveAction: { type: string }
+              respondedAt: { type: string, format: date-time }
+              channel: { type: string, enum: [PORTAL], description: 협력사 직접 입력이면 PORTAL, 사내 대리 입력이면 없음 }
+        reviews:
+          type: array
+          items:
+            type: object
+            required: [result, comment, reviewedAt]
+            properties:
+              result: { type: string, enum: [ACCEPTED, REJECTED] }
+              comment: { type: [string, 'null'], description: 반려 사유 }
+              reviewedAt: { type: string, format: date-time }
+    PortalScarAttachment:
+      type: object
+      required: [id, fileName, fileMime, fileSize, fileSha256, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        fileName: { type: string }
+        fileMime: { type: string }
+        fileSize: { type: integer }
+        fileSha256: { type: string }
+        note: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }
+    ScarAttachment:
+      allOf:
+        - $ref: '#/components/schemas/PortalScarAttachment'
+        - type: object
+          required: [scarId, uploadedBy]
+          properties:
+            scarId: { type: string, format: uuid }
+            uploadedBy: { type: string, description: 협력사 포털 사용자 ID }
+            uploadedByName: { type: [string, 'null'] }
     NotificationStatus:
       type: object
       required: [channels, events, digestHour]
@@ -5215,3 +6312,286 @@ components:
         type: { type: string, enum: [ECR, ECO] }
         status: { type: string }
         title: { type: string }
+    CopqPeriodKey:
+      type: string
+      pattern: '^\d{4}-(0[1-9]|1[0-2])$'
+      description: Asia/Seoul 기준 월(YYYY-MM)
+    CopqElement:
+      type: string
+      description: 고정 비용 요소. 예방 QUALITY_PLANNING·TRAINING·SUPPLIER_DEVELOPMENT·PREVENTIVE_MAINTENANCE·PREVENTION_OTHER, 평가 INCOMING_INSPECTION·PROCESS_INSPECTION·FINAL_INSPECTION·CALIBRATION·RELIABILITY_TEST·QUALITY_AUDIT·APPRAISAL_OTHER, 내부 실패 SCRAP·REWORK·REINSPECTION·DOWNGRADE·DOWNTIME·INTERNAL_FAILURE_OTHER, 외부 실패 WARRANTY·RETURN_FREIGHT·CUSTOMER_SORTING·CLAIM_PENALTY·FIELD_SERVICE·EXTERNAL_FAILURE_OTHER.
+      enum: [QUALITY_PLANNING, TRAINING, SUPPLIER_DEVELOPMENT, PREVENTIVE_MAINTENANCE, PREVENTION_OTHER, INCOMING_INSPECTION, PROCESS_INSPECTION, FINAL_INSPECTION, CALIBRATION, RELIABILITY_TEST, QUALITY_AUDIT, APPRAISAL_OTHER, SCRAP, REWORK, REINSPECTION, DOWNGRADE, DOWNTIME, INTERNAL_FAILURE_OTHER, WARRANTY, RETURN_FREIGHT, CUSTOMER_SORTING, CLAIM_PENALTY, FIELD_SERVICE, EXTERNAL_FAILURE_OTHER]
+    CopqRate:
+      type: object
+      required: [id, kind, productId, amount, effectiveFrom, createdBy, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [PRODUCT_UNIT, LABOR_HOUR] }
+        productId: { type: [string, 'null'], format: uuid }
+        amount: { type: string, description: 'Decimal(18,2) 문자열. 제품 1개당 또는 시간당' }
+        effectiveFrom: { type: string, format: date-time, description: 발효일(자정 UTC) }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+    CreateCopqRate:
+      type: object
+      required: [kind, amount, effectiveFrom]
+      properties:
+        kind: { type: string, enum: [PRODUCT_UNIT, LABOR_HOUR] }
+        productId: { type: string, format: uuid }
+        amount: { type: number, minimum: 0.01, description: 소수 2자리 }
+        effectiveFrom: { type: string, format: date }
+    CopqEntry:
+      type: object
+      required: [id, period, category, element, amount, basis, sourceType, createdBy, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        period: { $ref: '#/components/schemas/CopqPeriodKey' }
+        category: { type: string, enum: [PREVENTION, APPRAISAL, INTERNAL_FAILURE, EXTERNAL_FAILURE] }
+        element: { $ref: '#/components/schemas/CopqElement' }
+        amount: { type: string, description: 'Decimal(18,2) 문자열. 역분개는 음수' }
+        quantity: { type: [string, 'null'] }
+        hours: { type: [string, 'null'] }
+        basis: { type: string, enum: [MANUAL, STANDARD_RATE] }
+        rateId: { type: [string, 'null'], format: uuid }
+        sourceType: { type: string, enum: [NCR, COMPLAINT, SCAR, INSPECTION_LOT, NONE] }
+        sourceId: { type: [string, 'null'], format: uuid }
+        productId: { type: [string, 'null'], format: uuid }
+        defectCode: { type: [string, 'null'] }
+        supplierCode: { type: [string, 'null'], description: 협력사 귀책 }
+        memo: { type: [string, 'null'] }
+        reversesId: { type: [string, 'null'], format: uuid }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+    CreateCopqEntry:
+      type: object
+      required: [period, element, basis, sourceType]
+      properties:
+        period: { $ref: '#/components/schemas/CopqPeriodKey' }
+        element: { $ref: '#/components/schemas/CopqElement' }
+        basis: { type: string, enum: [MANUAL, STANDARD_RATE] }
+        amount: { type: number, minimum: 0.01, description: MANUAL 전용 }
+        quantity: { type: number, description: STANDARD_RATE 제품 단가용 }
+        hours: { type: number, description: STANDARD_RATE 공수 단가용 }
+        sourceType: { type: string, enum: [NCR, COMPLAINT, SCAR, INSPECTION_LOT, NONE] }
+        sourceId: { type: string, format: uuid, description: NONE이 아니면 필수 }
+        productId: { type: string, format: uuid }
+        defectCode: { type: string }
+        supplierCode: { type: string }
+        memo: { type: string, maxLength: 1000 }
+    CopqSuggestion:
+      type: object
+      required: [sourceType, sourceId, period, element, productId, supplierCode, defectCode, quantity, unitRate, rateId, amount]
+      properties:
+        sourceType: { type: string, enum: [NCR, COMPLAINT] }
+        sourceId: { type: string, format: uuid }
+        period: { $ref: '#/components/schemas/CopqPeriodKey' }
+        element: { type: string, description: NCR SCRAP, 고객 불만 WARRANTY }
+        productId: { type: [string, 'null'], format: uuid }
+        supplierCode: { type: [string, 'null'] }
+        defectCode: { type: [string, 'null'] }
+        quantity: { type: [string, 'null'] }
+        unitRate: { type: [string, 'null'] }
+        rateId: { type: [string, 'null'], format: uuid }
+        amount: { type: [string, 'null'] }
+    CopqPeriod:
+      type: object
+      required: [id, period, revenue, status, version]
+      properties:
+        id: { type: string, format: uuid }
+        period: { $ref: '#/components/schemas/CopqPeriodKey' }
+        revenue: { type: [string, 'null'] }
+        status: { type: string, enum: [OPEN, CLOSED] }
+        closedBy: { type: [string, 'null'] }
+        closedAt: { type: [string, 'null'], format: date-time }
+        version: { type: integer }
+    CopqRevenue:
+      type: object
+      required: [revenue]
+      properties:
+        revenue: { type: number, minimum: 0 }
+    CopqParetoItem:
+      type: object
+      required: [key, amount, cumulativePercent]
+      properties:
+        key: { type: string }
+        amount: { type: number }
+        cumulativePercent: { type: number }
+    CopqSummary:
+      type: object
+      required: [from, to, months, pareto]
+      properties:
+        from: { $ref: '#/components/schemas/CopqPeriodKey' }
+        to: { $ref: '#/components/schemas/CopqPeriodKey' }
+        months:
+          type: array
+          items:
+            type: object
+            required: [period, prevention, appraisal, internalFailure, externalFailure, total, revenue, ratio, closed]
+            properties:
+              period: { $ref: '#/components/schemas/CopqPeriodKey' }
+              prevention: { type: number }
+              appraisal: { type: number }
+              internalFailure: { type: number }
+              externalFailure: { type: number }
+              total: { type: number }
+              revenue: { type: [number, 'null'] }
+              ratio: { type: [number, 'null'], description: COPQ/매출 % }
+              closed: { type: boolean }
+        pareto:
+          type: object
+          required: [products, defects, suppliers]
+          properties:
+            products: { type: array, items: { $ref: '#/components/schemas/CopqParetoItem' } }
+            defects: { type: array, items: { $ref: '#/components/schemas/CopqParetoItem' } }
+            suppliers: { type: array, items: { $ref: '#/components/schemas/CopqParetoItem' } }
+    SupplierChargeback:
+      type: object
+      required: [id, supplierCode, scarId, period, claimedAmount, recoveredAmount, status, version, createdBy, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        supplierCode: { type: string }
+        scarId: { type: [string, 'null'], format: uuid }
+        period: { $ref: '#/components/schemas/CopqPeriodKey' }
+        claimedAmount: { type: string }
+        recoveredAmount: { type: string }
+        status: { type: string, enum: [OPEN, SETTLED, WAIVED] }
+        memo: { type: [string, 'null'] }
+        waiveReason: { type: [string, 'null'] }
+        settledBy: { type: [string, 'null'] }
+        settledAt: { type: [string, 'null'], format: date-time }
+        version: { type: integer }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+    CreateSupplierChargeback:
+      type: object
+      required: [supplierCode, period, claimedAmount]
+      properties:
+        supplierCode: { type: string }
+        scarId: { type: string, format: uuid }
+        period: { $ref: '#/components/schemas/CopqPeriodKey' }
+        claimedAmount: { type: number, minimum: 0.01 }
+        memo: { type: string, maxLength: 1000 }
+    RecoverChargeback:
+      type: object
+      required: [amount]
+      properties:
+        amount: { type: number, minimum: 0.01 }
+    ApqpDeliverable:
+      type: object
+      required: [key, phase, kind, required, refType, refId, refUri]
+      properties:
+        key: { type: string, enum: [PROJECT_PLAN, DESIGN_GOALS, PRELIMINARY_BOM, DESIGN_REVIEW, DRAWINGS_SPECS, PROCESS_FLOW, PFMEA, CONTROL_PLAN, MSA_PLAN, CAPABILITY_STUDY, FAI, LESSONS_LEARNED, CUSTOMER_FEEDBACK] }
+        phase: { type: integer, minimum: 1, maximum: 5, description: '1 계획, 2 제품 설계, 3 공정 설계, 4 제품·공정 검증, 5 피드백·개선' }
+        kind: { type: string, enum: [SYSTEM, DOCUMENT], description: SYSTEM은 같은 제품의 ACTIVE PFMEA·ACTIVE 관리계획·APPROVED FAI로 서버가 판정 }
+        required: { type: boolean }
+        refType: { type: [string, 'null'], enum: [DOCUMENT, URL, null] }
+        refId: { type: [string, 'null'], format: uuid }
+        refUri: { type: [string, 'null'] }
+    ApqpProject:
+      type: object
+      required: [id, projectNo, title, productId, status, currentPhase, deliverables, gates, version, createdBy, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        projectNo: { type: string }
+        title: { type: string }
+        productId: { type: string, format: uuid }
+        status: { type: string, enum: [ACTIVE, COMPLETED, CANCELLED] }
+        currentPhase: { type: integer, minimum: 1, maximum: 5 }
+        deliverables: { type: array, items: { $ref: '#/components/schemas/ApqpDeliverable' } }
+        gates: { type: object, additionalProperties: { type: object, properties: { approvedBy: { type: string }, approvedAt: { type: string, format: date-time } } }, description: '단계 번호별 게이트 승인 기록' }
+        cancelReason: { type: [string, 'null'] }
+        version: { type: integer }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+    ApqpProjectView:
+      allOf:
+        - $ref: '#/components/schemas/ApqpProject'
+        - type: object
+          required: [systemOk, gateMissing]
+          properties:
+            systemOk: { type: object, additionalProperties: { type: boolean }, description: 'PFMEA·CONTROL_PLAN·FAI 충족 여부' }
+            gateMissing: { type: array, items: { type: string }, description: ACTIVE 프로젝트의 현재 단계 미충족 필수 산출물 키 }
+    CreateApqpProject:
+      type: object
+      required: [projectNo, title, productId]
+      properties:
+        projectNo: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' }
+        title: { type: string, maxLength: 300 }
+        productId: { type: string, format: uuid }
+    SetApqpDeliverable:
+      type: object
+      required: [key]
+      properties:
+        key: { type: string }
+        refType: { type: [string, 'null'], enum: [DOCUMENT, URL, null], description: 생략·null이면 증빙 해제 }
+        refId: { type: string, format: uuid, description: DOCUMENT일 때 관리 문서 ID }
+        refUri: { type: string, maxLength: 2000, description: URL일 때 http(s) 주소 }
+    PpapElement:
+      type: object
+      required: [no, requirement, notApplicable, note, refType, refId, refUri]
+      properties:
+        no: { type: integer, minimum: 1, maximum: 18, description: 'AIAG 18요소 번호(1 설계 기록 … 18 PSW)' }
+        requirement: { type: string, enum: [SUBMIT, RETAIN, OPTIONAL], description: 제출 레벨별 서버 고정 매트릭스 }
+        notApplicable: { type: boolean }
+        note: { type: [string, 'null'] }
+        refType: { type: [string, 'null'], enum: [SYSTEM, DOCUMENT, URL, null] }
+        refId: { type: [string, 'null'], format: uuid }
+        refUri: { type: [string, 'null'] }
+    PpapSubmission:
+      type: object
+      required: [id, ppapNo, productId, customerCode, level, elements, status, version, createdBy, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        ppapNo: { type: string }
+        productId: { type: string, format: uuid }
+        apqpProjectId: { type: [string, 'null'], format: uuid }
+        customerCode: { type: string }
+        level: { type: integer, minimum: 1, maximum: 5 }
+        elements: { type: array, items: { $ref: '#/components/schemas/PpapElement' } }
+        status: { type: string, enum: [DRAFT, SUBMITTED, APPROVED, REJECTED] }
+        submittedBy: { type: [string, 'null'] }
+        submittedAt: { type: [string, 'null'], format: date-time }
+        customerDocumentNo: { type: [string, 'null'] }
+        decidedBy: { type: [string, 'null'] }
+        decidedAt: { type: [string, 'null'], format: date-time }
+        customerNote: { type: [string, 'null'] }
+        version: { type: integer }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+    CreatePpapSubmission:
+      type: object
+      required: [ppapNo, productId, customerCode, level]
+      properties:
+        ppapNo: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' }
+        productId: { type: string, format: uuid }
+        apqpProjectId: { type: string, format: uuid }
+        customerCode: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' }
+        level: { type: integer, minimum: 1, maximum: 5 }
+    UpdatePpapSubmission:
+      type: object
+      description: level 또는 elements 중 하나 이상 필요(422)
+      properties:
+        level: { type: integer, minimum: 1, maximum: 5 }
+        elements:
+          type: array
+          minItems: 1
+          maxItems: 18
+          items:
+            type: object
+            required: [no]
+            properties:
+              no: { type: integer, minimum: 1, maximum: 18 }
+              notApplicable: { type: boolean }
+              note: { type: string, maxLength: 1000 }
+              refType: { type: [string, 'null'], enum: [SYSTEM, DOCUMENT, URL, null] }
+              refId: { type: string, format: uuid }
+              refUri: { type: string, maxLength: 2000 }
+    SubmitPpap:
+      type: object
+      properties:
+        customerDocumentNo: { type: string, maxLength: 128 }
+    PpapDecision:
+      type: object
+      required: [decision]
+      properties:
+        decision: { type: string, enum: [APPROVED, REJECTED] }
+        customerNote: { type: string, maxLength: 2000, description: 반려 시 필수 }
