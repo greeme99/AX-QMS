@@ -371,20 +371,16 @@
 - 재발 확인(미수정, 별도). reference E2E 첫 단계 500은 API 재기동 직후 `GET supplier-scorecard`의 Prisma 풀 대기 초과(`Timed out fetching a new connection`, pool timeout 10s)로 2회 재현. 병렬 쿼리 + 로컬 내장 PG 콜드스타트 의심. O3 관측/O1 하드닝에서 pool_timeout·쿼리 직렬화 검토.
 - 주의. Windows venv `python.exe`는 런처라 실제 서버가 자식 프로세스 → 시험 종료 시 `taskkill /T`.
 
-## 2026-12-09 인계 (APQP·PPAP·AS9102 완료 → AI 지원 구현 중)
+## 2026-12-09 인계 (●○○ 전부 완료 — AI 지원 DEC-047 → 다음 ●●○ grill-me)
 1. 완료
-- P1~P13, O1~O3, 변경관리(DEC-044), COPQ(DEC-045), APQP·PPAP·AS9102(DEC-046). API origin/mkharry `ab8a494`(모델·마이그레이션 `3_apqp_ppap` 개발 DB `qms`·`qms_o2` 적용, API, 테스트 3커밋). 단위 140/140, E2E apqp 9·p8 12·copq 9·change 8. 계약 0.20.0-apqp(188 Operation, AX-QMS `fd81b11`). Web 3커밋 로컬(끝 `1ac12f8`, 총 로컬 웹 27커밋, H-10 갱신·번들 재생성): /apqp(목록·등록), /apqp/[id](단계·산출물 증빙·게이트 승인·취소), /ppap(목록·등록), /ppap/[id](18요소·레벨·제출·고객 결정), FAI AS9102 인쇄 뷰, 메뉴. tsc 통과, 브라우저로 목록·상세·편집 모달·인쇄 뷰 확인.
+- P1~P13, O1~O3, 변경관리(DEC-044), COPQ(DEC-045), APQP·PPAP·AS9102(DEC-046), AI 지원(DEC-047). API origin/mkharry `888276e`(정책·mock·스키마 `4_assistant_ai` 개발 DB `qms`·`qms_o2` 적용 / 서비스·컨트롤러 / E2E 3커밋). 단위 146/146, E2E assistant-ai 10·p9 8. 계약 0.21.0-ai(191 Operation). Web 로컬 `e2dbb21`(총 로컬 웹 28커밋, H-10 갱신·번들 재생성): AI-assistant 질의·초안·해석 탭, 복사·사용 표시 분리(클립보드 차단 환경 대비). 4070을 임시 mock으로 띄워 브라우저 확인 후 원복.
+- AI 저장 형식: AssistantExchange.kind(QA|초안 kind|해석 kind), usedAt. NCR_CODE는 citations에 추천 코드, 해석은 droppedCitations에 unverifiedNumbers.
 2. 남은 일(순서)
-1) ●○○ AI 지원 구현 중 — DEC-QMS-WEB-047 확정(g2-web-approval.md). AX-Platform `apps/qms/src/assistant` 변경은 전부 미커밋·미빌드.
- - 완료: `assistant.policy.ts` — RECORD_TYPES 13종(+PFMEA·CONTROL_PLAN·FAI·APQP·PPAP·CHANGE·COPQ), `maskText`(URL·이메일·긴 숫자·지정 코드), `toExcerpt` 마스킹(r.mask), 인용 정규식 RECORD_TYPES 기반, DRAFT_KINDS·INSIGHT_KINDS·DRAFT_SCOPE, `buildDraftPrompt`·`parseCodeSuggestions`·`buildInsightPrompt`·`unverifiedNumbers`. tsc 미실행.
- - 다시 작성(적용 안 됨): `assistant.provider.ts` MockProvider — `<task:KIND>` 분기, 프롬프트에 `__FAIL__`이면 throw, NCR_CODE는 `<catalog>` 첫 코드 + 카탈로그 밖 코드, 해석은 facts 첫 숫자 + 987654. `assistant.dto.ts` — DraftDto(kind, situation 5~2000), InsightDto(kind, specificationCode, characteristicCode, from, to).
- - 남음: 서비스 `draft`·`insight`·`markUsed`(collect에 scope 인자, 신규 유형은 열람 역할만, 불만·변경의 고객·협력사 코드 mask) → 컨트롤러 `POST assistant/drafts`·`assistant/insights`·`assistant/conversations/:id/use` → 스키마 AssistantExchange.kind(기본 QA)·usedAt + 마이그레이션 `4_assistant_ai` → 단위 → E2E(mock 4071: 권한 밖 기록 미포함, 없는 인용·카탈로그 밖 코드 제거, 마스킹, `__FAIL__` 502 뒤 수기 NCR 정상, 사용 감사로그, 해석 unverifiedNumbers에 987654) → 계약 0.21.0 → Web(AI-assistant 화면 초안·해석 탭, 복사 후 `사용` 호출) → 체크리스트·인계.
- - 해석 사실 수집: SPC는 SpcService.variableChart + spcSignal 최근 20건, COPQ는 CopqService.summary(열람 역할만), 브리핑은 NCR 상태별·24시간 신규·기한 초과 조치·CAPA·열린 SPC 신호·열린 불만 건수(사람 ID 제외).
-2) ●●○ 10개(교육, 고객 불만, 협력사, 내부감사, 설비 보전, PFMEA, 신뢰성, 알림, BI, 연계). 각 grill-me 후 DEC-048~.
-3) O4 검증(docker 빌드·compose·migrate·실 pg_dump 복구 리허설), O5 전환. B-PC: H-10 번들 push, H-09·H-04·H-05·H-06.
+1) ●●○ 10개(교육, 고객 불만, 협력사, 내부감사, 설비 보전, PFMEA, 신뢰성, 알림, BI, 연계). 각각 사용자 `/grill-me` 후 DEC-048~. 첫 항목 선택은 사용자.
+2) O4 검증(docker 빌드·compose·migrate·실 pg_dump 복구 리허설), O5 전환. B-PC: H-10 번들 push, H-09·H-04·H-05·H-06.
 3. 결정 대기: AX-QMS mkharry→main PR(사용자), DEC-QP-003(R4), 진척 보고서 artifact 재게시 시점(로컬 v1.5, 변경관리·COPQ 미반영).
 4. 환경
-- 백그라운드: PG 55432, Mock Keycloak 8081, Mock PLM 4041, mock-notify 4051, API 4070·4071(APQP 빌드). 도구 원본 `%LOCALAPPDATA%\ax-qms-tools\`. API 종료는 `netstat -ano` 확인 후 taskkill(TaskStop만으론 node 잔존). qms-web preview 3004 → API 4070(PLM 미연계라 제품명 대신 ID 앞자리 표시). 비밀값은 노트에 쓰지 않는다.
+- 백그라운드: PG 55432, Mock Keycloak 8081, Mock PLM 4041, mock-notify 4051, API 4070·4071(AI 지원 빌드). 도구 원본 `%LOCALAPPDATA%\ax-qms-tools\`. API 종료는 `netstat -ano` 확인 후 taskkill(TaskStop만으론 node 잔존). qms-web preview 3004 → API 4070(PLM 미연계라 제품명 대신 ID 앞자리 표시). 비밀값은 노트에 쓰지 않는다.
 5. 주의
 - AX-Platform blobless → `git status`·`diff --stat` 금지. split-push(느림, 백그라운드)·web-commit 동시 실행 금지. A-PC에 docker·pg_dump 없음.
 - 마이그레이션 생성: `git show HEAD:platform/apps/qms/prisma/schema.prisma`를 임시 파일로 두고 `prisma migrate diff --from-schema-datamodel <옛> --to-schema-datamodel prisma/schema.prisma --script`. `prisma generate`는 API 중지 후(엔진 DLL 잠금). DB URL은 start-one.sh에서 읽되 출력하지 않는다(bash `${U/..}` 치환 금지 — `?`가 글롭, sed 사용).

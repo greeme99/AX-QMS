@@ -2498,7 +2498,7 @@ paths:
     get:
       tags: [Assistant]
       operationId: getAssistantConversation
-      description: 본인 질의 상세. 타인·타사는 404. 수정·삭제 API는 없다.
+      description: 본인 질의·초안·해석 상세. 타인·타사는 404. 수정·삭제 API는 없다(초안 사용 표시만 별도). NCR_CODE는 citations에 추천 코드(code·name·reason), 해석은 droppedCitations에 unverifiedNumbers를 저장한다.
       responses:
         '200':
           description: 저장된 질의
