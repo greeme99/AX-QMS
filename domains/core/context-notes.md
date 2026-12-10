@@ -371,17 +371,18 @@
 - 재발 확인(미수정, 별도). reference E2E 첫 단계 500은 API 재기동 직후 `GET supplier-scorecard`의 Prisma 풀 대기 초과(`Timed out fetching a new connection`, pool timeout 10s)로 2회 재현. 병렬 쿼리 + 로컬 내장 PG 콜드스타트 의심. O3 관측/O1 하드닝에서 pool_timeout·쿼리 직렬화 검토.
 - 주의. Windows venv `python.exe`는 런처라 실제 서버가 자식 프로세스 → 시험 종료 시 `taskkill /T`.
 
-## 2026-12-09 인계 (●●○ 협력사 DEC-049 1~7단계 완료 → 8단계 협력사 PPAP 제출)
+## 2026-12-10 인계 (●●○ 협력사 DEC-049 1~8단계 완료 → 나머지 ●●○ 9개)
 1. 완료
 - P1~P13, O1~O3, 변경관리(DEC-044), COPQ(DEC-045), APQP·PPAP·AS9102(DEC-046), AI 지원(DEC-047). API origin/mkharry `888276e`(정책·mock·스키마 `4_assistant_ai` 개발 DB `qms`·`qms_o2` 적용 / 서비스·컨트롤러 / E2E 3커밋). 단위 146/146, E2E assistant-ai 10·p9 8. 계약 0.21.0-ai(191 Operation). Web 로컬 `e2dbb21`(총 로컬 웹 28커밋, H-10 갱신·번들 재생성): AI-assistant 질의·초안·해석 탭, 복사·사용 표시 분리(클립보드 차단 환경 대비). 4070을 임시 mock으로 띄워 브라우저 확인 후 원복.
 - AI 저장 형식: AssistantExchange.kind(QA|초안 kind|해석 kind), usedAt. NCR_CODE는 citations에 추천 코드, 해석은 droppedCitations에 unverifiedNumbers.
+- 협력사 8단계(DEC-049-8): API origin/mkharry `f74094c`(`12_supplier_ppap` 적용, SupplierPpapService·ppap-submission.policy, 포털 7+사내 4 Operation), 계약 0.29.0-ppap(240 ops), Web 로컬 35커밋(/supplier-ppap 목록·상세, 메뉴). 제출서·검토 이력은 행+JSON(version 확인), 반려는 DRAFT 복귀(같은 건 재제출), 결과는 PPAP_DECIDED 수신함 알림. 시험 4071 portal-ppap-e2e. 포털 UI 미구현(API만).
 - 협력사 7단계(DEC-049-7): API origin/mkharry `c4278d0`(`10_supplier_audits`·`11_supplier_audit_actors` 적용, SupplierAuditService·sqa.policy), 계약 0.28.0-sqa(229 ops), Web 로컬 34커밋(/supplier-audits 목록·상세, 메뉴). 점검표·지적은 감사 행 JSON(version 확인), 점검표는 코드 상수 1종(ponytail). 지적→SCAR 번호 `S-<감사번호>-Fnn`(감사번호 40자 이내). 포털에는 SQA 노출 없음(사내 전용). 시험 4071 sqa-e2e.
 - 협력사 6단계(DEC-049-6): API origin/mkharry `1b13f84`(`9_supplier_messages` 적용, SupplierMessageService·Relay·mailer(표준 net/tls SMTP)), 계약 0.27.0-portal-message(220 ops), Web 로컬 33커밋(/suppliers/[id] 알림 패널). env `SMTP_HOST`·`SMTP_FROM`(둘 다 있어야 메일 켜짐)·`SMTP_PORT`·`SMTP_SECURE`(none|tls|starttls, 그 외 값은 메일 끔)·`SMTP_USER/PASSWORD`(TLS에서만 AUTH)·`PORTAL_BASE_URL`·`PORTAL_MAIL_POLL_MS`·`PORTAL_MAIL_BACKOFF_MS`·`PORTAL_CERT_SCAN_MS`. 시험은 `tests/e2e/mock-smtp.mjs`(SMTP 4025·로그 4026). 실 STARTTLS/TLS/AUTH·실 메일 서버는 미검증 → O4/O5·B-PC.
 - 협력사 5단계(DEC-049-5): API origin/mkharry `7d3476a`(`8_supplier_notices` 적용, scorecard에 only 협력사 필터·금액 미조회, NoticeService), 계약 0.26.0-portal-notice(216 ops), Web 로컬 32커밋(/suppliers 공지 패널). 포털 평가표에 납기 지표 없음(입고 납기 데이터 필요 → ERP/MES Mock 소비자 단계에서).
 - 협력사 4단계(DEC-049-4): API origin/mkharry `857f274`(`7_scar_attachments` 적용, ScarEvidenceService·portal 컨트롤러·사내 증빙 라우트), 계약 0.25.0-portal-scar(211 ops), Web 로컬 31커밋(SCAR 상세 증빙). 포털 multipart는 멱등 재생 제외(업로드가 내용 해시로 멱등). 업로드는 SCAR 행 잠금(updateMany) 안에서 ISSUED·20개 재확인.
 - 협력사 3단계(DEC-049-3 포털 기반): env `OIDC_PORTAL_ISSUER`(없으면 포털 503)·`OIDC_PORTAL_AUDIENCE`(운영 필수)·`OIDC_PORTAL_ALLOWED_AZP`(기본 ax-qms-portal). Mock Keycloak `/__portal-token?supplier=&customer=&company=&user=`. start-one.sh에 포털 발급기관 export 추가. Web 포털 화면은 아직 없음(API만). 협력사 2단계(DEC-049-2 인증서): `supplier_certificates`(`6_supplier_certificates` 적용), 상태는 만료일로 서버 계산, 알림은 6단계에서. 협력사 1단계(DEC-049-1): API origin/mkharry `18eb0b0`(src/supplier·`5_supplier` 적용·lot 게이트 supplierStatusAcknowledged), 계약 0.22.0-supplier(198 ops), Web 로컬 29커밋(/suppliers). DEC-048·049 합의는 g2-web-approval.md.
 2. 남은 일(순서)
-1) 협력사 8단계(협력사 PPAP 제출 접수: 협력사 포털 제출→사내 검토·승인, DEC-046 고객 제출과 방향 반대), 이어서 나머지 ●●○ 9개(각각 사용자 `/grill-me` 후 DEC-050~).
+1) 나머지 ●●○ 9개(교육, 고객 불만, 내부감사, 설비 보전, PFMEA, 신뢰성, 알림, BI, 연계). 각각 사용자 `/grill-me` 후 DEC-050~.
 2) O4 검증(docker 빌드·compose·migrate·실 pg_dump 복구 리허설), O5 전환. B-PC: H-10 번들 push, H-09·H-04·H-05·H-06.
 3. 결정 대기: AX-QMS mkharry→main PR(사용자), DEC-QP-003(R4), 진척 보고서 artifact 재게시 시점(로컬 v1.5, 변경관리·COPQ 미반영).
 4. 환경

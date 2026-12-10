@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: AX-QMS Domain API G0 Baseline
-  version: 0.28.0-sqa
+  version: 0.29.0-ppap
   description: 2026-07-18 사용자 승인 Contract-First G0 기준선(32 Operation)에 2026-10-12 DEC-QMS-WEB-008 추적 연결 3 Operation, DEC-QMS-WEB-009 문서관리 11 Operation을 추가했다. P6(DEC-QMS-WEB-030) 고객 불만·8D·SCAR·협력사 평가표 11 Operation. DEC-QMS-WEB-031 사용자명 디렉터리·고객·협력사 열람 범위, DEC-QMS-WEB-032 PLM 제품 마스터 연계 3 Operation. P7(DEC-QMS-WEB-033) 내부감사·지적·통합 조치 16 Operation. P8(DEC-QMS-WEB-034) PFMEA·관리계획·초도품 검사 21 Operation. P12(DEC-QMS-WEB-038) 신뢰성 시험 계획·결과·예정·고장 Pareto 11 Operation. P13(DEC-QMS-WEB-039) 교육 과정·이수 기록·내 현황·자격 매트릭스 8 Operation. O1(DEC-QMS-WEB-040) 하드닝 — Operation 추가 없음. 변경관리(DEC-QMS-WEB-044) 4M 변경 12 Operation. 품질비용(DEC-QMS-WEB-045) COPQ 14 Operation, 협력사 평가표에 귀책 COPQ·구상 필드. APQP·PPAP(DEC-QMS-WEB-046) APQP 프로젝트·게이트 6, PPAP 제출 6 Operation. AI 지원(DEC-QMS-WEB-047) 초안·해석·사용 표시 3 Operation, 질의 범위에 PFMEA·관리계획·FAI·APQP·PPAP·변경·COPQ 추가.
 servers:
   - url: /
@@ -3842,6 +3842,217 @@ paths:
               schema: { $ref: '#/components/schemas/SupplierAudit' }
         default: { $ref: '#/components/responses/Problem' }
 
+  /api/v1/portal/ppap:
+    get:
+      tags: [Portal]
+      operationId: listPortalPpap
+      description: "협력사 포털(DEC-QMS-WEB-049-8). 포털 realm(ax-partners) 토큰만 허용하며 내부 realm 토큰은 401. 협력사 코드는 토큰의 supplier_code 클레임에서만 얻고, 타사 제출은 404(존재 여부 비노출), 해지 협력사 403. 자기 PPAP 제출 목록(최신순 200건)."
+      security:
+        - partnerOidc: []
+      responses:
+        '200':
+          description: 목록
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/PortalPpapSummary' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Portal]
+      operationId: createPortalPpap
+      description: "협력사 포털(DEC-QMS-WEB-049-8). 포털 realm(ax-partners) 토큰만 허용하며 내부 realm 토큰은 401. 협력사 코드는 토큰의 supplier_code 클레임에서만 얻고, 타사 제출은 404(존재 여부 비노출), 해지 협력사 403. PPAP 제출서 작성(DRAFT). 레벨에 따라 18요소 요구 수준이 생성 시 정해진다. 작성·검토 중 제출은 협력사당 50건까지(초과 422)."
+      security:
+        - partnerOidc: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [partNo, partRevision, level, reason], properties: { partNo: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._/-]{0,63}$' }, partRevision: { type: string, pattern: '^[A-Za-z0-9._-]{1,32}$' }, level: { type: integer, minimum: 1, maximum: 5 }, reason: { type: string, maxLength: 2000 } } }
+      responses:
+        '201':
+          description: 생성된 제출서
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalPpap' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/portal/ppap/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Portal]
+      operationId: getPortalPpap
+      description: "협력사 포털(DEC-QMS-WEB-049-8). 포털 realm(ax-partners) 토큰만 허용하며 내부 realm 토큰은 401. 협력사 코드는 토큰의 supplier_code 클레임에서만 얻고, 타사 제출은 404(존재 여부 비노출), 해지 협력사 403. 자기 제출서 상세(요소·파일·검토 결과. 등록자·검토자 ID·저장 경로는 비노출)."
+      security:
+        - partnerOidc: []
+      responses:
+        '200':
+          description: 제출서
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalPpap' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/portal/ppap/{id}/elements/{no}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    put:
+      tags: [Portal]
+      operationId: setPortalPpapElement
+      description: "협력사 포털(DEC-QMS-WEB-049-8). 포털 realm(ax-partners) 토큰만 허용하며 내부 realm 토큰은 401. 협력사 코드는 토큰의 supplier_code 클레임에서만 얻고, 타사 제출은 404(존재 여부 비노출), 해지 협력사 403. 요소 해당 없음 표시·해제(DRAFT에서만, 그 외 409). 허용 요소가 아니거나 사유가 5자 미만이면 422. 낙관적 잠금(If-Match-Version)."
+      security:
+        - partnerOidc: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+        - { name: no, in: path, required: true, schema: { type: integer, minimum: 1, maximum: 18 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [notApplicable], properties: { notApplicable: { type: boolean }, note: { type: string, maxLength: 1000 } } }
+      responses:
+        '200':
+          description: 갱신된 제출서
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalPpap' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/portal/ppap/{id}/elements/{no}/files:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Portal]
+      operationId: uploadPortalPpapFile
+      description: "협력사 포털(DEC-QMS-WEB-049-8). 포털 realm(ax-partners) 토큰만 허용하며 내부 realm 토큰은 401. 협력사 코드는 토큰의 supplier_code 클레임에서만 얻고, 타사 제출은 404(존재 여부 비노출), 해지 협력사 403. 요소 증빙 파일 업로드(multipart 필드 file, 선택 note). DRAFT에서만(그 외 409), 요소당 5개·제출서당 60개(초과 422), 해당 없음 요소·존재하지 않는 요소 422, 허용 확장자·파일 시그니처 일치 필수, 10MB 이하(초과 413). SHA-256 내용 주소 저장이라 같은 요소에 같은 내용 재업로드는 기존 첨부를 돌려준다(Idempotency-Key 재생 대상 아님)."
+      security:
+        - partnerOidc: []
+      parameters:
+        - { name: no, in: path, required: true, schema: { type: integer, minimum: 1, maximum: 18 } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+                note: { type: string, maxLength: 500 }
+      responses:
+        '201':
+          description: 저장된 파일
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalPpapFile' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/portal/ppap/{id}/files/{fileId}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+      - { name: fileId, in: path, required: true, schema: { type: string, format: uuid } }
+    delete:
+      tags: [Portal]
+      operationId: removePortalPpapFile
+      description: "협력사 포털(DEC-QMS-WEB-049-8). 포털 realm(ax-partners) 토큰만 허용하며 내부 realm 토큰은 401. 협력사 코드는 토큰의 supplier_code 클레임에서만 얻고, 타사 제출은 404(존재 여부 비노출), 해지 협력사 403. 증빙 파일 삭제(DRAFT에서만, 그 외 409)."
+      security:
+        - partnerOidc: []
+      responses:
+        '204':
+          description: 삭제됨
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/portal/ppap/{id}/submit:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Portal]
+      operationId: submitPortalPpap
+      description: "협력사 포털(DEC-QMS-WEB-049-8). 포털 realm(ax-partners) 토큰만 허용하며 내부 realm 토큰은 401. 협력사 코드는 토큰의 supplier_code 클레임에서만 얻고, 타사 제출은 404(존재 여부 비노출), 해지 협력사 403. 제출(DRAFT→SUBMITTED). 제출(SUBMIT) 요소마다 파일 1개 이상 또는 해당 없음이어야 하며 부족하면 422(요소 번호 포함). 낙관적 잠금, 같은 version 동시 제출은 하나만 성공."
+      security:
+        - partnerOidc: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      responses:
+        '200':
+          description: 제출된 제출서
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalPpap' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/supplier-ppap:
+    get:
+      tags: [SupplierQuality]
+      operationId: listSupplierPpap
+      description: "협력사 PPAP 제출 목록(사내 열람 역할). 최신순 200건. 쿼리 supplierCode·status."
+      parameters:
+        - { name: supplierCode, in: query, required: false, schema: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' } }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [DRAFT, SUBMITTED, APPROVED, INTERIM] } }
+      responses:
+        '200':
+          description: 목록
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/PortalPpapSummary' } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/supplier-ppap/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [SupplierQuality]
+      operationId: getSupplierPpap
+      description: "협력사 PPAP 제출 상세(사내 열람 역할). 파일 목록·검토 이력·업로더 ID 포함."
+      responses:
+        '200':
+          description: 제출서
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SupplierPpap' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/supplier-ppap/{id}/review:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [SupplierQuality]
+      operationId: reviewSupplierPpap
+      description: "PPAP 검토 결정(qms:approver). SUBMITTED에서만(409). APPROVED·INTERIM은 종결 상태, REJECTED는 DRAFT로 되돌려 협력사가 고쳐 재제출한다. 조건부 승인·반려는 comment 필수(422). 결정 시 협력사 수신함에 PPAP_DECIDED 알림을 쌓는다(같은 트랜잭션). 낙관적 잠금."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [result], properties: { result: { type: string, enum: [APPROVED, INTERIM, REJECTED] }, comment: { type: string, maxLength: 2000 } } }
+      responses:
+        '200':
+          description: 결정된 제출서
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SupplierPpap' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/supplier-ppap-files/{id}/file:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [SupplierQuality]
+      operationId: downloadSupplierPpapFile
+      description: "협력사 제출 증빙 내려받기(qms:engineer·inspector·reviewer·approver, viewer 403). 저장 내용의 SHA-256을 검증하고(불일치 시 오류) 내려받기를 감사 기록에 남긴다. attachment·nosniff 헤더. 포털 토큰은 401."
+      responses:
+        '200':
+          description: 파일 본문
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        default: { $ref: '#/components/responses/Problem' }
+
   /api/v1/copq/entries:
     get:
       tags: [Copq]
@@ -6314,7 +6525,7 @@ components:
       required: [id, kind, title, link, createdAt, readAt]
       properties:
         id: { type: string, format: uuid }
-        kind: { type: string, enum: [SCAR_ISSUED, SCAR_REJECTED, SCAR_CLOSED, NOTICE, CERT_EXPIRING, CERT_EXPIRED] }
+        kind: { type: string, enum: [SCAR_ISSUED, SCAR_REJECTED, SCAR_CLOSED, NOTICE, CERT_EXPIRING, CERT_EXPIRED, PPAP_DECIDED] }
         title: { type: string }
         link: { type: string, description: 포털 안의 상대 경로 }
         createdAt: { type: string, format: date-time }
@@ -6387,6 +6598,92 @@ components:
             completedAt: { type: [string, 'null'], format: date-time }
             closedAt: { type: [string, 'null'], format: date-time }
             closedBy: { type: [string, 'null'] }
+    PortalPpapElement:
+      type: object
+      required: [no, requirement, notApplicable, note]
+      properties:
+        no: { type: integer, minimum: 1, maximum: 18 }
+        requirement: { type: string, enum: [SUBMIT, RETAIN, OPTIONAL] }
+        notApplicable: { type: boolean }
+        note: { type: [string, 'null'] }
+    PortalPpapFile:
+      type: object
+      required: [id, elementNo, fileName, fileMime, fileSize, fileSha256, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        elementNo: { type: integer }
+        fileName: { type: string }
+        fileMime: { type: string }
+        fileSize: { type: integer }
+        fileSha256: { type: string }
+        note: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }
+    PortalPpapReview:
+      type: object
+      required: [result, reviewedAt]
+      properties:
+        result: { type: string, enum: [APPROVED, INTERIM, REJECTED] }
+        comment: { type: [string, 'null'] }
+        reviewedAt: { type: string, format: date-time }
+    PortalPpapSummary:
+      type: object
+      required: [id, partNo, partRevision, level, status, version]
+      properties:
+        id: { type: string, format: uuid }
+        supplierCode: { type: string }
+        partNo: { type: string }
+        partRevision: { type: string }
+        level: { type: integer }
+        status: { type: string, enum: [DRAFT, SUBMITTED, APPROVED, INTERIM] }
+        submittedAt: { type: [string, 'null'], format: date-time }
+        decidedAt: { type: [string, 'null'], format: date-time }
+        version: { type: integer }
+    PortalPpap:
+      type: object
+      required: [id, partNo, partRevision, level, reason, status, elements, files, reviews, version]
+      properties:
+        id: { type: string, format: uuid }
+        partNo: { type: string }
+        partRevision: { type: string }
+        level: { type: integer }
+        reason: { type: string }
+        status: { type: string, enum: [DRAFT, SUBMITTED, APPROVED, INTERIM] }
+        elements: { type: array, items: { $ref: '#/components/schemas/PortalPpapElement' } }
+        files: { type: array, items: { $ref: '#/components/schemas/PortalPpapFile' } }
+        reviews: { type: array, items: { $ref: '#/components/schemas/PortalPpapReview' } }
+        submittedAt: { type: [string, 'null'], format: date-time }
+        decidedAt: { type: [string, 'null'], format: date-time }
+        version: { type: integer }
+        createdAt: { type: string, format: date-time }
+    SupplierPpap:
+      description: 사내 보기. 포털 보기에 협력사 코드·등록자·검토자(reviews[].reviewedBy)·파일 업로더 ID가 더해진다.
+      type: object
+      required: [id, supplierCode, partNo, partRevision, level, reason, status, elements, files, reviews, version]
+      properties:
+        id: { type: string, format: uuid }
+        supplierCode: { type: string }
+        partNo: { type: string }
+        partRevision: { type: string }
+        level: { type: integer }
+        reason: { type: string }
+        status: { type: string, enum: [DRAFT, SUBMITTED, APPROVED, INTERIM] }
+        elements: { type: array, items: { $ref: '#/components/schemas/PortalPpapElement' } }
+        files: { type: array, items: { $ref: '#/components/schemas/PortalPpapFile' } }
+        reviews:
+          type: array
+          items:
+            type: object
+            required: [result, reviewedAt]
+            properties:
+              result: { type: string, enum: [APPROVED, INTERIM, REJECTED] }
+              comment: { type: [string, 'null'] }
+              reviewedAt: { type: string, format: date-time }
+              reviewedBy: { type: string }
+        submittedAt: { type: [string, 'null'], format: date-time }
+        submittedBy: { type: [string, 'null'] }
+        decidedAt: { type: [string, 'null'], format: date-time }
+        decidedBy: { type: [string, 'null'] }
+        version: { type: integer }
     NotificationStatus:
       type: object
       required: [channels, events, digestHour]
