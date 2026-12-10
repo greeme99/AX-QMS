@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: AX-QMS Domain API G0 Baseline
-  version: 0.26.0-portal-notice
+  version: 0.27.0-portal-message
   description: 2026-07-18 사용자 승인 Contract-First G0 기준선(32 Operation)에 2026-10-12 DEC-QMS-WEB-008 추적 연결 3 Operation, DEC-QMS-WEB-009 문서관리 11 Operation을 추가했다. P6(DEC-QMS-WEB-030) 고객 불만·8D·SCAR·협력사 평가표 11 Operation. DEC-QMS-WEB-031 사용자명 디렉터리·고객·협력사 열람 범위, DEC-QMS-WEB-032 PLM 제품 마스터 연계 3 Operation. P7(DEC-QMS-WEB-033) 내부감사·지적·통합 조치 16 Operation. P8(DEC-QMS-WEB-034) PFMEA·관리계획·초도품 검사 21 Operation. P12(DEC-QMS-WEB-038) 신뢰성 시험 계획·결과·예정·고장 Pareto 11 Operation. P13(DEC-QMS-WEB-039) 교육 과정·이수 기록·내 현황·자격 매트릭스 8 Operation. O1(DEC-QMS-WEB-040) 하드닝 — Operation 추가 없음. 변경관리(DEC-QMS-WEB-044) 4M 변경 12 Operation. 품질비용(DEC-QMS-WEB-045) COPQ 14 Operation, 협력사 평가표에 귀책 COPQ·구상 필드. APQP·PPAP(DEC-QMS-WEB-046) APQP 프로젝트·게이트 6, PPAP 제출 6 Operation. AI 지원(DEC-QMS-WEB-047) 초안·해석·사용 표시 3 Operation, 질의 범위에 PFMEA·관리계획·FAI·APQP·PPAP·변경·COPQ 추가.
 servers:
   - url: /
@@ -3602,6 +3602,72 @@ paths:
               schema: { $ref: '#/components/schemas/SupplierNotice' }
         default: { $ref: '#/components/responses/Problem' }
 
+  /api/v1/portal/messages:
+    get:
+      tags: [Portal]
+      operationId: listPortalMessages
+      description: "협력사 포털 수신함(DEC-QMS-WEB-049-6). 최신순 100건과 안 읽은 수. SCAR 발행·반려·종결, 공지, 인증서 만료 임박·만료 알림이 쌓인다. 메일 발송 상태 등 내부 필드는 숨긴다. 포털 realm(ax-partners) 토큰만 허용하며 내부 realm 토큰은 401. 협력사 코드는 토큰의 supplier_code 클레임에서만 얻는다. 해지(TERMINATED) 협력사 403, 마스터에 없는 코드 404."
+      security:
+        - partnerOidc: []
+      responses:
+        '200':
+          description: 수신함
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalInbox' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/portal/messages/read-all:
+    post:
+      tags: [Portal]
+      operationId: readAllPortalMessages
+      description: "본인 수신함의 안 읽은 알림을 모두 읽음 처리한다. 포털 realm(ax-partners) 토큰만 허용하며 내부 realm 토큰은 401. 협력사 코드는 토큰의 supplier_code 클레임에서만 얻는다. 해지(TERMINATED) 협력사 403, 마스터에 없는 코드 404."
+      security:
+        - partnerOidc: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: 처리 건수
+          content:
+            application/json:
+              schema: { type: object, required: [updated], properties: { updated: { type: integer } } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/portal/messages/{id}/read:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Portal]
+      operationId: readPortalMessage
+      description: "알림 1건을 읽음 처리한다. 이미 읽은 알림은 처음 읽은 시각을 유지한다(재시도 안전). 타사·없는 ID는 404. 포털 realm(ax-partners) 토큰만 허용하며 내부 realm 토큰은 401. 협력사 코드는 토큰의 supplier_code 클레임에서만 얻는다. 해지(TERMINATED) 협력사 403, 마스터에 없는 코드 404."
+      security:
+        - partnerOidc: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: 읽음 처리된 알림
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalMessage' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/supplier-messages:
+    get:
+      tags: [Supplier]
+      operationId: listSupplierMessages
+      description: "협력사 알림 발송 현황(사내 열람 역할). 최신순 200건. 쿼리 supplierCode로 한 협력사만. 메일 상태(PENDING·SENT·FAILED·SKIPPED)·시도 횟수·오류를 본다. 수신 주소는 응답에 없다. 포털 토큰은 401."
+      parameters:
+        - { name: supplierCode, in: query, required: false, schema: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' } }
+      responses:
+        '200':
+          description: 알림 목록
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/SupplierMessage' } }
+        default: { $ref: '#/components/responses/Problem' }
+
   /api/v1/copq/entries:
     get:
       tags: [Copq]
@@ -6069,6 +6135,33 @@ components:
             withdrawnAt: { type: [string, 'null'], format: date-time }
             createdBy: { type: string }
             createdByName: { type: [string, 'null'] }
+    PortalMessage:
+      type: object
+      required: [id, kind, title, link, createdAt, readAt]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [SCAR_ISSUED, SCAR_REJECTED, SCAR_CLOSED, NOTICE, CERT_EXPIRING, CERT_EXPIRED] }
+        title: { type: string }
+        link: { type: string, description: 포털 안의 상대 경로 }
+        createdAt: { type: string, format: date-time }
+        readAt: { type: [string, 'null'], format: date-time }
+    PortalInbox:
+      type: object
+      required: [unread, items]
+      properties:
+        unread: { type: integer }
+        items: { type: array, items: { $ref: '#/components/schemas/PortalMessage' } }
+    SupplierMessage:
+      allOf:
+        - $ref: '#/components/schemas/PortalMessage'
+        - type: object
+          required: [supplierCode, emailStatus, emailAttempts]
+          properties:
+            supplierCode: { type: string }
+            emailStatus: { type: string, enum: [PENDING, SENT, FAILED, SKIPPED], description: SKIPPED는 연락처 없음·해지·7일 경과 }
+            emailAttempts: { type: integer }
+            emailSentAt: { type: [string, 'null'], format: date-time }
+            emailLastError: { type: [string, 'null'], description: 비밀·URL·수신 주소를 지운 200자 이내 요약 }
     NotificationStatus:
       type: object
       required: [channels, events, digestHour]
