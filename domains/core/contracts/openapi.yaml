@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: AX-QMS Domain API G0 Baseline
-  version: 0.30.0-customer
+  version: 0.31.0-customer-portal
   description: 2026-07-18 사용자 승인 Contract-First G0 기준선(32 Operation)에 2026-10-12 DEC-QMS-WEB-008 추적 연결 3 Operation, DEC-QMS-WEB-009 문서관리 11 Operation을 추가했다. P6(DEC-QMS-WEB-030) 고객 불만·8D·SCAR·협력사 평가표 11 Operation. DEC-QMS-WEB-031 사용자명 디렉터리·고객·협력사 열람 범위, DEC-QMS-WEB-032 PLM 제품 마스터 연계 3 Operation. P7(DEC-QMS-WEB-033) 내부감사·지적·통합 조치 16 Operation. P8(DEC-QMS-WEB-034) PFMEA·관리계획·초도품 검사 21 Operation. P12(DEC-QMS-WEB-038) 신뢰성 시험 계획·결과·예정·고장 Pareto 11 Operation. P13(DEC-QMS-WEB-039) 교육 과정·이수 기록·내 현황·자격 매트릭스 8 Operation. O1(DEC-QMS-WEB-040) 하드닝 — Operation 추가 없음. 변경관리(DEC-QMS-WEB-044) 4M 변경 12 Operation. 품질비용(DEC-QMS-WEB-045) COPQ 14 Operation, 협력사 평가표에 귀책 COPQ·구상 필드. APQP·PPAP(DEC-QMS-WEB-046) APQP 프로젝트·게이트 6, PPAP 제출 6 Operation. AI 지원(DEC-QMS-WEB-047) 초안·해석·사용 표시 3 Operation, 질의 범위에 PFMEA·관리계획·FAI·APQP·PPAP·변경·COPQ 추가.
 servers:
   - url: /
@@ -4120,6 +4120,143 @@ paths:
               schema: { $ref: '#/components/schemas/Customer' }
         default: { $ref: '#/components/responses/Problem' }
 
+  /api/v1/customer-portal/customer:
+    get:
+      tags: [Portal]
+      operationId: getCustomerPortalProfile
+      description: "고객 포털(DEC-QMS-WEB-050-2). 포털 realm(ax-partners) 토큰만 허용하며 내부 realm 토큰은 401, customer_code 클레임이 없는 토큰(협력사 토큰 등)은 403. 고객 코드는 토큰의 customer_code 클레임에서만 얻고, 마스터에 없으면 404, 포털 미사용·비활성 고객은 403. 포털로 접수한 불만(channel=PORTAL)만 보이며 타 고객·사내 등록 불만은 404(존재 여부 비노출). 본인 고객 코드·이름·담당 이메일·SLA(심각도별 응답·봉쇄·최종보고 일수)."
+      security:
+        - partnerOidc: []
+      responses:
+        '200':
+          description: 고객 프로필
+          content:
+            application/json:
+              schema: { type: object, required: [code, name, sla], properties: { code: { type: string }, name: { type: string }, contactEmail: { type: [string, 'null'] }, sla: { $ref: '#/components/schemas/CustomerSla' } } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/customer-portal/complaints:
+    get:
+      tags: [Portal]
+      operationId: listCustomerPortalComplaints
+      description: "고객 포털(DEC-QMS-WEB-050-2). 포털 realm(ax-partners) 토큰만 허용하며 내부 realm 토큰은 401, customer_code 클레임이 없는 토큰(협력사 토큰 등)은 403. 고객 코드는 토큰의 customer_code 클레임에서만 얻고, 마스터에 없으면 404, 포털 미사용·비활성 고객은 403. 포털로 접수한 불만(channel=PORTAL)만 보이며 타 고객·사내 등록 불만은 404(존재 여부 비노출). 본인이 접수한 불만 목록(접수 최신순 200건)."
+      security:
+        - partnerOidc: []
+      responses:
+        '200':
+          description: 목록
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/PortalComplaint' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Portal]
+      operationId: createCustomerPortalComplaint
+      description: "고객 포털(DEC-QMS-WEB-050-2). 포털 realm(ax-partners) 토큰만 허용하며 내부 realm 토큰은 401, customer_code 클레임이 없는 토큰(협력사 토큰 등)은 403. 고객 코드는 토큰의 customer_code 클레임에서만 얻고, 마스터에 없으면 404, 포털 미사용·비활성 고객은 403. 포털로 접수한 불만(channel=PORTAL)만 보이며 타 고객·사내 등록 불만은 404(존재 여부 비노출). 불만 접수. 불만 번호(PC-yymmdd-8자리)·접수 시각·고객 코드는 서버가 정하며 요청 본문에 넣으면 400. 심각도는 고객이 제안한 값이 그대로 쓰인다. 고객당 열린 포털 불만은 100건까지(초과 422, 고객 행 잠금으로 직렬화). 같은 Idempotency-Key 재전송은 같은 불만을 돌려준다."
+      security:
+        - partnerOidc: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [description, severity], properties: { customerReference: { type: string, maxLength: 128 }, lotNo: { type: string, maxLength: 128 }, quantity: { type: string, pattern: '^\d{1,12}(\.\d{1,6})?$' }, description: { type: string, maxLength: 4000 }, severity: { type: string, enum: [MINOR, MAJOR, CRITICAL] } } }
+      responses:
+        '201':
+          description: 접수된 불만
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalComplaint' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/customer-portal/complaints/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Portal]
+      operationId: getCustomerPortalComplaint
+      description: "고객 포털(DEC-QMS-WEB-050-2). 포털 realm(ax-partners) 토큰만 허용하며 내부 realm 토큰은 401, customer_code 클레임이 없는 토큰(협력사 토큰 등)은 403. 고객 코드는 토큰의 customer_code 클레임에서만 얻고, 마스터에 없으면 404, 포털 미사용·비활성 고객은 403. 포털로 접수한 불만(channel=PORTAL)만 보이며 타 고객·사내 등록 불만은 404(존재 여부 비노출). 본인 불만 상세."
+      security:
+        - partnerOidc: []
+      responses:
+        '200':
+          description: 불만
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalComplaint' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/customer-portal/complaints/{id}/attachments:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Portal]
+      operationId: listCustomerPortalComplaintAttachments
+      description: "고객 포털(DEC-QMS-WEB-050-2). 포털 realm(ax-partners) 토큰만 허용하며 내부 realm 토큰은 401, customer_code 클레임이 없는 토큰(협력사 토큰 등)은 403. 고객 코드는 토큰의 customer_code 클레임에서만 얻고, 마스터에 없으면 404, 포털 미사용·비활성 고객은 403. 포털로 접수한 불만(channel=PORTAL)만 보이며 타 고객·사내 등록 불만은 404(존재 여부 비노출). 본인 불만에 올린 증빙 목록(허용 목록 필드만). 고객은 내려받을 수 없다."
+      security:
+        - partnerOidc: []
+      responses:
+        '200':
+          description: 목록
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/PortalComplaintFile' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Portal]
+      operationId: uploadCustomerPortalComplaintAttachment
+      description: "고객 포털(DEC-QMS-WEB-050-2). 포털 realm(ax-partners) 토큰만 허용하며 내부 realm 토큰은 401, customer_code 클레임이 없는 토큰(협력사 토큰 등)은 403. 고객 코드는 토큰의 customer_code 클레임에서만 얻고, 마스터에 없으면 404, 포털 미사용·비활성 고객은 403. 포털로 접수한 불만(channel=PORTAL)만 보이며 타 고객·사내 등록 불만은 404(존재 여부 비노출). 증빙 업로드(multipart 필드 file, 선택 note). 허용 확장자 pdf·png·jpg·jpeg·xlsx, 10MB 이하(초과 413), 불만당 10개(초과 422, 행 잠금 안에서 재확인), 확장자·파일 시그니처 일치(불일치·빈 파일 422). SHA-256 내용 주소 저장이라 같은 내용 재업로드는 기존 첨부를 돌려준다(Idempotency-Key 재생 대상 아님). 종결된 불만은 409."
+      security:
+        - partnerOidc: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+                note: { type: string, maxLength: 500 }
+      responses:
+        '201':
+          description: 저장된 첨부
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalComplaintFile' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/complaints/{id}/attachments:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Complaints]
+      operationId: listComplaintAttachments
+      description: "불만 증빙 목록(사내 열람 역할). 업로드한 고객 사용자 ID·이름 포함. 포털 토큰은 401."
+      responses:
+        '200':
+          description: 목록
+          content:
+            application/json:
+              schema: { type: array, items: { allOf: [{ $ref: '#/components/schemas/PortalComplaintFile' }, { type: object, properties: { complaintId: { type: string, format: uuid }, uploadedBy: { type: string }, uploadedByName: { type: [string, 'null'] } } }] } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/complaint-attachments/{id}/file:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Complaints]
+      operationId: downloadComplaintAttachment
+      description: "불만 증빙 내려받기(qms:engineer·inspector·reviewer·approver, viewer 403). 저장 내용의 SHA-256을 검증하고(불일치·누락 409) 내려받기를 감사 기록에 남긴다. attachment·nosniff 헤더. 포털 토큰은 401."
+      responses:
+        '200':
+          description: 파일 본문
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        default: { $ref: '#/components/responses/Problem' }
+
   /api/v1/copq/entries:
     get:
       tags: [Copq]
@@ -5903,6 +6040,7 @@ components:
         id: { type: string, format: uuid }
         companyCode: { type: string }
         complaintNo: { type: string }
+        channel: { type: string, enum: [INTERNAL, PORTAL], description: 고객 포털 접수는 PORTAL(DEC-QMS-WEB-050-2) }
         customerCode: { type: string }
         customerReference: { type: [string, 'null'] }
         productId: { type: [string, 'null'], format: uuid }
@@ -6774,6 +6912,32 @@ components:
         version: { type: integer }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
+    PortalComplaint:
+      description: 포털 보기. 사내 연결(NCR·8D 단계·담당자)·채널·등록자는 비노출.
+      type: object
+      required: [id, complaintNo, description, severity, receivedAt, status, version]
+      properties:
+        id: { type: string, format: uuid }
+        complaintNo: { type: string }
+        customerReference: { type: [string, 'null'] }
+        lotNo: { type: [string, 'null'] }
+        quantity: { type: [string, 'null'] }
+        description: { type: string }
+        severity: { type: string, enum: [MINOR, MAJOR, CRITICAL] }
+        receivedAt: { type: string, format: date-time }
+        status: { type: string, enum: [OPEN, IN_PROGRESS, CLOSED] }
+        version: { type: integer }
+    PortalComplaintFile:
+      type: object
+      required: [id, fileName, fileMime, fileSize, fileSha256, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        fileName: { type: string }
+        fileMime: { type: string }
+        fileSize: { type: integer }
+        fileSha256: { type: string }
+        note: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }
     NotificationStatus:
       type: object
       required: [channels, events, digestHour]
