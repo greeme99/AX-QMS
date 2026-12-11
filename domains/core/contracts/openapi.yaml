@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: AX-QMS Domain API G0 Baseline
-  version: 0.25.0-portal-scar
+  version: 0.33.0-customer-inquiry
   description: 2026-07-18 사용자 승인 Contract-First G0 기준선(32 Operation)에 2026-10-12 DEC-QMS-WEB-008 추적 연결 3 Operation, DEC-QMS-WEB-009 문서관리 11 Operation을 추가했다. P6(DEC-QMS-WEB-030) 고객 불만·8D·SCAR·협력사 평가표 11 Operation. DEC-QMS-WEB-031 사용자명 디렉터리·고객·협력사 열람 범위, DEC-QMS-WEB-032 PLM 제품 마스터 연계 3 Operation. P7(DEC-QMS-WEB-033) 내부감사·지적·통합 조치 16 Operation. P8(DEC-QMS-WEB-034) PFMEA·관리계획·초도품 검사 21 Operation. P12(DEC-QMS-WEB-038) 신뢰성 시험 계획·결과·예정·고장 Pareto 11 Operation. P13(DEC-QMS-WEB-039) 교육 과정·이수 기록·내 현황·자격 매트릭스 8 Operation. O1(DEC-QMS-WEB-040) 하드닝 — Operation 추가 없음. 변경관리(DEC-QMS-WEB-044) 4M 변경 12 Operation. 품질비용(DEC-QMS-WEB-045) COPQ 14 Operation, 협력사 평가표에 귀책 COPQ·구상 필드. APQP·PPAP(DEC-QMS-WEB-046) APQP 프로젝트·게이트 6, PPAP 제출 6 Operation. AI 지원(DEC-QMS-WEB-047) 초안·해석·사용 표시 3 Operation, 질의 범위에 PFMEA·관리계획·FAI·APQP·PPAP·변경·COPQ 추가.
 servers:
   - url: /
@@ -3524,6 +3524,858 @@ paths:
               schema: { type: string, format: binary }
         default: { $ref: '#/components/responses/Problem' }
 
+  /api/v1/portal/scorecard:
+    get:
+      tags: [Portal]
+      operationId: getPortalScorecard
+      description: "협력사 포털(DEC-QMS-WEB-049-5). 본인 협력사의 최근 90일 지표(PPM·SCAR 기한 내 응답률·종결률·등급·수입 수량·검사 Lot·불합격 Lot·SCAR 발행 수)와 최근 6개월 월별 추이. 서버가 본인 코드로만 계산하고 COPQ·구상 금액은 조회조차 하지 않는다. 납기 준수율은 입고 납기 데이터(ERP/MES 연계) 전에는 제공하지 않는다. 포털 realm(ax-partners) 토큰만 허용하며 내부 realm 토큰은 401. 협력사 코드는 토큰의 supplier_code 클레임에서만 얻는다. 해지(TERMINATED) 협력사 403, 마스터에 없는 코드 404."
+      security:
+        - partnerOidc: []
+      responses:
+        '200':
+          description: 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalScorecard' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/portal/notices:
+    get:
+      tags: [Portal]
+      operationId: listPortalNotices
+      description: "협력사 포털(DEC-QMS-WEB-049-5). 전체 대상 공지와 본인 대상 공지 중 철회·만료되지 않은 것(최신순 100건). 작성자는 숨긴다. 포털 realm(ax-partners) 토큰만 허용하며 내부 realm 토큰은 401. 협력사 코드는 토큰의 supplier_code 클레임에서만 얻는다. 해지(TERMINATED) 협력사 403, 마스터에 없는 코드 404."
+      security:
+        - partnerOidc: []
+      responses:
+        '200':
+          description: 결과
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/PortalNotice' } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/supplier-notices:
+    get:
+      tags: [Supplier]
+      operationId: listSupplierNotices
+      description: "협력사 공지 목록(사내 열람 역할). 상태 ACTIVE·EXPIRED·WITHDRAWN은 시각으로 계산한다."
+      responses:
+        '200':
+          description: 결과
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/SupplierNotice' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Supplier]
+      operationId: createSupplierNotice
+      description: "협력사 공지 등록(qms:engineer). supplierCode가 없으면 전체 협력사 대상, 있으면 마스터에 등록된 협력사만(없으면 404). expiresAt은 미래여야 한다(422). 수정 없음: 철회 후 다시 게시한다."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateSupplierNotice' }
+      responses:
+        '201':
+          description: 등록된 공지
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SupplierNotice' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/supplier-notices/{id}/withdraw:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Supplier]
+      operationId: withdrawSupplierNotice
+      description: "공지 철회(qms:engineer). 이미 철회된 공지는 처음 철회 시각을 유지한 채 그대로 돌려준다(재시도 안전). 감사 기록."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: 철회된 공지
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SupplierNotice' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/portal/messages:
+    get:
+      tags: [Portal]
+      operationId: listPortalMessages
+      description: "협력사 포털 수신함(DEC-QMS-WEB-049-6). 최신순 100건과 안 읽은 수. SCAR 발행·반려·종결, 공지, 인증서 만료 임박·만료 알림이 쌓인다. 메일 발송 상태 등 내부 필드는 숨긴다. 포털 realm(ax-partners) 토큰만 허용하며 내부 realm 토큰은 401. 협력사 코드는 토큰의 supplier_code 클레임에서만 얻는다. 해지(TERMINATED) 협력사 403, 마스터에 없는 코드 404."
+      security:
+        - partnerOidc: []
+      responses:
+        '200':
+          description: 수신함
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalInbox' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/portal/messages/read-all:
+    post:
+      tags: [Portal]
+      operationId: readAllPortalMessages
+      description: "본인 수신함의 안 읽은 알림을 모두 읽음 처리한다. 포털 realm(ax-partners) 토큰만 허용하며 내부 realm 토큰은 401. 협력사 코드는 토큰의 supplier_code 클레임에서만 얻는다. 해지(TERMINATED) 협력사 403, 마스터에 없는 코드 404."
+      security:
+        - partnerOidc: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: 처리 건수
+          content:
+            application/json:
+              schema: { type: object, required: [updated], properties: { updated: { type: integer } } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/portal/messages/{id}/read:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Portal]
+      operationId: readPortalMessage
+      description: "알림 1건을 읽음 처리한다. 이미 읽은 알림은 처음 읽은 시각을 유지한다(재시도 안전). 타사·없는 ID는 404. 포털 realm(ax-partners) 토큰만 허용하며 내부 realm 토큰은 401. 협력사 코드는 토큰의 supplier_code 클레임에서만 얻는다. 해지(TERMINATED) 협력사 403, 마스터에 없는 코드 404."
+      security:
+        - partnerOidc: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: 읽음 처리된 알림
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalMessage' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/supplier-messages:
+    get:
+      tags: [Supplier]
+      operationId: listSupplierMessages
+      description: "협력사 알림 발송 현황(사내 열람 역할). 최신순 200건. 쿼리 supplierCode로 한 협력사만. 메일 상태(PENDING·SENT·FAILED·SKIPPED)·시도 횟수·오류를 본다. 수신 주소는 응답에 없다. 포털 토큰은 401."
+      parameters:
+        - { name: supplierCode, in: query, required: false, schema: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' } }
+      responses:
+        '200':
+          description: 알림 목록
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/SupplierMessage' } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/supplier-audits:
+    get:
+      tags: [SupplierQuality]
+      operationId: listSupplierAudits
+      description: "협력사 감사 목록(사내 열람 역할). 계획일 최신순 200건. 쿼리 supplierCode·status."
+      parameters:
+        - { name: supplierCode, in: query, required: false, schema: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' } }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [PLANNED, IN_PROGRESS, COMPLETED, CLOSED] } }
+      responses:
+        '200':
+          description: 목록
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/SupplierAuditSummary' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [SupplierQuality]
+      operationId: createSupplierAudit
+      description: "협력사 감사 계획(qms:engineer, 등록자가 책임자). 협력사는 마스터에 있어야 하고(404) 해지 협력사는 감사할 수 없다(422). 점검표 10문항이 생성 시 복사된다. 감사 번호는 40자 이내이며 회사 안에서 유일(409). 존재하지 않는 날짜는 422."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [auditNo, supplierCode, title, scope, plannedDate], properties: { auditNo: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$' }, supplierCode: { type: string }, title: { type: string, maxLength: 300 }, scope: { type: string, maxLength: 2000 }, plannedDate: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' } } }
+      responses:
+        '201':
+          description: 생성된 협력사 감사
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SupplierAudit' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/supplier-audits/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [SupplierQuality]
+      operationId: getSupplierAudit
+      description: "협력사 감사 상세(점검표·지적 포함)."
+      responses:
+        '200':
+          description: 협력사 감사
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SupplierAudit' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/supplier-audits/{id}/start:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [SupplierQuality]
+      operationId: startSupplierAudit
+      description: "감사 시작(qms:engineer). PLANNED에서만(409). 시작자는 종결할 수 없다(직무분리)."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      responses:
+        '200':
+          description: 갱신된 협력사 감사
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SupplierAudit' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/supplier-audits/{id}/checklist/{code}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [SupplierQuality]
+      operationId: answerSupplierAuditItem
+      description: "점검표 문항 판정(qms:engineer, 실시 중에만). NONCONFORM·OBSERVATION은 note 필수(422). MAJOR·MINOR 지적이 걸린 문항은 부적합 판정을 유지해야 한다(422). 문항을 판정한 모든 사람은 종결할 수 없다(재판정으로 지워지지 않는다)."
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string, pattern: '^Q\d{2}$' } }
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [result], properties: { result: { type: string, enum: [CONFORM, NONCONFORM, OBSERVATION, NA] }, note: { type: string, maxLength: 2000 } } }
+      responses:
+        '200':
+          description: 갱신된 협력사 감사
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SupplierAudit' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/supplier-audits/{id}/findings:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [SupplierQuality]
+      operationId: addSupplierAuditFinding
+      description: "지적 등록(qms:engineer, 실시 중에만). 지적 번호는 서버가 <감사번호>-Fnn으로 매긴다. MAJOR·MINOR는 부적합 판정된 문항에만(422), 문항 없이 등록하려면 clause 필수. 감사당 최대 100건."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [grade, description], properties: { checklistCode: { type: string, pattern: '^Q\d{2}$' }, clause: { type: string, maxLength: 32 }, grade: { type: string, enum: [MAJOR, MINOR, OBSERVATION] }, description: { type: string, maxLength: 3000 } } }
+      responses:
+        '200':
+          description: 갱신된 협력사 감사
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SupplierAudit' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/supplier-audits/{id}/findings/{no}/scar:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [SupplierQuality]
+      operationId: convertSupplierAuditFindingToScar
+      description: "MAJOR·MINOR 지적을 협력사 SCAR로 전환(qms:engineer, 실시 중·완료 상태). 같은 트랜잭션에서 SCAR(S-<지적번호>)를 발행하고 협력사 수신함에 알림을 쌓는다. 같은 지적 재전환 409, OBSERVATION·과거 기한 422, 같은 version으로 동시 전환하면 하나만 성공한다."
+      parameters:
+        - { name: no, in: path, required: true, schema: { type: string, maxLength: 80 } }
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [dueAt], properties: { dueAt: { type: string, format: date-time } } }
+      responses:
+        '200':
+          description: 갱신된 협력사 감사
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SupplierAudit' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/supplier-audits/{id}/complete:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [SupplierQuality]
+      operationId: completeSupplierAudit
+      description: "보고(qms:engineer). 모든 문항 판정, 부적합 문항마다 MAJOR·MINOR 지적 1건 이상이 아니면 422. 완료자는 종결할 수 없다."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      responses:
+        '200':
+          description: 갱신된 협력사 감사
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SupplierAudit' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/supplier-audits/{id}/close:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [SupplierQuality]
+      operationId: closeSupplierAudit
+      description: "감사 종결(qms:approver). COMPLETED에서만. 책임자·시작자·완료자·문항 판정자·지적 등록자·SCAR 발행자는 403(직무분리). 모든 MAJOR·MINOR 지적이 SCAR로 전환되고 그 SCAR가 CLOSED여야 한다(422)."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      responses:
+        '200':
+          description: 갱신된 협력사 감사
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SupplierAudit' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/portal/ppap:
+    get:
+      tags: [Portal]
+      operationId: listPortalPpap
+      description: "협력사 포털(DEC-QMS-WEB-049-8). 포털 realm(ax-partners) 토큰만 허용하며 내부 realm 토큰은 401. 협력사 코드는 토큰의 supplier_code 클레임에서만 얻고, 타사 제출은 404(존재 여부 비노출), 해지 협력사 403. 자기 PPAP 제출 목록(최신순 200건)."
+      security:
+        - partnerOidc: []
+      responses:
+        '200':
+          description: 목록
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/PortalPpapSummary' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Portal]
+      operationId: createPortalPpap
+      description: "협력사 포털(DEC-QMS-WEB-049-8). 포털 realm(ax-partners) 토큰만 허용하며 내부 realm 토큰은 401. 협력사 코드는 토큰의 supplier_code 클레임에서만 얻고, 타사 제출은 404(존재 여부 비노출), 해지 협력사 403. PPAP 제출서 작성(DRAFT). 레벨에 따라 18요소 요구 수준이 생성 시 정해진다. 작성·검토 중 제출은 협력사당 50건까지(초과 422)."
+      security:
+        - partnerOidc: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [partNo, partRevision, level, reason], properties: { partNo: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._/-]{0,63}$' }, partRevision: { type: string, pattern: '^[A-Za-z0-9._-]{1,32}$' }, level: { type: integer, minimum: 1, maximum: 5 }, reason: { type: string, maxLength: 2000 } } }
+      responses:
+        '201':
+          description: 생성된 제출서
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalPpap' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/portal/ppap/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Portal]
+      operationId: getPortalPpap
+      description: "협력사 포털(DEC-QMS-WEB-049-8). 포털 realm(ax-partners) 토큰만 허용하며 내부 realm 토큰은 401. 협력사 코드는 토큰의 supplier_code 클레임에서만 얻고, 타사 제출은 404(존재 여부 비노출), 해지 협력사 403. 자기 제출서 상세(요소·파일·검토 결과. 등록자·검토자 ID·저장 경로는 비노출)."
+      security:
+        - partnerOidc: []
+      responses:
+        '200':
+          description: 제출서
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalPpap' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/portal/ppap/{id}/elements/{no}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    put:
+      tags: [Portal]
+      operationId: setPortalPpapElement
+      description: "협력사 포털(DEC-QMS-WEB-049-8). 포털 realm(ax-partners) 토큰만 허용하며 내부 realm 토큰은 401. 협력사 코드는 토큰의 supplier_code 클레임에서만 얻고, 타사 제출은 404(존재 여부 비노출), 해지 협력사 403. 요소 해당 없음 표시·해제(DRAFT에서만, 그 외 409). 허용 요소가 아니거나 사유가 5자 미만이면 422. 낙관적 잠금(If-Match-Version)."
+      security:
+        - partnerOidc: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+        - { name: no, in: path, required: true, schema: { type: integer, minimum: 1, maximum: 18 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [notApplicable], properties: { notApplicable: { type: boolean }, note: { type: string, maxLength: 1000 } } }
+      responses:
+        '200':
+          description: 갱신된 제출서
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalPpap' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/portal/ppap/{id}/elements/{no}/files:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Portal]
+      operationId: uploadPortalPpapFile
+      description: "협력사 포털(DEC-QMS-WEB-049-8). 포털 realm(ax-partners) 토큰만 허용하며 내부 realm 토큰은 401. 협력사 코드는 토큰의 supplier_code 클레임에서만 얻고, 타사 제출은 404(존재 여부 비노출), 해지 협력사 403. 요소 증빙 파일 업로드(multipart 필드 file, 선택 note). DRAFT에서만(그 외 409), 요소당 5개·제출서당 60개(초과 422), 해당 없음 요소·존재하지 않는 요소 422, 허용 확장자·파일 시그니처 일치 필수, 10MB 이하(초과 413). SHA-256 내용 주소 저장이라 같은 요소에 같은 내용 재업로드는 기존 첨부를 돌려준다(Idempotency-Key 재생 대상 아님)."
+      security:
+        - partnerOidc: []
+      parameters:
+        - { name: no, in: path, required: true, schema: { type: integer, minimum: 1, maximum: 18 } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+                note: { type: string, maxLength: 500 }
+      responses:
+        '201':
+          description: 저장된 파일
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalPpapFile' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/portal/ppap/{id}/files/{fileId}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+      - { name: fileId, in: path, required: true, schema: { type: string, format: uuid } }
+    delete:
+      tags: [Portal]
+      operationId: removePortalPpapFile
+      description: "협력사 포털(DEC-QMS-WEB-049-8). 포털 realm(ax-partners) 토큰만 허용하며 내부 realm 토큰은 401. 협력사 코드는 토큰의 supplier_code 클레임에서만 얻고, 타사 제출은 404(존재 여부 비노출), 해지 협력사 403. 증빙 파일 삭제(DRAFT에서만, 그 외 409)."
+      security:
+        - partnerOidc: []
+      responses:
+        '204':
+          description: 삭제됨
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/portal/ppap/{id}/submit:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Portal]
+      operationId: submitPortalPpap
+      description: "협력사 포털(DEC-QMS-WEB-049-8). 포털 realm(ax-partners) 토큰만 허용하며 내부 realm 토큰은 401. 협력사 코드는 토큰의 supplier_code 클레임에서만 얻고, 타사 제출은 404(존재 여부 비노출), 해지 협력사 403. 제출(DRAFT→SUBMITTED). 제출(SUBMIT) 요소마다 파일 1개 이상 또는 해당 없음이어야 하며 부족하면 422(요소 번호 포함). 낙관적 잠금, 같은 version 동시 제출은 하나만 성공."
+      security:
+        - partnerOidc: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      responses:
+        '200':
+          description: 제출된 제출서
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalPpap' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/supplier-ppap:
+    get:
+      tags: [SupplierQuality]
+      operationId: listSupplierPpap
+      description: "협력사 PPAP 제출 목록(사내 열람 역할). 최신순 200건. 쿼리 supplierCode·status."
+      parameters:
+        - { name: supplierCode, in: query, required: false, schema: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' } }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [DRAFT, SUBMITTED, APPROVED, INTERIM] } }
+      responses:
+        '200':
+          description: 목록
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/PortalPpapSummary' } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/supplier-ppap/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [SupplierQuality]
+      operationId: getSupplierPpap
+      description: "협력사 PPAP 제출 상세(사내 열람 역할). 파일 목록·검토 이력·업로더 ID 포함."
+      responses:
+        '200':
+          description: 제출서
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SupplierPpap' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/supplier-ppap/{id}/review:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [SupplierQuality]
+      operationId: reviewSupplierPpap
+      description: "PPAP 검토 결정(qms:approver). SUBMITTED에서만(409). APPROVED·INTERIM은 종결 상태, REJECTED는 DRAFT로 되돌려 협력사가 고쳐 재제출한다. 조건부 승인·반려는 comment 필수(422). 결정 시 협력사 수신함에 PPAP_DECIDED 알림을 쌓는다(같은 트랜잭션). 낙관적 잠금."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [result], properties: { result: { type: string, enum: [APPROVED, INTERIM, REJECTED] }, comment: { type: string, maxLength: 2000 } } }
+      responses:
+        '200':
+          description: 결정된 제출서
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SupplierPpap' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/supplier-ppap-files/{id}/file:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [SupplierQuality]
+      operationId: downloadSupplierPpapFile
+      description: "협력사 제출 증빙 내려받기(qms:engineer·inspector·reviewer·approver, viewer 403). 저장 내용의 SHA-256을 검증하고(불일치 시 오류) 내려받기를 감사 기록에 남긴다. attachment·nosniff 헤더. 포털 토큰은 401."
+      responses:
+        '200':
+          description: 파일 본문
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/customers:
+    get:
+      tags: [Complaints]
+      operationId: listCustomers
+      description: "고객 마스터 목록(사내 열람 역할). 코드순 500건. 쿼리 q는 코드·이름 부분 일치(대소문자 무시)."
+      parameters:
+        - { name: q, in: query, required: false, schema: { type: string, maxLength: 64 } }
+      responses:
+        '200':
+          description: 목록
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Customer' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Complaints]
+      operationId: createCustomer
+      description: "고객 등록(qms:engineer). 고객 코드는 회사 안에서 유일(409). sla를 생략하면 기본값(치명 1·2·10, 중대 2·5·20, 경미 3·7·30일)이 들어간다. sla는 심각도 3종 모두 필요하고 각 일수는 1~365 정수이며 초기 응답 ≤ 봉쇄 ≤ 8D 최종보고여야 한다(422). 포털을 켜려면 담당 이메일이 필요하다(422)."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [code, name], properties: { code: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' }, name: { type: string, maxLength: 300 }, contactEmail: { type: string, format: email, maxLength: 254 }, portalEnabled: { type: boolean }, sla: { $ref: '#/components/schemas/CustomerSla' } } }
+      responses:
+        '201':
+          description: 생성된 고객
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Customer' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/customers/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Complaints]
+      operationId: getCustomer
+      description: "고객 마스터 상세(사내 열람 역할). 다른 회사 고객은 404."
+      responses:
+        '200':
+          description: 고객
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Customer' }
+        default: { $ref: '#/components/responses/Problem' }
+    patch:
+      tags: [Complaints]
+      operationId: updateCustomer
+      description: "고객 수정(qms:engineer). 이름·담당 이메일·포털 사용·활성·SLA 중 하나 이상(없으면 422). 낙관적 잠금(If-Match-Version 불일치 409, 같은 version 동시 수정은 하나만 성공). 포털 사용에는 담당 이메일이 필요하고 비활성 고객은 포털을 쓸 수 없다(422). 감사 기록에 변경 전후를 남긴다."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, properties: { name: { type: string, maxLength: 300 }, contactEmail: { type: string, format: email, maxLength: 254 }, portalEnabled: { type: boolean }, active: { type: boolean }, sla: { $ref: '#/components/schemas/CustomerSla' } } }
+      responses:
+        '200':
+          description: 갱신된 고객
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Customer' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/customer-portal/customer:
+    get:
+      tags: [Portal]
+      operationId: getCustomerPortalProfile
+      description: "고객 포털(DEC-QMS-WEB-050-2). 포털 realm(ax-partners) 토큰만 허용하며 내부 realm 토큰은 401, customer_code 클레임이 없는 토큰(협력사 토큰 등)은 403. 고객 코드는 토큰의 customer_code 클레임에서만 얻고, 마스터에 없으면 404, 포털 미사용·비활성 고객은 403. 포털로 접수한 불만(channel=PORTAL)과 고객 공개 처리된 사내 불만만 보이며 그 밖의 불만은 404(존재 여부 비노출). 본인 고객 코드·이름·담당 이메일·SLA(심각도별 응답·봉쇄·최종보고 일수)."
+      security:
+        - partnerOidc: []
+      responses:
+        '200':
+          description: 고객 프로필
+          content:
+            application/json:
+              schema: { type: object, required: [code, name, sla], properties: { code: { type: string }, name: { type: string }, contactEmail: { type: [string, 'null'] }, sla: { $ref: '#/components/schemas/CustomerSla' } } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/customer-portal/complaints:
+    get:
+      tags: [Portal]
+      operationId: listCustomerPortalComplaints
+      description: "고객 포털(DEC-QMS-WEB-050-2). 포털 realm(ax-partners) 토큰만 허용하며 내부 realm 토큰은 401, customer_code 클레임이 없는 토큰(협력사 토큰 등)은 403. 고객 코드는 토큰의 customer_code 클레임에서만 얻고, 마스터에 없으면 404, 포털 미사용·비활성 고객은 403. 포털로 접수한 불만(channel=PORTAL)과 고객 공개 처리된 사내 불만만 보이며 그 밖의 불만은 404(존재 여부 비노출). 본인이 접수한 불만 목록(접수 최신순 200건)."
+      security:
+        - partnerOidc: []
+      responses:
+        '200':
+          description: 목록
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/PortalComplaint' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Portal]
+      operationId: createCustomerPortalComplaint
+      description: "고객 포털(DEC-QMS-WEB-050-2). 포털 realm(ax-partners) 토큰만 허용하며 내부 realm 토큰은 401, customer_code 클레임이 없는 토큰(협력사 토큰 등)은 403. 고객 코드는 토큰의 customer_code 클레임에서만 얻고, 마스터에 없으면 404, 포털 미사용·비활성 고객은 403. 포털로 접수한 불만(channel=PORTAL)과 고객 공개 처리된 사내 불만만 보이며 그 밖의 불만은 404(존재 여부 비노출). 불만 접수. 불만 번호(PC-yymmdd-8자리)·접수 시각·고객 코드는 서버가 정하며 요청 본문에 넣으면 400. 심각도는 고객이 제안한 값이 그대로 쓰인다. 고객당 열린 포털 불만은 100건까지(초과 422, 고객 행 잠금으로 직렬화). 같은 Idempotency-Key 재전송은 같은 불만을 돌려준다."
+      security:
+        - partnerOidc: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [description, severity], properties: { customerReference: { type: string, maxLength: 128 }, lotNo: { type: string, maxLength: 128 }, quantity: { type: string, pattern: '^\d{1,12}(\.\d{1,6})?$' }, description: { type: string, maxLength: 4000 }, severity: { type: string, enum: [MINOR, MAJOR, CRITICAL] } } }
+      responses:
+        '201':
+          description: 접수된 불만
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalComplaint' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/customer-portal/complaints/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Portal]
+      operationId: getCustomerPortalComplaint
+      description: "고객 포털(DEC-QMS-WEB-050-2). 포털 realm(ax-partners) 토큰만 허용하며 내부 realm 토큰은 401, customer_code 클레임이 없는 토큰(협력사 토큰 등)은 403. 고객 코드는 토큰의 customer_code 클레임에서만 얻고, 마스터에 없으면 404, 포털 미사용·비활성 고객은 403. 포털로 접수한 불만(channel=PORTAL)과 고객 공개 처리된 사내 불만만 보이며 그 밖의 불만은 404(존재 여부 비노출). 본인 불만 상세."
+      security:
+        - partnerOidc: []
+      responses:
+        '200':
+          description: 불만
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalComplaint' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/customer-portal/complaints/{id}/attachments:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Portal]
+      operationId: listCustomerPortalComplaintAttachments
+      description: "고객 포털(DEC-QMS-WEB-050-2). 포털 realm(ax-partners) 토큰만 허용하며 내부 realm 토큰은 401, customer_code 클레임이 없는 토큰(협력사 토큰 등)은 403. 고객 코드는 토큰의 customer_code 클레임에서만 얻고, 마스터에 없으면 404, 포털 미사용·비활성 고객은 403. 포털로 접수한 불만(channel=PORTAL)과 고객 공개 처리된 사내 불만만 보이며 그 밖의 불만은 404(존재 여부 비노출). 본인 불만에 올린 증빙 목록(허용 목록 필드만). 고객은 내려받을 수 없다."
+      security:
+        - partnerOidc: []
+      responses:
+        '200':
+          description: 목록
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/PortalComplaintFile' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Portal]
+      operationId: uploadCustomerPortalComplaintAttachment
+      description: "고객 포털(DEC-QMS-WEB-050-2). 포털 realm(ax-partners) 토큰만 허용하며 내부 realm 토큰은 401, customer_code 클레임이 없는 토큰(협력사 토큰 등)은 403. 고객 코드는 토큰의 customer_code 클레임에서만 얻고, 마스터에 없으면 404, 포털 미사용·비활성 고객은 403. 포털로 접수한 불만(channel=PORTAL)과 고객 공개 처리된 사내 불만만 보이며 그 밖의 불만은 404(존재 여부 비노출). 증빙 업로드(multipart 필드 file, 선택 note). 허용 확장자 pdf·png·jpg·jpeg·xlsx, 10MB 이하(초과 413), 불만당 10개(초과 422, 행 잠금 안에서 재확인), 확장자·파일 시그니처 일치(불일치·빈 파일 422). SHA-256 내용 주소 저장이라 같은 내용 재업로드는 기존 첨부를 돌려준다(Idempotency-Key 재생 대상 아님). 종결된 불만은 409."
+      security:
+        - partnerOidc: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+                note: { type: string, maxLength: 500 }
+      responses:
+        '201':
+          description: 저장된 첨부
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalComplaintFile' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/complaints/{id}/attachments:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Complaints]
+      operationId: listComplaintAttachments
+      description: "불만 증빙 목록(사내 열람 역할). 업로드한 고객 사용자 ID·이름 포함. 포털 토큰은 401."
+      responses:
+        '200':
+          description: 목록
+          content:
+            application/json:
+              schema: { type: array, items: { allOf: [{ $ref: '#/components/schemas/PortalComplaintFile' }, { type: object, properties: { complaintId: { type: string, format: uuid }, uploadedBy: { type: string }, uploadedByName: { type: [string, 'null'] } } }] } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/complaint-attachments/{id}/file:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Complaints]
+      operationId: downloadComplaintAttachment
+      description: "불만 증빙 내려받기(qms:engineer·inspector·reviewer·approver, viewer 403). 저장 내용의 SHA-256을 검증하고(불일치·누락 409) 내려받기를 감사 기록에 남긴다. attachment·nosniff 헤더. 포털 토큰은 401."
+      responses:
+        '200':
+          description: 파일 본문
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/complaints/{id}/customer-summary:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    put:
+      tags: [Complaints]
+      operationId: saveComplaintCustomerSummary
+      description: "고객용 8D 요약 작성·갱신(qms:engineer, DEC-QMS-WEB-050-3). problem·containment·rootCause·correctiveAction 4개만 받고(그 외 필드 400, 빈 값 400, 각 2000자) 내부 비용·귀책은 실을 수 없다. 저장한 사람이 작성자(preparedBy)가 된다. 낙관적 잠금(불일치 409), 공개된 불만은 수정 불가(409). 감사 기록."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [problem, containment, rootCause, correctiveAction], properties: { problem: { type: string, maxLength: 2000 }, containment: { type: string, maxLength: 2000 }, rootCause: { type: string, maxLength: 2000 }, correctiveAction: { type: string, maxLength: 2000 } } }
+      responses:
+        '200':
+          description: 갱신된 불만
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Complaint' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/complaints/{id}/disclose:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Complaints]
+      operationId: discloseComplaintToCustomer
+      description: "고객 공개(qms:approver, DEC-QMS-WEB-050-3). 저장된 고객용 요약이 있어야 하고(422), 요약 작성자는 공개할 수 없다(403 직무분리). 이미 공개된 불만은 409, version 불일치·같은 version 동시 공개는 하나만 성공(나머지 409). 공개 후 고객 포털에 요약·진행 상태가 보이고(사내 등록 불만은 이때부터 포털에 보임, 설명은 요약의 problem으로 대체), 요약은 더 고칠 수 없다. 감사 기록(DISCLOSE)."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatchVersion'
+      responses:
+        '200':
+          description: 공개된 불만
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Complaint' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/complaints/{id}/inquiries:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Complaints]
+      operationId: listComplaintInquiries
+      description: "고객 추가 정보 요청 목록(qms:viewer 이상, DEC-QMS-WEB-050-4). 질문·답변·작성자·시각 전체."
+      responses:
+        '200':
+          description: 질의 목록(오래된 순)
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/ComplaintInquiry' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Complaints]
+      operationId: askComplaintInquiry
+      description: "고객에게 추가 정보 요청(qms:engineer, DEC-QMS-WEB-050-4). 고객에게 보이는 불만(포털 접수 또는 고객 공개)만 가능(아니면 422), 종결된 불만 409, 총 20건·미답변 5건 상한(422). 불만 행을 잠가 상한을 직렬화한다. 감사 기록(ASK)."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [question], properties: { question: { type: string, minLength: 1, maxLength: 2000 } } }
+      responses:
+        '201':
+          description: 생성된 질의(OPEN)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ComplaintInquiry' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/customer-portal/complaints/{id}/inquiries:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Portal]
+      operationId: listCustomerPortalInquiries
+      description: "고객 포털(DEC-QMS-WEB-050-4). 포털 realm(ax-partners) 토큰만 허용(내부 토큰 401, customer_code 없는 토큰 403). 본인 고객의 보이는 불만(포털 접수 또는 고객 공개)만 대상이며 그 밖은 404. 사내 작성자·회신자 식별 정보는 비노출."
+      security:
+        - partnerOidc: []
+      responses:
+        '200':
+          description: 질의 목록
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/PortalInquiry' } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/customer-portal/complaints/{id}/inquiries/{inquiryId}/answer:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+      - name: inquiryId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Portal]
+      operationId: answerCustomerPortalInquiry
+      description: "고객 포털(DEC-QMS-WEB-050-4). 포털 realm(ax-partners) 토큰만 허용(내부 토큰 401, customer_code 없는 토큰 403). 본인 고객의 보이는 불만(포털 접수 또는 고객 공개)만 대상이며 그 밖은 404. OPEN 질의에 한 번만 회신한다(이미 회신됨 409, 동시 회신은 하나만 성공, 질의 없음 404, 종결된 불만 409). 수정·재회신 없음. 감사 기록(ANSWER)."
+      security:
+        - partnerOidc: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [answer], properties: { answer: { type: string, minLength: 1, maxLength: 4000 } } }
+      responses:
+        '201':
+          description: 회신된 질의
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalInquiry' }
+        default: { $ref: '#/components/responses/Problem' }
+
   /api/v1/copq/entries:
     get:
       tags: [Copq]
@@ -5307,6 +6159,10 @@ components:
         id: { type: string, format: uuid }
         companyCode: { type: string }
         complaintNo: { type: string }
+        channel: { type: string, enum: [INTERNAL, PORTAL], description: 고객 포털 접수는 PORTAL(DEC-QMS-WEB-050-2) }
+        customerSummary: { type: [object, 'null'], description: 고객용 8D 요약 초안·공개본(DEC-QMS-WEB-050-3, 작성자 preparedBy 포함) }
+        disclosedAt: { type: [string, 'null'], format: date-time }
+        disclosedBy: { type: [string, 'null'] }
         customerCode: { type: string }
         customerReference: { type: [string, 'null'] }
         productId: { type: [string, 'null'], format: uuid }
@@ -5938,6 +6794,317 @@ components:
             scarId: { type: string, format: uuid }
             uploadedBy: { type: string, description: 협력사 포털 사용자 ID }
             uploadedByName: { type: [string, 'null'] }
+    PortalScorecard:
+      type: object
+      required: [ppm, scarOnTimeRate, scarClosureRate, grade, receivedQty, lotsInspected, lotsRejected, scarsIssued, trend]
+      properties:
+        ppm: { type: [number, 'null'] }
+        scarOnTimeRate: { type: [number, 'null'], description: SCAR 기한 내 응답률(응답률 지표) }
+        scarClosureRate: { type: [number, 'null'] }
+        grade: { type: [string, 'null'], enum: [A, B, C, null] }
+        receivedQty: { type: number }
+        lotsInspected: { type: integer }
+        lotsRejected: { type: integer }
+        scarsIssued: { type: integer }
+        trend:
+          type: array
+          description: 최근 6개월(오래된 달 먼저)
+          items:
+            type: object
+            required: [month, ppm, scarOnTimeRate, grade]
+            properties:
+              month: { type: string, pattern: '^[0-9]{4}-[0-9]{2}$' }
+              ppm: { type: [number, 'null'] }
+              scarOnTimeRate: { type: [number, 'null'] }
+              grade: { type: [string, 'null'], enum: [A, B, C, null] }
+    PortalNotice:
+      type: object
+      required: [id, title, body, createdAt, expiresAt]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        body: { type: string }
+        createdAt: { type: string, format: date-time }
+        expiresAt: { type: [string, 'null'], format: date-time }
+    CreateSupplierNotice:
+      type: object
+      additionalProperties: false
+      required: [title, body]
+      properties:
+        supplierCode: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$', description: 없으면 전체 협력사 }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        body: { type: string, minLength: 1, maxLength: 4000 }
+        expiresAt: { type: string, format: date-time }
+    SupplierNotice:
+      allOf:
+        - $ref: '#/components/schemas/PortalNotice'
+        - type: object
+          required: [companyCode, supplierCode, state, createdBy]
+          properties:
+            companyCode: { type: string }
+            supplierCode: { type: [string, 'null'] }
+            state: { type: string, enum: [ACTIVE, EXPIRED, WITHDRAWN] }
+            withdrawnAt: { type: [string, 'null'], format: date-time }
+            createdBy: { type: string }
+            createdByName: { type: [string, 'null'] }
+    PortalMessage:
+      type: object
+      required: [id, kind, title, link, createdAt, readAt]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [SCAR_ISSUED, SCAR_REJECTED, SCAR_CLOSED, NOTICE, CERT_EXPIRING, CERT_EXPIRED, PPAP_DECIDED] }
+        title: { type: string }
+        link: { type: string, description: 포털 안의 상대 경로 }
+        createdAt: { type: string, format: date-time }
+        readAt: { type: [string, 'null'], format: date-time }
+    PortalInbox:
+      type: object
+      required: [unread, items]
+      properties:
+        unread: { type: integer }
+        items: { type: array, items: { $ref: '#/components/schemas/PortalMessage' } }
+    SupplierMessage:
+      allOf:
+        - $ref: '#/components/schemas/PortalMessage'
+        - type: object
+          required: [supplierCode, emailStatus, emailAttempts]
+          properties:
+            supplierCode: { type: string }
+            emailStatus: { type: string, enum: [PENDING, SENT, FAILED, SKIPPED], description: SKIPPED는 연락처 없음·해지·7일 경과 }
+            emailAttempts: { type: integer }
+            emailSentAt: { type: [string, 'null'], format: date-time }
+            emailLastError: { type: [string, 'null'], description: 비밀·URL·수신 주소를 지운 200자 이내 요약 }
+    SupplierAuditSummary:
+      type: object
+      required: [id, auditNo, supplierCode, title, plannedDate, status, leadAuditorId, version]
+      properties:
+        id: { type: string, format: uuid }
+        auditNo: { type: string }
+        supplierCode: { type: string }
+        title: { type: string }
+        plannedDate: { type: string, format: date-time }
+        status: { type: string, enum: [PLANNED, IN_PROGRESS, COMPLETED, CLOSED] }
+        leadAuditorId: { type: string }
+        version: { type: integer }
+    SupplierAudit:
+      allOf:
+        - $ref: '#/components/schemas/SupplierAuditSummary'
+        - type: object
+          required: [scope, checklist, findings]
+          properties:
+            scope: { type: string }
+            checklist:
+              type: array
+              items:
+                type: object
+                required: [code, clause, question]
+                properties:
+                  code: { type: string }
+                  clause: { type: string }
+                  question: { type: string }
+                  result: { type: string, enum: [CONFORM, NONCONFORM, OBSERVATION, NA] }
+                  note: { type: string }
+                  answeredBy: { type: string }
+                  answeredAt: { type: string, format: date-time }
+            findings:
+              type: array
+              items:
+                type: object
+                required: [no, clause, grade, description, raisedBy, raisedAt]
+                properties:
+                  no: { type: string }
+                  checklistCode: { type: string }
+                  clause: { type: string }
+                  grade: { type: string, enum: [MAJOR, MINOR, OBSERVATION] }
+                  description: { type: string }
+                  raisedBy: { type: string }
+                  raisedAt: { type: string, format: date-time }
+                  scarId: { type: string, format: uuid }
+                  scarNo: { type: string }
+            startedAt: { type: [string, 'null'], format: date-time }
+            completedAt: { type: [string, 'null'], format: date-time }
+            closedAt: { type: [string, 'null'], format: date-time }
+            closedBy: { type: [string, 'null'] }
+    PortalPpapElement:
+      type: object
+      required: [no, requirement, notApplicable, note]
+      properties:
+        no: { type: integer, minimum: 1, maximum: 18 }
+        requirement: { type: string, enum: [SUBMIT, RETAIN, OPTIONAL] }
+        notApplicable: { type: boolean }
+        note: { type: [string, 'null'] }
+    PortalPpapFile:
+      type: object
+      required: [id, elementNo, fileName, fileMime, fileSize, fileSha256, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        elementNo: { type: integer }
+        fileName: { type: string }
+        fileMime: { type: string }
+        fileSize: { type: integer }
+        fileSha256: { type: string }
+        note: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }
+    PortalPpapReview:
+      type: object
+      required: [result, reviewedAt]
+      properties:
+        result: { type: string, enum: [APPROVED, INTERIM, REJECTED] }
+        comment: { type: [string, 'null'] }
+        reviewedAt: { type: string, format: date-time }
+    PortalPpapSummary:
+      type: object
+      required: [id, partNo, partRevision, level, status, version]
+      properties:
+        id: { type: string, format: uuid }
+        supplierCode: { type: string }
+        partNo: { type: string }
+        partRevision: { type: string }
+        level: { type: integer }
+        status: { type: string, enum: [DRAFT, SUBMITTED, APPROVED, INTERIM] }
+        submittedAt: { type: [string, 'null'], format: date-time }
+        decidedAt: { type: [string, 'null'], format: date-time }
+        version: { type: integer }
+    PortalPpap:
+      type: object
+      required: [id, partNo, partRevision, level, reason, status, elements, files, reviews, version]
+      properties:
+        id: { type: string, format: uuid }
+        partNo: { type: string }
+        partRevision: { type: string }
+        level: { type: integer }
+        reason: { type: string }
+        status: { type: string, enum: [DRAFT, SUBMITTED, APPROVED, INTERIM] }
+        elements: { type: array, items: { $ref: '#/components/schemas/PortalPpapElement' } }
+        files: { type: array, items: { $ref: '#/components/schemas/PortalPpapFile' } }
+        reviews: { type: array, items: { $ref: '#/components/schemas/PortalPpapReview' } }
+        submittedAt: { type: [string, 'null'], format: date-time }
+        decidedAt: { type: [string, 'null'], format: date-time }
+        version: { type: integer }
+        createdAt: { type: string, format: date-time }
+    SupplierPpap:
+      description: 사내 보기. 포털 보기에 협력사 코드·등록자·검토자(reviews[].reviewedBy)·파일 업로더 ID가 더해진다.
+      type: object
+      required: [id, supplierCode, partNo, partRevision, level, reason, status, elements, files, reviews, version]
+      properties:
+        id: { type: string, format: uuid }
+        supplierCode: { type: string }
+        partNo: { type: string }
+        partRevision: { type: string }
+        level: { type: integer }
+        reason: { type: string }
+        status: { type: string, enum: [DRAFT, SUBMITTED, APPROVED, INTERIM] }
+        elements: { type: array, items: { $ref: '#/components/schemas/PortalPpapElement' } }
+        files: { type: array, items: { $ref: '#/components/schemas/PortalPpapFile' } }
+        reviews:
+          type: array
+          items:
+            type: object
+            required: [result, reviewedAt]
+            properties:
+              result: { type: string, enum: [APPROVED, INTERIM, REJECTED] }
+              comment: { type: [string, 'null'] }
+              reviewedAt: { type: string, format: date-time }
+              reviewedBy: { type: string }
+        submittedAt: { type: [string, 'null'], format: date-time }
+        submittedBy: { type: [string, 'null'] }
+        decidedAt: { type: [string, 'null'], format: date-time }
+        decidedBy: { type: [string, 'null'] }
+        version: { type: integer }
+    CustomerSla:
+      description: 심각도별 접수일 기준 기한(달력일). 초기 응답 ≤ 봉쇄 ≤ 8D 최종보고.
+      type: object
+      required: [MINOR, MAJOR, CRITICAL]
+      properties:
+        MINOR: { type: object, required: [respondDays, containDays, reportDays], properties: { respondDays: { type: integer, minimum: 1, maximum: 365 }, containDays: { type: integer, minimum: 1, maximum: 365 }, reportDays: { type: integer, minimum: 1, maximum: 365 } } }
+        MAJOR: { type: object, required: [respondDays, containDays, reportDays], properties: { respondDays: { type: integer, minimum: 1, maximum: 365 }, containDays: { type: integer, minimum: 1, maximum: 365 }, reportDays: { type: integer, minimum: 1, maximum: 365 } } }
+        CRITICAL: { type: object, required: [respondDays, containDays, reportDays], properties: { respondDays: { type: integer, minimum: 1, maximum: 365 }, containDays: { type: integer, minimum: 1, maximum: 365 }, reportDays: { type: integer, minimum: 1, maximum: 365 } } }
+    Customer:
+      type: object
+      required: [id, code, name, contactEmail, portalEnabled, active, sla, version]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        contactEmail: { type: [string, 'null'] }
+        portalEnabled: { type: boolean }
+        active: { type: boolean }
+        sla: { $ref: '#/components/schemas/CustomerSla' }
+        createdBy: { type: string }
+        version: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    PortalComplaint:
+      description: 포털 보기. 사내 연결(NCR·8D 단계 내용·담당자)·채널·등록자는 비노출. 사내 등록 불만은 고객 공개 후에만 보인다.
+      type: object
+      required: [id, complaintNo, description, severity, receivedAt, status, version, stagesCompleted, stagesTotal, due, customerSummary]
+      properties:
+        id: { type: string, format: uuid }
+        complaintNo: { type: string }
+        customerReference: { type: [string, 'null'] }
+        lotNo: { type: [string, 'null'] }
+        quantity: { type: [string, 'null'] }
+        description: { type: string }
+        severity: { type: string, enum: [MINOR, MAJOR, CRITICAL] }
+        receivedAt: { type: string, format: date-time }
+        status: { type: string, enum: [OPEN, IN_PROGRESS, CLOSED] }
+        version: { type: integer }
+        stagesCompleted: { type: integer, minimum: 0, maximum: 9, description: 완료된 8D 단계 수(내용은 비노출) }
+        stagesTotal: { type: integer, enum: [9] }
+        due:
+          type: object
+          description: 접수 시각 + 고객 SLA 일수(심각도별 달력일)
+          required: [respondBy, containBy, reportBy]
+          properties:
+            respondBy: { type: string, format: date-time }
+            containBy: { type: string, format: date-time }
+            reportBy: { type: string, format: date-time }
+        customerSummary:
+          type: [object, 'null']
+          description: 사내 승인자가 고객 공개한 8D 요약. 공개 전에는 null.
+          properties:
+            problem: { type: string }
+            containment: { type: string }
+            rootCause: { type: string }
+            correctiveAction: { type: string }
+            disclosedAt: { type: string, format: date-time }
+    PortalComplaintFile:
+      type: object
+      required: [id, fileName, fileMime, fileSize, fileSha256, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        fileName: { type: string }
+        fileMime: { type: string }
+        fileSize: { type: integer }
+        fileSha256: { type: string }
+        note: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }
+    ComplaintInquiry:
+      type: object
+      required: [id, complaintId, question, status, askedBy, askedAt]
+      properties:
+        id: { type: string, format: uuid }
+        complaintId: { type: string, format: uuid }
+        question: { type: string }
+        status: { type: string, enum: [OPEN, ANSWERED] }
+        answer: { type: [string, 'null'] }
+        askedBy: { type: string }
+        askedByName: { type: [string, 'null'] }
+        askedAt: { type: string, format: date-time }
+        answeredBy: { type: [string, 'null'] }
+        answeredByName: { type: [string, 'null'] }
+        answeredAt: { type: [string, 'null'], format: date-time }
+    PortalInquiry:
+      type: object
+      description: 고객 포털용 질의 보기(작성자·회신자 식별 비노출)
+      required: [id, question, status, askedAt]
+      properties:
+        id: { type: string, format: uuid }
+        question: { type: string }
+        status: { type: string, enum: [OPEN, ANSWERED] }
+        answer: { type: [string, 'null'] }
+        askedAt: { type: string, format: date-time }
+        answeredAt: { type: [string, 'null'], format: date-time }
     NotificationStatus:
       type: object
       required: [channels, events, digestHour]
