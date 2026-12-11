@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: AX-QMS Domain API G0 Baseline
-  version: 0.32.0-customer-disclosure
+  version: 0.33.0-customer-inquiry
   description: 2026-07-18 사용자 승인 Contract-First G0 기준선(32 Operation)에 2026-10-12 DEC-QMS-WEB-008 추적 연결 3 Operation, DEC-QMS-WEB-009 문서관리 11 Operation을 추가했다. P6(DEC-QMS-WEB-030) 고객 불만·8D·SCAR·협력사 평가표 11 Operation. DEC-QMS-WEB-031 사용자명 디렉터리·고객·협력사 열람 범위, DEC-QMS-WEB-032 PLM 제품 마스터 연계 3 Operation. P7(DEC-QMS-WEB-033) 내부감사·지적·통합 조치 16 Operation. P8(DEC-QMS-WEB-034) PFMEA·관리계획·초도품 검사 21 Operation. P12(DEC-QMS-WEB-038) 신뢰성 시험 계획·결과·예정·고장 Pareto 11 Operation. P13(DEC-QMS-WEB-039) 교육 과정·이수 기록·내 현황·자격 매트릭스 8 Operation. O1(DEC-QMS-WEB-040) 하드닝 — Operation 추가 없음. 변경관리(DEC-QMS-WEB-044) 4M 변경 12 Operation. 품질비용(DEC-QMS-WEB-045) COPQ 14 Operation, 협력사 평가표에 귀책 COPQ·구상 필드. APQP·PPAP(DEC-QMS-WEB-046) APQP 프로젝트·게이트 6, PPAP 제출 6 Operation. AI 지원(DEC-QMS-WEB-047) 초안·해석·사용 표시 3 Operation, 질의 범위에 PFMEA·관리계획·FAI·APQP·PPAP·변경·COPQ 추가.
 servers:
   - url: /
@@ -4298,6 +4298,84 @@ paths:
               schema: { $ref: '#/components/schemas/Complaint' }
         default: { $ref: '#/components/responses/Problem' }
 
+  /api/v1/complaints/{id}/inquiries:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Complaints]
+      operationId: listComplaintInquiries
+      description: "고객 추가 정보 요청 목록(qms:viewer 이상, DEC-QMS-WEB-050-4). 질문·답변·작성자·시각 전체."
+      responses:
+        '200':
+          description: 질의 목록(오래된 순)
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/ComplaintInquiry' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Complaints]
+      operationId: askComplaintInquiry
+      description: "고객에게 추가 정보 요청(qms:engineer, DEC-QMS-WEB-050-4). 고객에게 보이는 불만(포털 접수 또는 고객 공개)만 가능(아니면 422), 종결된 불만 409, 총 20건·미답변 5건 상한(422). 불만 행을 잠가 상한을 직렬화한다. 감사 기록(ASK)."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [question], properties: { question: { type: string, minLength: 1, maxLength: 2000 } } }
+      responses:
+        '201':
+          description: 생성된 질의(OPEN)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ComplaintInquiry' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/customer-portal/complaints/{id}/inquiries:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Portal]
+      operationId: listCustomerPortalInquiries
+      description: "고객 포털(DEC-QMS-WEB-050-4). 포털 realm(ax-partners) 토큰만 허용(내부 토큰 401, customer_code 없는 토큰 403). 본인 고객의 보이는 불만(포털 접수 또는 고객 공개)만 대상이며 그 밖은 404. 사내 작성자·회신자 식별 정보는 비노출."
+      security:
+        - partnerOidc: []
+      responses:
+        '200':
+          description: 질의 목록
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/PortalInquiry' } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/customer-portal/complaints/{id}/inquiries/{inquiryId}/answer:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+      - name: inquiryId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Portal]
+      operationId: answerCustomerPortalInquiry
+      description: "고객 포털(DEC-QMS-WEB-050-4). 포털 realm(ax-partners) 토큰만 허용(내부 토큰 401, customer_code 없는 토큰 403). 본인 고객의 보이는 불만(포털 접수 또는 고객 공개)만 대상이며 그 밖은 404. OPEN 질의에 한 번만 회신한다(이미 회신됨 409, 동시 회신은 하나만 성공, 질의 없음 404, 종결된 불만 409). 수정·재회신 없음. 감사 기록(ANSWER)."
+      security:
+        - partnerOidc: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [answer], properties: { answer: { type: string, minLength: 1, maxLength: 4000 } } }
+      responses:
+        '201':
+          description: 회신된 질의
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalInquiry' }
+        default: { $ref: '#/components/responses/Problem' }
+
   /api/v1/copq/entries:
     get:
       tags: [Copq]
@@ -7001,6 +7079,32 @@ components:
         fileSha256: { type: string }
         note: { type: [string, 'null'] }
         createdAt: { type: string, format: date-time }
+    ComplaintInquiry:
+      type: object
+      required: [id, complaintId, question, status, askedBy, askedAt]
+      properties:
+        id: { type: string, format: uuid }
+        complaintId: { type: string, format: uuid }
+        question: { type: string }
+        status: { type: string, enum: [OPEN, ANSWERED] }
+        answer: { type: [string, 'null'] }
+        askedBy: { type: string }
+        askedByName: { type: [string, 'null'] }
+        askedAt: { type: string, format: date-time }
+        answeredBy: { type: [string, 'null'] }
+        answeredByName: { type: [string, 'null'] }
+        answeredAt: { type: [string, 'null'], format: date-time }
+    PortalInquiry:
+      type: object
+      description: 고객 포털용 질의 보기(작성자·회신자 식별 비노출)
+      required: [id, question, status, askedAt]
+      properties:
+        id: { type: string, format: uuid }
+        question: { type: string }
+        status: { type: string, enum: [OPEN, ANSWERED] }
+        answer: { type: [string, 'null'] }
+        askedAt: { type: string, format: date-time }
+        answeredAt: { type: [string, 'null'], format: date-time }
     NotificationStatus:
       type: object
       required: [channels, events, digestHour]
