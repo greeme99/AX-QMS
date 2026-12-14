@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: AX-QMS Domain API G0 Baseline
-  version: 0.33.0-customer-inquiry
+  version: 0.34.0-customer-closure
   description: 2026-07-18 사용자 승인 Contract-First G0 기준선(32 Operation)에 2026-10-12 DEC-QMS-WEB-008 추적 연결 3 Operation, DEC-QMS-WEB-009 문서관리 11 Operation을 추가했다. P6(DEC-QMS-WEB-030) 고객 불만·8D·SCAR·협력사 평가표 11 Operation. DEC-QMS-WEB-031 사용자명 디렉터리·고객·협력사 열람 범위, DEC-QMS-WEB-032 PLM 제품 마스터 연계 3 Operation. P7(DEC-QMS-WEB-033) 내부감사·지적·통합 조치 16 Operation. P8(DEC-QMS-WEB-034) PFMEA·관리계획·초도품 검사 21 Operation. P12(DEC-QMS-WEB-038) 신뢰성 시험 계획·결과·예정·고장 Pareto 11 Operation. P13(DEC-QMS-WEB-039) 교육 과정·이수 기록·내 현황·자격 매트릭스 8 Operation. O1(DEC-QMS-WEB-040) 하드닝 — Operation 추가 없음. 변경관리(DEC-QMS-WEB-044) 4M 변경 12 Operation. 품질비용(DEC-QMS-WEB-045) COPQ 14 Operation, 협력사 평가표에 귀책 COPQ·구상 필드. APQP·PPAP(DEC-QMS-WEB-046) APQP 프로젝트·게이트 6, PPAP 제출 6 Operation. AI 지원(DEC-QMS-WEB-047) 초안·해석·사용 표시 3 Operation, 질의 범위에 PFMEA·관리계획·FAI·APQP·PPAP·변경·COPQ 추가.
 servers:
   - url: /
@@ -4376,6 +4376,30 @@ paths:
               schema: { $ref: '#/components/schemas/PortalInquiry' }
         default: { $ref: '#/components/responses/Problem' }
 
+  /api/v1/customer-portal/complaints/{id}/confirmation:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Portal]
+      operationId: confirmCustomerPortalComplaintClosure
+      description: "고객 포털(DEC-QMS-WEB-050-5). 포털 realm(ax-partners) 토큰만 허용(내부 토큰 401, customer_code 없는 토큰 403). 본인 고객의 보이는 불만(포털 접수 또는 고객 공개, 묶인 자식 불만 제외)만 대상이며 그 밖은 404. 사내가 D8로 종결(CLOSED)한 불만을 한 번 확인한다: 종결 전·이미 확인됨 409(동시 요청은 하나만 성공). decision ACCEPT|REJECT와 만족도 1~5. REJECT이거나 만족도 2 이하면 재오픈(IN_PROGRESS, D4~D8 완료 기록 삭제, 재오픈 횟수 +1, 확인 이력 보존, 사내 알림 이벤트 com.ax.qms.complaint.reopened.v1)이며 이때 comment 필수(422). 감사 기록(CONFIRM_CLOSURE|REOPEN)."
+      security:
+        - partnerOidc: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [decision, satisfaction], properties: { decision: { type: string, enum: [ACCEPT, REJECT] }, satisfaction: { type: integer, minimum: 1, maximum: 5 }, comment: { type: string, maxLength: 2000 } } }
+      responses:
+        '201':
+          description: 확인 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalClosureResult' }
+        default: { $ref: '#/components/responses/Problem' }
+
   /api/v1/copq/entries:
     get:
       tags: [Copq]
@@ -6163,6 +6187,9 @@ components:
         customerSummary: { type: [object, 'null'], description: 고객용 8D 요약 초안·공개본(DEC-QMS-WEB-050-3, 작성자 preparedBy 포함) }
         disclosedAt: { type: [string, 'null'], format: date-time }
         disclosedBy: { type: [string, 'null'] }
+        confirmations: { type: array, description: '고객 종결 확인 이력(DEC-QMS-WEB-050-5): decision, satisfaction, comment, at, by, reopened', items: { type: object } }
+        confirmedAt: { type: [string, 'null'], format: date-time }
+        reopenCount: { type: integer, minimum: 0 }
         customerCode: { type: string }
         customerReference: { type: [string, 'null'] }
         productId: { type: [string, 'null'], format: uuid }
@@ -7037,7 +7064,7 @@ components:
     PortalComplaint:
       description: 포털 보기. 사내 연결(NCR·8D 단계 내용·담당자)·채널·등록자는 비노출. 사내 등록 불만은 고객 공개 후에만 보인다.
       type: object
-      required: [id, complaintNo, description, severity, receivedAt, status, version, stagesCompleted, stagesTotal, due, customerSummary]
+      required: [id, complaintNo, description, severity, receivedAt, status, version, stagesCompleted, stagesTotal, confirmedAt, reopenCount, due, customerSummary]
       properties:
         id: { type: string, format: uuid }
         complaintNo: { type: string }
@@ -7051,6 +7078,8 @@ components:
         version: { type: integer }
         stagesCompleted: { type: integer, minimum: 0, maximum: 9, description: 완료된 8D 단계 수(내용은 비노출) }
         stagesTotal: { type: integer, enum: [9] }
+        confirmedAt: { type: [string, 'null'], format: date-time, description: 고객이 현재 종결을 승인한 시각 }
+        reopenCount: { type: integer, minimum: 0, description: 고객 거부·낮은 만족도로 재오픈된 횟수 }
         due:
           type: object
           description: 접수 시각 + 고객 SLA 일수(심각도별 달력일)
@@ -7105,6 +7134,14 @@ components:
         answer: { type: [string, 'null'] }
         askedAt: { type: string, format: date-time }
         answeredAt: { type: [string, 'null'], format: date-time }
+    PortalClosureResult:
+      type: object
+      required: [reopened, status, confirmedAt, reopenCount]
+      properties:
+        reopened: { type: boolean }
+        status: { type: string, enum: [CLOSED, IN_PROGRESS] }
+        confirmedAt: { type: [string, 'null'], format: date-time, description: 승인 시각. 재오픈이면 null. }
+        reopenCount: { type: integer, minimum: 0 }
     NotificationStatus:
       type: object
       required: [channels, events, digestHour]
