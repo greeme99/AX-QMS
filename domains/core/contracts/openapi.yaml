@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: AX-QMS Domain API G0 Baseline
-  version: 0.34.0-customer-closure
+  version: 0.35.0-customer-sla
   description: 2026-07-18 사용자 승인 Contract-First G0 기준선(32 Operation)에 2026-10-12 DEC-QMS-WEB-008 추적 연결 3 Operation, DEC-QMS-WEB-009 문서관리 11 Operation을 추가했다. P6(DEC-QMS-WEB-030) 고객 불만·8D·SCAR·협력사 평가표 11 Operation. DEC-QMS-WEB-031 사용자명 디렉터리·고객·협력사 열람 범위, DEC-QMS-WEB-032 PLM 제품 마스터 연계 3 Operation. P7(DEC-QMS-WEB-033) 내부감사·지적·통합 조치 16 Operation. P8(DEC-QMS-WEB-034) PFMEA·관리계획·초도품 검사 21 Operation. P12(DEC-QMS-WEB-038) 신뢰성 시험 계획·결과·예정·고장 Pareto 11 Operation. P13(DEC-QMS-WEB-039) 교육 과정·이수 기록·내 현황·자격 매트릭스 8 Operation. O1(DEC-QMS-WEB-040) 하드닝 — Operation 추가 없음. 변경관리(DEC-QMS-WEB-044) 4M 변경 12 Operation. 품질비용(DEC-QMS-WEB-045) COPQ 14 Operation, 협력사 평가표에 귀책 COPQ·구상 필드. APQP·PPAP(DEC-QMS-WEB-046) APQP 프로젝트·게이트 6, PPAP 제출 6 Operation. AI 지원(DEC-QMS-WEB-047) 초안·해석·사용 표시 3 Operation, 질의 범위에 PFMEA·관리계획·FAI·APQP·PPAP·변경·COPQ 추가.
 servers:
   - url: /
@@ -4400,6 +4400,45 @@ paths:
               schema: { $ref: '#/components/schemas/PortalClosureResult' }
         default: { $ref: '#/components/responses/Problem' }
 
+  /api/v1/complaint-sla-alerts:
+    get:
+      tags: [Complaints]
+      operationId: listComplaintSlaAlerts
+      description: "고객 불만 SLA 알림 수신함(qms:viewer 이상, DEC-QMS-WEB-050-6). 회사 단위 최근 200건, 최신순. 메일 발송 상태 포함."
+      responses:
+        '200':
+          description: 알림 목록
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/ComplaintSlaAlert' } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/complaint-sla-alerts/scan:
+    post:
+      tags: [Complaints]
+      operationId: scanComplaintSlaAlerts
+      description: "SLA 수동 스캔(qms:engineer). 최근 90일 미종결 불만의 RESPOND/CONTAIN/REPORT 기한을 계산해 초과(OVERDUE)·24시간 이내 임박(DUE_SOON) 알림을 만든다. 같은 불만·마일스톤·상태는 한 번만 생성(멱등). 주기 스캔은 서버가 COMPLAINT_SLA_SCAN_MS(기본 10분)마다 자동 수행."
+      responses:
+        '201':
+          description: 신규 생성 건수
+          content:
+            application/json:
+              schema: { type: object, required: [created], properties: { created: { type: integer, minimum: 0 } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/complaint-sla-alerts/{id}/read:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Complaints]
+      operationId: readComplaintSlaAlert
+      description: "알림 읽음 처리(qms:engineer). 처음 읽은 시각을 유지하며 재호출해도 변하지 않는다. 없는 ID는 404."
+      responses:
+        '201':
+          description: 알림
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ComplaintSlaAlert' }
+        default: { $ref: '#/components/responses/Problem' }
+
   /api/v1/copq/entries:
     get:
       tags: [Copq]
@@ -7142,6 +7181,23 @@ components:
         status: { type: string, enum: [CLOSED, IN_PROGRESS] }
         confirmedAt: { type: [string, 'null'], format: date-time, description: 승인 시각. 재오픈이면 null. }
         reopenCount: { type: integer, minimum: 0 }
+    ComplaintSlaAlert:
+      type: object
+      required: [id, complaintId, complaintNo, customerCode, milestone, state, dueAt, createdAt, readAt]
+      properties:
+        id: { type: string, format: uuid }
+        complaintId: { type: string, format: uuid }
+        complaintNo: { type: string }
+        customerCode: { type: string }
+        milestone: { type: string, enum: [RESPOND, CONTAIN, REPORT], description: 1차 대응(D0)·봉쇄(D3)·최종 보고(종결) 기한 }
+        state: { type: string, enum: [DUE_SOON, OVERDUE] }
+        dueAt: { type: string, format: date-time }
+        createdAt: { type: string, format: date-time }
+        readAt: { type: [string, 'null'], format: date-time }
+        emailStatus: { type: string, enum: [PENDING, SENT, SKIPPED, FAILED], description: 목록 조회에만 포함. 고객 메일은 포털 링크와 건수만 담는다. }
+        emailAttempts: { type: integer, minimum: 0 }
+        emailSentAt: { type: [string, 'null'], format: date-time }
+        emailLastError: { type: [string, 'null'] }
     NotificationStatus:
       type: object
       required: [channels, events, digestHour]
