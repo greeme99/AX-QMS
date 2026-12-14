@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: AX-QMS Domain API G0 Baseline
-  version: 0.36.0-training-session
+  version: 0.37.0-training-exam
   description: 2026-07-18 사용자 승인 Contract-First G0 기준선(32 Operation)에 2026-10-12 DEC-QMS-WEB-008 추적 연결 3 Operation, DEC-QMS-WEB-009 문서관리 11 Operation을 추가했다. P6(DEC-QMS-WEB-030) 고객 불만·8D·SCAR·협력사 평가표 11 Operation. DEC-QMS-WEB-031 사용자명 디렉터리·고객·협력사 열람 범위, DEC-QMS-WEB-032 PLM 제품 마스터 연계 3 Operation. P7(DEC-QMS-WEB-033) 내부감사·지적·통합 조치 16 Operation. P8(DEC-QMS-WEB-034) PFMEA·관리계획·초도품 검사 21 Operation. P12(DEC-QMS-WEB-038) 신뢰성 시험 계획·결과·예정·고장 Pareto 11 Operation. P13(DEC-QMS-WEB-039) 교육 과정·이수 기록·내 현황·자격 매트릭스 8 Operation. O1(DEC-QMS-WEB-040) 하드닝 — Operation 추가 없음. 변경관리(DEC-QMS-WEB-044) 4M 변경 12 Operation. 품질비용(DEC-QMS-WEB-045) COPQ 14 Operation, 협력사 평가표에 귀책 COPQ·구상 필드. APQP·PPAP(DEC-QMS-WEB-046) APQP 프로젝트·게이트 6, PPAP 제출 6 Operation. AI 지원(DEC-QMS-WEB-047) 초안·해석·사용 표시 3 Operation, 질의 범위에 PFMEA·관리계획·FAI·APQP·PPAP·변경·COPQ 추가.
 servers:
   - url: /
@@ -4553,6 +4553,74 @@ paths:
               schema: { type: object, required: [id, status], properties: { id: { type: string, format: uuid }, status: { type: string, enum: [CANCELLED] } } }
         default: { $ref: '#/components/responses/Problem' }
 
+  /api/v1/training-courses/{id}/exam:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    put:
+      tags: [Training]
+      operationId: putTrainingExam
+      description: "과정 시험 정의 전체 교체(없으면 생성, qms:engineer, DEC-QMS-WEB-051-2). 객관식 단일 정답: 문항 2~50개·보기 2~6개(중복 불가)·answer는 보기 번호(0부터, 범위 밖 422), 합격선 1~100(%), 재응시 상한 maxAttempts 1~10. 변경은 이후 응시에만 적용, version 증가, 감사 기록. 없는 과정 404."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [passScore, maxAttempts, questions], properties: { passScore: { type: integer, minimum: 1, maximum: 100 }, maxAttempts: { type: integer, minimum: 1, maximum: 10 }, questions: { type: array, minItems: 2, maxItems: 50, items: { type: object, additionalProperties: false, required: [text, choices, answer], properties: { text: { type: string, maxLength: 500 }, choices: { type: array, minItems: 2, maxItems: 6, items: { type: string, maxLength: 200 } }, answer: { type: integer, minimum: 0, maximum: 5 } } } } } }
+      responses:
+        '200':
+          description: 저장된 시험(정답 포함)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrainingExam' }
+        default: { $ref: '#/components/responses/Problem' }
+    get:
+      tags: [Training]
+      operationId: getTrainingExam
+      description: "정답 포함 시험 정의(qms:engineer·reviewer·approver만). 시험이 없으면 404."
+      responses:
+        '200':
+          description: 시험(정답 포함)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrainingExam' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/training-courses/{id}/exam/take:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Training]
+      operationId: takeTrainingExam
+      description: "응시 화면용: 정답을 제외한 문항과 내 응시 자격(열람 역할·inspector). eligible=false 사유: ATTENDANCE_REQUIRED(출석 처리 전)·ALREADY_PASSED(마지막 출석 이후 합격)·NO_ATTEMPTS_LEFT(상한 소진). 응시 횟수는 마지막 출석 이후만 센다."
+      responses:
+        '200':
+          description: 응시 정보
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrainingExamTake' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/training-courses/{id}/exam/attempts:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Training]
+      operationId: submitTrainingExam
+      description: "시험 제출(본인). answers는 문항 수와 같은 길이의 보기 번호 배열(아니면 400, 횟수 미차감). 응시 자격 없음·상한 소진·이미 합격·비활성 과정 409. 서버가 채점(정수 % 반올림, 합격선 이상 PASS)하고 같은 트랜잭션에서 이수 기록(PASS/FAIL)을 만든다. 동시 제출은 시험 행 잠금으로 상한 이내. 응답에 정답은 없다."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [answers], properties: { answers: { type: array, minItems: 1, maxItems: 50, items: { type: integer, minimum: 0 } } } }
+      responses:
+        '201':
+          description: 채점 결과
+          content:
+            application/json:
+              schema: { type: object, required: [attemptId, score, result, passScore, attemptsLeft, recordId], properties: { attemptId: { type: string, format: uuid }, score: { type: integer, minimum: 0, maximum: 100 }, result: { type: string, enum: [PASS, FAIL] }, passScore: { type: integer }, attemptsLeft: { type: integer, minimum: 0 }, recordId: { type: string, format: uuid } } }
+        default: { $ref: '#/components/responses/Problem' }
+
   /api/v1/copq/entries:
     get:
       tags: [Copq]
@@ -7353,6 +7421,30 @@ components:
         location: { type: [string, 'null'] }
         sessionStatus: { type: [string, 'null'], enum: [PLANNED, CANCELLED, null] }
         attendance: { type: string, enum: [ENROLLED, ATTENDED, ABSENT] }
+    TrainingExam:
+      type: object
+      required: [id, courseId, passScore, maxAttempts, questions, version]
+      properties:
+        id: { type: string, format: uuid }
+        courseId: { type: string, format: uuid }
+        passScore: { type: integer, minimum: 1, maximum: 100 }
+        maxAttempts: { type: integer, minimum: 1, maximum: 10 }
+        questions: { type: array, items: { type: object, required: [text, choices, answer], properties: { text: { type: string }, choices: { type: array, items: { type: string } }, answer: { type: integer } } } }
+        version: { type: integer }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    TrainingExamTake:
+      type: object
+      required: [examId, passScore, maxAttempts, questions, eligible, reason, attemptsLeft]
+      properties:
+        examId: { type: string, format: uuid }
+        passScore: { type: integer }
+        maxAttempts: { type: integer }
+        questions: { type: array, items: { type: object, required: [text, choices], properties: { text: { type: string }, choices: { type: array, items: { type: string } } } } }
+        eligible: { type: boolean }
+        reason: { type: [string, 'null'], enum: [ATTENDANCE_REQUIRED, ALREADY_PASSED, NO_ATTEMPTS_LEFT, null] }
+        attemptsLeft: { type: integer, minimum: 0 }
     NotificationStatus:
       type: object
       required: [channels, events, digestHour]
