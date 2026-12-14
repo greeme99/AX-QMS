@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: AX-QMS Domain API G0 Baseline
-  version: 0.37.0-training-exam
+  version: 0.38.0-training-matrix
   description: 2026-07-18 사용자 승인 Contract-First G0 기준선(32 Operation)에 2026-10-12 DEC-QMS-WEB-008 추적 연결 3 Operation, DEC-QMS-WEB-009 문서관리 11 Operation을 추가했다. P6(DEC-QMS-WEB-030) 고객 불만·8D·SCAR·협력사 평가표 11 Operation. DEC-QMS-WEB-031 사용자명 디렉터리·고객·협력사 열람 범위, DEC-QMS-WEB-032 PLM 제품 마스터 연계 3 Operation. P7(DEC-QMS-WEB-033) 내부감사·지적·통합 조치 16 Operation. P8(DEC-QMS-WEB-034) PFMEA·관리계획·초도품 검사 21 Operation. P12(DEC-QMS-WEB-038) 신뢰성 시험 계획·결과·예정·고장 Pareto 11 Operation. P13(DEC-QMS-WEB-039) 교육 과정·이수 기록·내 현황·자격 매트릭스 8 Operation. O1(DEC-QMS-WEB-040) 하드닝 — Operation 추가 없음. 변경관리(DEC-QMS-WEB-044) 4M 변경 12 Operation. 품질비용(DEC-QMS-WEB-045) COPQ 14 Operation, 협력사 평가표에 귀책 COPQ·구상 필드. APQP·PPAP(DEC-QMS-WEB-046) APQP 프로젝트·게이트 6, PPAP 제출 6 Operation. AI 지원(DEC-QMS-WEB-047) 초안·해석·사용 표시 3 Operation, 질의 범위에 PFMEA·관리계획·FAI·APQP·PPAP·변경·COPQ 추가.
 servers:
   - url: /
@@ -2904,9 +2904,10 @@ paths:
     get:
       tags: [Training]
       operationId: getTrainingMatrix
-      description: 열람 역할은 qms:engineer·reviewer·approver·effectiveness-reviewer·viewer(검사원 제외). 과정별 대상자(디렉터리의 대상 역할 보유자와 기록 보유자) 자격 상태.
+      description: 열람 역할은 qms:engineer·reviewer·approver·effectiveness-reviewer·viewer(검사원 제외). 과정별 자격 상태. 대상자 = 이수 기록·열린 재교육 과제가 있는 사람 + 회차(ENROLLED·ATTENDED)에 배정된 사람(이수 기록이 없어도 MISSING으로 표시, 결석 처리된 배정은 제외). nextSession은 가장 이른 PLANNED 회차, awaitingExam은 시험이 있는 과정에서 출석했지만 그 뒤 합격하지 않은 경우. summary는 state 필터와 무관하게 과정 전체 상태별 인원.
       parameters:
         - { name: courseId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: state, in: query, required: false, schema: { type: string, enum: [QUALIFIED, EXPIRING, EXPIRED, RETRAINING, MISSING] } }
       responses:
         '200':
           description: 자격 매트릭스
@@ -7690,17 +7691,18 @@ components:
         documentRevision: { type: [string, 'null'] }
     TrainingMatrixCourse:
       type: object
-      required: [courseId, courseNo, title, active, trainees]
+      required: [courseId, courseNo, title, active, summary, trainees]
       properties:
         courseId: { type: string, format: uuid }
         courseNo: { type: string }
         title: { type: string }
         active: { type: boolean }
+        summary: { type: object, required: [QUALIFIED, EXPIRING, EXPIRED, RETRAINING, MISSING], properties: { QUALIFIED: { type: integer }, EXPIRING: { type: integer }, EXPIRED: { type: integer }, RETRAINING: { type: integer }, MISSING: { type: integer } } }
         trainees:
           type: array
           items:
             type: object
-            required: [traineeId, displayName, state, latestResult, latestCompletedAt, expiresAt, documentRevision, retrainingRevision]
+            required: [traineeId, displayName, state, latestResult, latestCompletedAt, expiresAt, documentRevision, retrainingRevision, nextSession, awaitingExam]
             properties:
               traineeId: { type: string }
               displayName: { type: [string, 'null'] }
@@ -7710,6 +7712,8 @@ components:
               expiresAt: { type: [string, 'null'], format: date-time }
               documentRevision: { type: [string, 'null'] }
               retrainingRevision: { type: [string, 'null'], description: 미결 재교육의 문서 개정 }
+              nextSession: { type: [object, 'null'], required: [sessionId, startsAt], properties: { sessionId: { type: string, format: uuid }, startsAt: { type: string, format: date-time } } }
+              awaitingExam: { type: boolean }
     ChangeRequestStatus: { type: string, enum: [DRAFT, PENDING_APPROVAL, APPROVED, IN_IMPLEMENTATION, CLOSED, REJECTED, CANCELLED] }
     ChangeImpact:
       type: object
