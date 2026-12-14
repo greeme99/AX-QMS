@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: AX-QMS Domain API G0 Baseline
-  version: 0.35.0-customer-sla
+  version: 0.36.0-training-session
   description: 2026-07-18 사용자 승인 Contract-First G0 기준선(32 Operation)에 2026-10-12 DEC-QMS-WEB-008 추적 연결 3 Operation, DEC-QMS-WEB-009 문서관리 11 Operation을 추가했다. P6(DEC-QMS-WEB-030) 고객 불만·8D·SCAR·협력사 평가표 11 Operation. DEC-QMS-WEB-031 사용자명 디렉터리·고객·협력사 열람 범위, DEC-QMS-WEB-032 PLM 제품 마스터 연계 3 Operation. P7(DEC-QMS-WEB-033) 내부감사·지적·통합 조치 16 Operation. P8(DEC-QMS-WEB-034) PFMEA·관리계획·초도품 검사 21 Operation. P12(DEC-QMS-WEB-038) 신뢰성 시험 계획·결과·예정·고장 Pareto 11 Operation. P13(DEC-QMS-WEB-039) 교육 과정·이수 기록·내 현황·자격 매트릭스 8 Operation. O1(DEC-QMS-WEB-040) 하드닝 — Operation 추가 없음. 변경관리(DEC-QMS-WEB-044) 4M 변경 12 Operation. 품질비용(DEC-QMS-WEB-045) COPQ 14 Operation, 협력사 평가표에 귀책 COPQ·구상 필드. APQP·PPAP(DEC-QMS-WEB-046) APQP 프로젝트·게이트 6, PPAP 제출 6 Operation. AI 지원(DEC-QMS-WEB-047) 초안·해석·사용 표시 3 Operation, 질의 범위에 PFMEA·관리계획·FAI·APQP·PPAP·변경·COPQ 추가.
 servers:
   - url: /
@@ -4439,6 +4439,120 @@ paths:
               schema: { $ref: '#/components/schemas/ComplaintSlaAlert' }
         default: { $ref: '#/components/responses/Problem' }
 
+  /api/v1/training-courses/{id}/sessions:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Training]
+      operationId: listTrainingSessions
+      description: "과정의 교육 회차 목록(열람 역할·inspector, DEC-QMS-WEB-051-1). 시작 시각 최근 순 최대 200건, 배정 인원 enrolled 포함. 타사·없음 404."
+      responses:
+        '200':
+          description: 회차 목록
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/TrainingSession' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Training]
+      operationId: createTrainingSession
+      description: "교육 회차 등록(qms:engineer). 시작 시각은 과거 30일~미래 400일(소급 등록 허용, 밖은 422), 정원 1~500. 비활성 과정 409. 상태·생성자는 서버가 정한다(본문 주입 400). 감사 기록."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [startsAt, capacity], properties: { startsAt: { type: string, format: date-time }, capacity: { type: integer, minimum: 1, maximum: 500 }, location: { type: string, maxLength: 100 }, instructor: { type: string, maxLength: 100 } } }
+      responses:
+        '201':
+          description: 생성된 회차
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrainingSession' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/training/my-sessions:
+    get:
+      tags: [Training]
+      operationId: listMyTrainingSessions
+      description: "내가 배정된 교육 회차(본인 것만, 최근 순 최대 200건). 열람 역할·inspector."
+      responses:
+        '200':
+          description: 내 회차
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/MyTrainingSession' } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/training-sessions/{id}/enrollments:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Training]
+      operationId: listTrainingEnrollments
+      description: "회차 배정 명단(열람 역할, inspector 제외). 표시 이름 포함. 타사·없음 404."
+      responses:
+        '200':
+          description: 배정 명단
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/TrainingEnrollment' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Training]
+      operationId: enrollTrainingSession
+      description: "회차에 대상자 배정(qms:engineer). 이미 배정된 사람은 건너뛰어 멱등, 새로 더할 인원이 남은 자리를 넘으면 409(회차 행 잠금으로 동시 신청도 정원 이내), 취소된 회차·비활성 과정 409, 같은 회사에 없는 사용자 422, 중복 ID 400. 한 번에 최대 50명."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [traineeIds], properties: { traineeIds: { type: array, minItems: 1, maxItems: 50, uniqueItems: true, items: { type: string, maxLength: 100 } } } }
+      responses:
+        '201':
+          description: 배정 결과
+          content:
+            application/json:
+              schema: { type: object, required: [added, skipped, enrolled, capacity], properties: { added: { type: integer }, skipped: { type: integer }, enrolled: { type: integer }, capacity: { type: integer } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/training-sessions/{id}/attendance:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Training]
+      operationId: recordTrainingAttendance
+      description: "출석 처리(qms:engineer). 시작 시각이 지난 PLANNED 회차의 ENROLLED만 대상. attended=true는 같은 트랜잭션에서 이수 기록(PASS)을 만들고 ATTENDED, false는 ABSENT. 본인 항목 403, 미배정 422, 이미 처리됨·미시작·취소·비활성 과정 409(동시 요청은 하나만 성공), 한 건이라도 실패하면 전부 롤백. 한 번에 최대 50건."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [entries], properties: { entries: { type: array, minItems: 1, maxItems: 50, items: { type: object, additionalProperties: false, required: [traineeId, attended], properties: { traineeId: { type: string, maxLength: 100 }, attended: { type: boolean } } } } } }
+      responses:
+        '201':
+          description: 처리 결과
+          content:
+            application/json:
+              schema: { type: object, required: [attended, absent], properties: { attended: { type: integer }, absent: { type: integer } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/training-sessions/{id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Training]
+      operationId: cancelTrainingSession
+      description: "회차 취소(qms:engineer). PLANNED만, 출석 처리된 사람이 있으면 409. 취소 후 배정·출석 불가. 감사 기록."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201':
+          description: 취소 결과
+          content:
+            application/json:
+              schema: { type: object, required: [id, status], properties: { id: { type: string, format: uuid }, status: { type: string, enum: [CANCELLED] } } }
+        default: { $ref: '#/components/responses/Problem' }
+
   /api/v1/copq/entries:
     get:
       tags: [Copq]
@@ -7198,6 +7312,47 @@ components:
         emailAttempts: { type: integer, minimum: 0 }
         emailSentAt: { type: [string, 'null'], format: date-time }
         emailLastError: { type: [string, 'null'] }
+    TrainingSession:
+      type: object
+      required: [id, companyCode, courseId, startsAt, capacity, status, createdBy, createdAt, enrolled]
+      properties:
+        id: { type: string, format: uuid }
+        companyCode: { type: string }
+        courseId: { type: string, format: uuid }
+        startsAt: { type: string, format: date-time }
+        location: { type: [string, 'null'] }
+        instructor: { type: [string, 'null'] }
+        capacity: { type: integer, minimum: 1 }
+        status: { type: string, enum: [PLANNED, CANCELLED] }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+        enrolled: { type: integer, minimum: 0, description: 배정 인원(결석 포함) }
+    TrainingEnrollment:
+      type: object
+      required: [id, sessionId, courseId, traineeId, attendance, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        sessionId: { type: string, format: uuid }
+        courseId: { type: string, format: uuid }
+        traineeId: { type: string }
+        displayName: { type: [string, 'null'] }
+        attendance: { type: string, enum: [ENROLLED, ATTENDED, ABSENT] }
+        recordId: { type: [string, 'null'], format: uuid, description: ATTENDED일 때 그때 만든 이수 기록(PASS) }
+        decidedAt: { type: [string, 'null'], format: date-time }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+    MyTrainingSession:
+      type: object
+      required: [sessionId, courseId, attendance]
+      properties:
+        sessionId: { type: string, format: uuid }
+        courseId: { type: string, format: uuid }
+        courseNo: { type: [string, 'null'] }
+        title: { type: [string, 'null'] }
+        startsAt: { type: [string, 'null'], format: date-time }
+        location: { type: [string, 'null'] }
+        sessionStatus: { type: [string, 'null'], enum: [PLANNED, CANCELLED, null] }
+        attendance: { type: string, enum: [ENROLLED, ATTENDED, ABSENT] }
     NotificationStatus:
       type: object
       required: [channels, events, digestHour]
