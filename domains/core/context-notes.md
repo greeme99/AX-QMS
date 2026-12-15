@@ -373,6 +373,7 @@
 
 ## 2026-12-15 인계 (●●○ 교육 DEC-051 1~4단계 완료·푸시 → 내부감사 DEC-052 범위 확정, 구현 미착수)
 1. 완료
+- 설비 보전 1단계(DEC-053-1): 설비 마스터·이력 API 5, 계약 0.44.0-maint-asset(293 ops), 마이그레이션 `23_maintenance_assets`(qms·qms_o2 적용), 단위 194/194·maintenance-asset E2E 4/4. 기존 계측기 `Equipment`·`MaintenanceRecord`(P4)와 이름 충돌을 피해 `MaintenanceAsset`/`MaintenanceAssetEvent`(src/maintenance/). 이력 kind는 후속 단계(PM·고장)에서 확장. 다음: 2단계 예방보전 계획(주기 일수)·작업지시·실행, 3단계 고장 접수→수리→검증(설비 STOPPED↔RUNNING 연동, 다운타임, NCR/CAPA 참조 ID), 4단계 KPI.
 - 내부감사 4단계(DEC-052-4): 보고서·종결 API 2(`PUT report`·`POST close`), 계약 0.43.0-audit-close(288 ops), 마이그레이션 없음, audit-close E2E 4/4(CAPA를 종결까지 실제 진행). 내부감사 DEC-052 전체 완료. 원격 브랜치 스택: `qms/internal-audit-plan`·`-conduct`·`-capa`·`-close`(training-alerts 위).
 - 내부감사 3단계(DEC-052-3): 지적→기존 CAPA API 1(`findings/:no/capa`), 계약 0.42.0-audit-capa(286 ops), 마이그레이션 없음, audit-capa E2E 4/4. CAPA 생성은 prisma.capa.create 직접(quality.service와 같은 필드), 감사로그 CREATE Capa. 다음: 4단계 보고서·검토(모든 MAJOR·MINOR의 CAPA가 CLOSED여야 종결, 종결자는 수행에 참여하지 않은 승인자 — answerers·raisedBy·startedBy·completedBy·CAPA createdBy 제외).
 - 내부감사 2단계(DEC-052-2): 점검표·수행 API 4(start·checklist/:code·findings·complete), 계약 0.41.0-audit-conduct(285 ops), 마이그레이션 없음, 단위 190/190·conduct E2E 4/4. 수행은 CONDUCT 역할(engineer·reviewer·approver)+배정된 감사원 확인(서비스), 시작·완료는 팀장만. E2E 호출자는 토큰 사용자(qms.reviewer)이고 감사원 ID는 sub-qms.reviewer(다름). 다음: 3단계 지적→기존 CAPA 생성(지적 findings[].capaId 컬럼은 정책 타입에 이미 있음), 4단계 보고서·검토(수행자 아닌 승인자, 모든 CAPA 종결 후).

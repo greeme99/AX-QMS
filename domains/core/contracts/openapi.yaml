@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: AX-QMS Domain API G0 Baseline
-  version: 0.43.0-audit-close
+  version: 0.44.0-maint-asset
   description: 2026-07-18 사용자 승인 Contract-First G0 기준선(32 Operation)에 2026-10-12 DEC-QMS-WEB-008 추적 연결 3 Operation, DEC-QMS-WEB-009 문서관리 11 Operation을 추가했다. P6(DEC-QMS-WEB-030) 고객 불만·8D·SCAR·협력사 평가표 11 Operation. DEC-QMS-WEB-031 사용자명 디렉터리·고객·협력사 열람 범위, DEC-QMS-WEB-032 PLM 제품 마스터 연계 3 Operation. P7(DEC-QMS-WEB-033) 내부감사·지적·통합 조치 16 Operation. P8(DEC-QMS-WEB-034) PFMEA·관리계획·초도품 검사 21 Operation. P12(DEC-QMS-WEB-038) 신뢰성 시험 계획·결과·예정·고장 Pareto 11 Operation. P13(DEC-QMS-WEB-039) 교육 과정·이수 기록·내 현황·자격 매트릭스 8 Operation. O1(DEC-QMS-WEB-040) 하드닝 — Operation 추가 없음. 변경관리(DEC-QMS-WEB-044) 4M 변경 12 Operation. 품질비용(DEC-QMS-WEB-045) COPQ 14 Operation, 협력사 평가표에 귀책 COPQ·구상 필드. APQP·PPAP(DEC-QMS-WEB-046) APQP 프로젝트·게이트 6, PPAP 제출 6 Operation. AI 지원(DEC-QMS-WEB-047) 초안·해석·사용 표시 3 Operation, 질의 범위에 PFMEA·관리계획·FAI·APQP·PPAP·변경·COPQ 추가.
 servers:
   - url: /
@@ -4898,6 +4898,95 @@ paths:
               schema: { $ref: '#/components/schemas/InternalAuditPlan' }
         default: { $ref: '#/components/responses/Problem' }
 
+  /api/v1/maintenance-assets:
+    get:
+      tags: [Metrology]
+      operationId: listMaintenanceAssets
+      description: "보전 설비 목록(열람 역할, DEC-QMS-WEB-053-1). status·line 필터, 설비번호 순 최대 200건. 계측기 교정용 equipment와 별개 마스터."
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [RUNNING, STOPPED, RETIRED] } }
+        - { name: line, in: query, required: false, schema: { type: string, maxLength: 64 } }
+      responses:
+        '200':
+          description: 설비 요약 목록
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/MaintenanceAssetSummary' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Metrology]
+      operationId: createMaintenanceAsset
+      description: "보전 설비 등록(qms:engineer). assetNo 형식(영숫자·.-_ 40자 이내), 같은 회사에서 중복이면 409. gaugeEquipmentId는 같은 회사의 equipment여야 한다(422). installedOn은 실제 날짜이며 미래일 수 없다(422). 등록 이력(REGISTERED)이 남는다."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateMaintenanceAsset' }
+      responses:
+        '201':
+          description: 등록된 설비
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MaintenanceAsset' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/maintenance-assets/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Metrology]
+      operationId: getMaintenanceAsset
+      description: "설비 상세와 최근 이력 200건(최근 순, 열람 역할)."
+      responses:
+        '200':
+          description: 설비와 이력
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MaintenanceAssetDetail' }
+        default: { $ref: '#/components/responses/Problem' }
+    patch:
+      tags: [Metrology]
+      operationId: updateMaintenanceAsset
+      description: "설비 정보 수정(qms:engineer). 보낸 항목만 바꾸고 line·location·gaugeEquipmentId·installedOn은 null로 비운다. 빈 요청 400, version 불일치 409, 폐기된 설비 409. 수정 이력(UPDATED)이 남는다."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - { name: if-match-version, in: header, required: true, schema: { type: integer, minimum: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateMaintenanceAsset' }
+      responses:
+        '200':
+          description: 갱신된 설비
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MaintenanceAsset' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/maintenance-assets/{id}/status:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Metrology]
+      operationId: changeMaintenanceAssetStatus
+      description: "설비 상태 변경(qms:engineer). RUNNING↔STOPPED, 둘 다 RETIRED 가능, RETIRED는 되돌릴 수 없다(409). STOPPED·RETIRED는 reason 필수(422). 동시 변경은 version으로 한 건만 성공(409). 상태 변경 이력(STATUS_CHANGED)이 남는다."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - { name: if-match-version, in: header, required: true, schema: { type: integer, minimum: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChangeMaintenanceAssetStatus' }
+      responses:
+        '201':
+          description: 변경된 설비
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MaintenanceAsset' }
+        default: { $ref: '#/components/responses/Problem' }
+
   /api/v1/copq/entries:
     get:
       tags: [Copq]
@@ -7848,6 +7937,71 @@ components:
       properties:
         summary: { type: string, maxLength: 4000 }
         conclusion: { type: string, enum: [EFFECTIVE, NEEDS_IMPROVEMENT, INEFFECTIVE] }
+    CreateMaintenanceAsset:
+      type: object
+      required: [assetNo, name]
+      properties:
+        assetNo: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$' }
+        name: { type: string, maxLength: 200 }
+        line: { type: string, maxLength: 64 }
+        location: { type: string, maxLength: 128 }
+        gaugeEquipmentId: { type: string, format: uuid, description: 계측기 equipment 참조(선택) }
+        installedOn: { type: string, format: date }
+    UpdateMaintenanceAsset:
+      type: object
+      properties:
+        name: { type: string, maxLength: 200 }
+        line: { type: [string, 'null'], maxLength: 64 }
+        location: { type: [string, 'null'], maxLength: 128 }
+        gaugeEquipmentId: { type: [string, 'null'], format: uuid }
+        installedOn: { type: [string, 'null'], format: date }
+    ChangeMaintenanceAssetStatus:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [RUNNING, STOPPED, RETIRED] }
+        reason: { type: string, maxLength: 2000, description: STOPPED·RETIRED는 필수 }
+    MaintenanceAssetSummary:
+      type: object
+      required: [id, assetNo, name, status, version]
+      properties:
+        id: { type: string, format: uuid }
+        assetNo: { type: string }
+        name: { type: string }
+        line: { type: [string, 'null'] }
+        location: { type: [string, 'null'] }
+        status: { type: string, enum: [RUNNING, STOPPED, RETIRED] }
+        version: { type: integer }
+    MaintenanceAsset:
+      allOf:
+        - $ref: '#/components/schemas/MaintenanceAssetSummary'
+        - type: object
+          required: [createdBy, createdAt, updatedAt]
+          properties:
+            gaugeEquipmentId: { type: [string, 'null'], format: uuid }
+            installedOn: { type: [string, 'null'], format: date-time }
+            createdBy: { type: string }
+            createdAt: { type: string, format: date-time }
+            updatedAt: { type: string, format: date-time }
+    MaintenanceAssetEvent:
+      type: object
+      required: [id, assetId, kind, createdBy, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        assetId: { type: string, format: uuid }
+        kind: { type: string, description: 'REGISTERED, UPDATED, STATUS_CHANGED (후속 단계에서 보전 작업 종류 추가)' }
+        fromStatus: { type: [string, 'null'] }
+        toStatus: { type: [string, 'null'] }
+        note: { type: [string, 'null'] }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+    MaintenanceAssetDetail:
+      allOf:
+        - $ref: '#/components/schemas/MaintenanceAsset'
+        - type: object
+          required: [events]
+          properties:
+            events: { type: array, items: { $ref: '#/components/schemas/MaintenanceAssetEvent' } }
     NotificationStatus:
       type: object
       required: [channels, events, digestHour]
