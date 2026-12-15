@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: AX-QMS Domain API G0 Baseline
-  version: 0.46.0-maint-breakdown
+  version: 0.47.0-maint-kpi
   description: 2026-07-18 사용자 승인 Contract-First G0 기준선(32 Operation)에 2026-10-12 DEC-QMS-WEB-008 추적 연결 3 Operation, DEC-QMS-WEB-009 문서관리 11 Operation을 추가했다. P6(DEC-QMS-WEB-030) 고객 불만·8D·SCAR·협력사 평가표 11 Operation. DEC-QMS-WEB-031 사용자명 디렉터리·고객·협력사 열람 범위, DEC-QMS-WEB-032 PLM 제품 마스터 연계 3 Operation. P7(DEC-QMS-WEB-033) 내부감사·지적·통합 조치 16 Operation. P8(DEC-QMS-WEB-034) PFMEA·관리계획·초도품 검사 21 Operation. P12(DEC-QMS-WEB-038) 신뢰성 시험 계획·결과·예정·고장 Pareto 11 Operation. P13(DEC-QMS-WEB-039) 교육 과정·이수 기록·내 현황·자격 매트릭스 8 Operation. O1(DEC-QMS-WEB-040) 하드닝 — Operation 추가 없음. 변경관리(DEC-QMS-WEB-044) 4M 변경 12 Operation. 품질비용(DEC-QMS-WEB-045) COPQ 14 Operation, 협력사 평가표에 귀책 COPQ·구상 필드. APQP·PPAP(DEC-QMS-WEB-046) APQP 프로젝트·게이트 6, PPAP 제출 6 Operation. AI 지원(DEC-QMS-WEB-047) 초안·해석·사용 표시 3 Operation, 질의 범위에 PFMEA·관리계획·FAI·APQP·PPAP·변경·COPQ 추가.
 servers:
   - url: /
@@ -5277,6 +5277,23 @@ paths:
               schema: { $ref: '#/components/schemas/MaintenanceBreakdown' }
         default: { $ref: '#/components/responses/Problem' }
 
+  /api/v1/maintenance-kpi:
+    get:
+      tags: [Metrology]
+      operationId: getMaintenanceKpi
+      description: "설비 보전 KPI(열람 역할, DEC-QMS-WEB-053-4). 기간 from~to(YYYY-MM-DD, 양끝 포함, 생략 시 최근 90일, 최대 366일, to가 미래면 지금으로 자름). 설비별 가동시간=기간-다운타임, 가동률=가동시간/기간, MTBF=가동시간/고장 수, MTTR=다운타임/고장 수. 고장 수는 발생 시각이 기간에 드는 검증 완료 stopsAsset 고장만 센다(비정지 고장은 nonStopBreakdowns). 설비 등록 이후 시간만 기간으로 센다. 고장이 없으면 MTBF·MTTR은 null, 기간이 0분이면 가동률도 null."
+      parameters:
+        - { name: assetId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: from, in: query, required: false, schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: 설비별 KPI와 합계
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MaintenanceKpi' }
+        default: { $ref: '#/components/responses/Problem' }
+
   /api/v1/copq/entries:
     get:
       tags: [Copq]
@@ -8401,6 +8418,36 @@ components:
         version: { type: integer }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
+    MaintenanceKpiValues:
+      type: object
+      required: [periodMinutes, failures, downtimeMinutes]
+      properties:
+        periodMinutes: { type: integer }
+        failures: { type: integer }
+        downtimeMinutes: { type: integer }
+        availabilityPct: { type: [number, 'null'] }
+        mtbfMinutes: { type: [integer, 'null'] }
+        mttrMinutes: { type: [integer, 'null'] }
+    MaintenanceKpi:
+      type: object
+      required: [from, to, total, assets]
+      properties:
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time }
+        total: { $ref: '#/components/schemas/MaintenanceKpiValues' }
+        assets:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/MaintenanceKpiValues'
+              - type: object
+                required: [assetId, assetNo, name, status, nonStopBreakdowns]
+                properties:
+                  assetId: { type: string, format: uuid }
+                  assetNo: { type: string }
+                  name: { type: string }
+                  status: { type: string, enum: [RUNNING, STOPPED, RETIRED] }
+                  nonStopBreakdowns: { type: integer }
     NotificationStatus:
       type: object
       required: [channels, events, digestHour]
