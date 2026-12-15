@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: AX-QMS Domain API G0 Baseline
-  version: 0.35.0-customer-sla
+  version: 0.40.0-audit-plan
   description: 2026-07-18 사용자 승인 Contract-First G0 기준선(32 Operation)에 2026-10-12 DEC-QMS-WEB-008 추적 연결 3 Operation, DEC-QMS-WEB-009 문서관리 11 Operation을 추가했다. P6(DEC-QMS-WEB-030) 고객 불만·8D·SCAR·협력사 평가표 11 Operation. DEC-QMS-WEB-031 사용자명 디렉터리·고객·협력사 열람 범위, DEC-QMS-WEB-032 PLM 제품 마스터 연계 3 Operation. P7(DEC-QMS-WEB-033) 내부감사·지적·통합 조치 16 Operation. P8(DEC-QMS-WEB-034) PFMEA·관리계획·초도품 검사 21 Operation. P12(DEC-QMS-WEB-038) 신뢰성 시험 계획·결과·예정·고장 Pareto 11 Operation. P13(DEC-QMS-WEB-039) 교육 과정·이수 기록·내 현황·자격 매트릭스 8 Operation. O1(DEC-QMS-WEB-040) 하드닝 — Operation 추가 없음. 변경관리(DEC-QMS-WEB-044) 4M 변경 12 Operation. 품질비용(DEC-QMS-WEB-045) COPQ 14 Operation, 협력사 평가표에 귀책 COPQ·구상 필드. APQP·PPAP(DEC-QMS-WEB-046) APQP 프로젝트·게이트 6, PPAP 제출 6 Operation. AI 지원(DEC-QMS-WEB-047) 초안·해석·사용 표시 3 Operation, 질의 범위에 PFMEA·관리계획·FAI·APQP·PPAP·변경·COPQ 추가.
 servers:
   - url: /
@@ -2904,9 +2904,10 @@ paths:
     get:
       tags: [Training]
       operationId: getTrainingMatrix
-      description: 열람 역할은 qms:engineer·reviewer·approver·effectiveness-reviewer·viewer(검사원 제외). 과정별 대상자(디렉터리의 대상 역할 보유자와 기록 보유자) 자격 상태.
+      description: 열람 역할은 qms:engineer·reviewer·approver·effectiveness-reviewer·viewer(검사원 제외). 과정별 자격 상태. 대상자 = 이수 기록·열린 재교육 과제가 있는 사람 + 회차(ENROLLED·ATTENDED)에 배정된 사람(이수 기록이 없어도 MISSING으로 표시, 결석 처리된 배정은 제외). nextSession은 가장 이른 PLANNED 회차, awaitingExam은 시험이 있는 과정에서 출석했지만 그 뒤 합격하지 않은 경우. summary는 state 필터와 무관하게 과정 전체 상태별 인원.
       parameters:
         - { name: courseId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: state, in: query, required: false, schema: { type: string, enum: [QUALIFIED, EXPIRING, EXPIRED, RETRAINING, MISSING] } }
       responses:
         '200':
           description: 자격 매트릭스
@@ -4437,6 +4438,320 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ComplaintSlaAlert' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/training-courses/{id}/sessions:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Training]
+      operationId: listTrainingSessions
+      description: "과정의 교육 회차 목록(열람 역할·inspector, DEC-QMS-WEB-051-1). 시작 시각 최근 순 최대 200건, 배정 인원 enrolled 포함. 타사·없음 404."
+      responses:
+        '200':
+          description: 회차 목록
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/TrainingSession' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Training]
+      operationId: createTrainingSession
+      description: "교육 회차 등록(qms:engineer). 시작 시각은 과거 30일~미래 400일(소급 등록 허용, 밖은 422), 정원 1~500. 비활성 과정 409. 상태·생성자는 서버가 정한다(본문 주입 400). 감사 기록."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [startsAt, capacity], properties: { startsAt: { type: string, format: date-time }, capacity: { type: integer, minimum: 1, maximum: 500 }, location: { type: string, maxLength: 100 }, instructor: { type: string, maxLength: 100 } } }
+      responses:
+        '201':
+          description: 생성된 회차
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrainingSession' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/training/my-sessions:
+    get:
+      tags: [Training]
+      operationId: listMyTrainingSessions
+      description: "내가 배정된 교육 회차(본인 것만, 최근 순 최대 200건). 열람 역할·inspector."
+      responses:
+        '200':
+          description: 내 회차
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/MyTrainingSession' } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/training-sessions/{id}/enrollments:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Training]
+      operationId: listTrainingEnrollments
+      description: "회차 배정 명단(열람 역할, inspector 제외). 표시 이름 포함. 타사·없음 404."
+      responses:
+        '200':
+          description: 배정 명단
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/TrainingEnrollment' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Training]
+      operationId: enrollTrainingSession
+      description: "회차에 대상자 배정(qms:engineer). 이미 배정된 사람은 건너뛰어 멱등, 새로 더할 인원이 남은 자리를 넘으면 409(회차 행 잠금으로 동시 신청도 정원 이내), 취소된 회차·비활성 과정 409, 같은 회사에 없는 사용자 422, 중복 ID 400. 한 번에 최대 50명."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [traineeIds], properties: { traineeIds: { type: array, minItems: 1, maxItems: 50, uniqueItems: true, items: { type: string, maxLength: 100 } } } }
+      responses:
+        '201':
+          description: 배정 결과
+          content:
+            application/json:
+              schema: { type: object, required: [added, skipped, enrolled, capacity], properties: { added: { type: integer }, skipped: { type: integer }, enrolled: { type: integer }, capacity: { type: integer } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/training-sessions/{id}/attendance:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Training]
+      operationId: recordTrainingAttendance
+      description: "출석 처리(qms:engineer). 시작 시각이 지난 PLANNED 회차의 ENROLLED만 대상. attended=true는 같은 트랜잭션에서 이수 기록(PASS)을 만들고 ATTENDED, false는 ABSENT. 본인 항목 403, 미배정 422, 이미 처리됨·미시작·취소·비활성 과정 409(동시 요청은 하나만 성공), 한 건이라도 실패하면 전부 롤백. 한 번에 최대 50건."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [entries], properties: { entries: { type: array, minItems: 1, maxItems: 50, items: { type: object, additionalProperties: false, required: [traineeId, attended], properties: { traineeId: { type: string, maxLength: 100 }, attended: { type: boolean } } } } } }
+      responses:
+        '201':
+          description: 처리 결과
+          content:
+            application/json:
+              schema: { type: object, required: [attended, absent], properties: { attended: { type: integer }, absent: { type: integer } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/training-sessions/{id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Training]
+      operationId: cancelTrainingSession
+      description: "회차 취소(qms:engineer). PLANNED만, 출석 처리된 사람이 있으면 409. 취소 후 배정·출석 불가. 감사 기록."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201':
+          description: 취소 결과
+          content:
+            application/json:
+              schema: { type: object, required: [id, status], properties: { id: { type: string, format: uuid }, status: { type: string, enum: [CANCELLED] } } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/training-courses/{id}/exam:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    put:
+      tags: [Training]
+      operationId: putTrainingExam
+      description: "과정 시험 정의 전체 교체(없으면 생성, qms:engineer, DEC-QMS-WEB-051-2). 객관식 단일 정답: 문항 2~50개·보기 2~6개(중복 불가)·answer는 보기 번호(0부터, 범위 밖 422), 합격선 1~100(%), 재응시 상한 maxAttempts 1~10. 변경은 이후 응시에만 적용, version 증가, 감사 기록. 없는 과정 404."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [passScore, maxAttempts, questions], properties: { passScore: { type: integer, minimum: 1, maximum: 100 }, maxAttempts: { type: integer, minimum: 1, maximum: 10 }, questions: { type: array, minItems: 2, maxItems: 50, items: { type: object, additionalProperties: false, required: [text, choices, answer], properties: { text: { type: string, maxLength: 500 }, choices: { type: array, minItems: 2, maxItems: 6, items: { type: string, maxLength: 200 } }, answer: { type: integer, minimum: 0, maximum: 5 } } } } } }
+      responses:
+        '200':
+          description: 저장된 시험(정답 포함)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrainingExam' }
+        default: { $ref: '#/components/responses/Problem' }
+    get:
+      tags: [Training]
+      operationId: getTrainingExam
+      description: "정답 포함 시험 정의(qms:engineer·reviewer·approver만). 시험이 없으면 404."
+      responses:
+        '200':
+          description: 시험(정답 포함)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrainingExam' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/training-courses/{id}/exam/take:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Training]
+      operationId: takeTrainingExam
+      description: "응시 화면용: 정답을 제외한 문항과 내 응시 자격(열람 역할·inspector). eligible=false 사유: ATTENDANCE_REQUIRED(출석 처리 전)·ALREADY_PASSED(마지막 출석 이후 합격)·NO_ATTEMPTS_LEFT(상한 소진). 응시 횟수는 마지막 출석 이후만 센다."
+      responses:
+        '200':
+          description: 응시 정보
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrainingExamTake' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/training-courses/{id}/exam/attempts:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Training]
+      operationId: submitTrainingExam
+      description: "시험 제출(본인). answers는 문항 수와 같은 길이의 보기 번호 배열(아니면 400, 횟수 미차감). 응시 자격 없음·상한 소진·이미 합격·비활성 과정 409. 서버가 채점(정수 % 반올림, 합격선 이상 PASS)하고 같은 트랜잭션에서 이수 기록(PASS/FAIL)을 만든다. 동시 제출은 시험 행 잠금으로 상한 이내. 응답에 정답은 없다."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [answers], properties: { answers: { type: array, minItems: 1, maxItems: 50, items: { type: integer, minimum: 0 } } } }
+      responses:
+        '201':
+          description: 채점 결과
+          content:
+            application/json:
+              schema: { type: object, required: [attemptId, score, result, passScore, attemptsLeft, recordId], properties: { attemptId: { type: string, format: uuid }, score: { type: integer, minimum: 0, maximum: 100 }, result: { type: string, enum: [PASS, FAIL] }, passScore: { type: integer }, attemptsLeft: { type: integer, minimum: 0 }, recordId: { type: string, format: uuid } } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/training-alerts:
+    get:
+      tags: [Training]
+      operationId: listTrainingAlerts
+      description: "교육 만료·미이수 알림 수신함(열람 역할·inspector, DEC-QMS-WEB-051-4). 기본은 내 알림(이수자 본인), all=true는 qms:engineer·reviewer·approver만 회사 전체(그 외 403, 값이 true/false가 아니면 400). 최근 순 200건. kind: EXPIRING(유효 이수 만료 30일 이내)·EXPIRED(만료)·RETRAINING_OVERDUE(재교육 과제 30일 초과)."
+      parameters:
+        - { name: all, in: query, required: false, schema: { type: string, enum: ['true', 'false'] } }
+      responses:
+        '200':
+          description: 알림 목록
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/TrainingAlert' } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/training-alerts/scan:
+    post:
+      tags: [Training]
+      operationId: scanTrainingAlerts
+      description: "회사 단위 수동 스캔(qms:engineer, 운영 점검·시험용). 주기 스캔은 서버가 TRAINING_ALERT_SCAN_MS(기본 1시간)마다 전 회사를 돈다. dedupeKey(과정·이수자·종류·만료일/과제)로 같은 상태는 한 번만 생성, 임박→만료는 새 알림. 열린 재교육 과제가 있는 이수자는 만료 알림 대신 재교육 알림만. 메일은 보내지 않는다."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201':
+          description: 생성 건수
+          content:
+            application/json:
+              schema: { type: object, required: [created], properties: { created: { type: integer, minimum: 0 } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/training-alerts/{id}/read:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Training]
+      operationId: readTrainingAlert
+      description: "내 알림 읽음 처리(멱등). 남의 알림·없는 알림은 404."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201':
+          description: 알림
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrainingAlert' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /api/v1/audit-plans:
+    get:
+      tags: [Audit]
+      operationId: listAuditPlans
+      description: "연간 내부감사 계획 목록(열람 역할, DEC-QMS-WEB-052-1). year·status 필터, 예정일·감사번호 순 최대 200건. 기존 audits(표준 기반 감사)와 별개."
+      parameters:
+        - { name: year, in: query, required: false, schema: { type: integer, minimum: 2000, maximum: 2200 } }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [PLANNED, IN_PROGRESS, COMPLETED, CLOSED, CANCELLED] } }
+      responses:
+        '200':
+          description: 계획 요약 목록
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/InternalAuditPlanSummary' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Audit]
+      operationId: createAuditPlan
+      description: "감사 계획 등록(qms:engineer). 감사원은 같은 회사의 알려진 사용자, 팀장은 감사원 중 1명, 누구도 감사 대상 부서(대소문자·공백 무시) 소속이면 안 된다(자기 부서 감사 금지, 422). 예정일은 과거 1년~미래 3년. 감사번호 중복 409."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateAuditPlan' }
+      responses:
+        '201':
+          description: 등록된 계획
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InternalAuditPlan' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/audit-plans/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Audit]
+      operationId: getAuditPlan
+      description: "감사 계획 상세(열람 역할)."
+      responses:
+        '200':
+          description: 계획
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InternalAuditPlan' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/audit-plans/{id}/auditors:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    put:
+      tags: [Audit]
+      operationId: replaceAuditPlanAuditors
+      description: "감사원 전체 교체(qms:engineer, PLANNED만, 아니면 409). 독립성을 다시 검사한다. if-match-version 불일치 409."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - { name: if-match-version, in: header, required: true, schema: { type: integer, minimum: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReplaceAuditPlanAuditors' }
+      responses:
+        '200':
+          description: 갱신된 계획
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InternalAuditPlan' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/audit-plans/{id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Audit]
+      operationId: cancelAuditPlan
+      description: "계획 취소(qms:engineer, PLANNED만, 아니면 409). 취소 뒤에는 변경할 수 없다. if-match-version 필수."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - { name: if-match-version, in: header, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '201':
+          description: 취소된 계획
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InternalAuditPlan' }
         default: { $ref: '#/components/responses/Problem' }
 
   /api/v1/copq/entries:
@@ -7198,6 +7513,130 @@ components:
         emailAttempts: { type: integer, minimum: 0 }
         emailSentAt: { type: [string, 'null'], format: date-time }
         emailLastError: { type: [string, 'null'] }
+    TrainingSession:
+      type: object
+      required: [id, companyCode, courseId, startsAt, capacity, status, createdBy, createdAt, enrolled]
+      properties:
+        id: { type: string, format: uuid }
+        companyCode: { type: string }
+        courseId: { type: string, format: uuid }
+        startsAt: { type: string, format: date-time }
+        location: { type: [string, 'null'] }
+        instructor: { type: [string, 'null'] }
+        capacity: { type: integer, minimum: 1 }
+        status: { type: string, enum: [PLANNED, CANCELLED] }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+        enrolled: { type: integer, minimum: 0, description: 배정 인원(결석 포함) }
+    TrainingEnrollment:
+      type: object
+      required: [id, sessionId, courseId, traineeId, attendance, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        sessionId: { type: string, format: uuid }
+        courseId: { type: string, format: uuid }
+        traineeId: { type: string }
+        displayName: { type: [string, 'null'] }
+        attendance: { type: string, enum: [ENROLLED, ATTENDED, ABSENT] }
+        recordId: { type: [string, 'null'], format: uuid, description: ATTENDED일 때 그때 만든 이수 기록(PASS) }
+        decidedAt: { type: [string, 'null'], format: date-time }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+    MyTrainingSession:
+      type: object
+      required: [sessionId, courseId, attendance]
+      properties:
+        sessionId: { type: string, format: uuid }
+        courseId: { type: string, format: uuid }
+        courseNo: { type: [string, 'null'] }
+        title: { type: [string, 'null'] }
+        startsAt: { type: [string, 'null'], format: date-time }
+        location: { type: [string, 'null'] }
+        sessionStatus: { type: [string, 'null'], enum: [PLANNED, CANCELLED, null] }
+        attendance: { type: string, enum: [ENROLLED, ATTENDED, ABSENT] }
+    TrainingExam:
+      type: object
+      required: [id, courseId, passScore, maxAttempts, questions, version]
+      properties:
+        id: { type: string, format: uuid }
+        courseId: { type: string, format: uuid }
+        passScore: { type: integer, minimum: 1, maximum: 100 }
+        maxAttempts: { type: integer, minimum: 1, maximum: 10 }
+        questions: { type: array, items: { type: object, required: [text, choices, answer], properties: { text: { type: string }, choices: { type: array, items: { type: string } }, answer: { type: integer } } } }
+        version: { type: integer }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    TrainingExamTake:
+      type: object
+      required: [examId, passScore, maxAttempts, questions, eligible, reason, attemptsLeft]
+      properties:
+        examId: { type: string, format: uuid }
+        passScore: { type: integer }
+        maxAttempts: { type: integer }
+        questions: { type: array, items: { type: object, required: [text, choices], properties: { text: { type: string }, choices: { type: array, items: { type: string } } } } }
+        eligible: { type: boolean }
+        reason: { type: [string, 'null'], enum: [ATTENDANCE_REQUIRED, ALREADY_PASSED, NO_ATTEMPTS_LEFT, null] }
+        attemptsLeft: { type: integer, minimum: 0 }
+    TrainingAlert:
+      type: object
+      required: [id, courseId, courseNo, traineeId, kind, dueAt, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        courseId: { type: string, format: uuid }
+        courseNo: { type: string }
+        traineeId: { type: string }
+        kind: { type: string, enum: [EXPIRING, EXPIRED, RETRAINING_OVERDUE] }
+        dueAt: { type: string, format: date-time, description: 만료일 또는 재교육 기한 }
+        readAt: { type: [string, 'null'], format: date-time }
+        createdAt: { type: string, format: date-time }
+    AuditPlanAuditor:
+      type: object
+      required: [actorId, department]
+      properties:
+        actorId: { type: string, maxLength: 100 }
+        department: { type: string, maxLength: 64, description: 배정 시점의 소속 부서(감사 대상 부서와 같으면 422) }
+    CreateAuditPlan:
+      type: object
+      required: [auditNo, title, scope, auditeeDepartment, plannedDate, leadAuditorId, auditors]
+      properties:
+        auditNo: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$' }
+        title: { type: string, maxLength: 300 }
+        scope: { type: string, maxLength: 2000 }
+        auditeeDepartment: { type: string, maxLength: 64 }
+        plannedDate: { type: string, format: date }
+        leadAuditorId: { type: string, maxLength: 100 }
+        auditors: { type: array, minItems: 1, maxItems: 10, items: { $ref: '#/components/schemas/AuditPlanAuditor' } }
+    ReplaceAuditPlanAuditors:
+      type: object
+      required: [leadAuditorId, auditors]
+      properties:
+        leadAuditorId: { type: string, maxLength: 100 }
+        auditors: { type: array, minItems: 1, maxItems: 10, items: { $ref: '#/components/schemas/AuditPlanAuditor' } }
+    InternalAuditPlanSummary:
+      type: object
+      required: [id, auditNo, year, title, auditeeDepartment, plannedDate, status, leadAuditorId, version]
+      properties:
+        id: { type: string, format: uuid }
+        auditNo: { type: string }
+        year: { type: integer }
+        title: { type: string }
+        auditeeDepartment: { type: string }
+        plannedDate: { type: string, format: date-time }
+        status: { type: string, enum: [PLANNED, IN_PROGRESS, COMPLETED, CLOSED, CANCELLED] }
+        leadAuditorId: { type: string }
+        version: { type: integer }
+    InternalAuditPlan:
+      allOf:
+        - $ref: '#/components/schemas/InternalAuditPlanSummary'
+        - type: object
+          required: [scope, auditors, createdBy, createdAt, updatedAt]
+          properties:
+            scope: { type: string }
+            auditors: { type: array, items: { $ref: '#/components/schemas/AuditPlanAuditor' } }
+            createdBy: { type: string }
+            createdAt: { type: string, format: date-time }
+            updatedAt: { type: string, format: date-time }
     NotificationStatus:
       type: object
       required: [channels, events, digestHour]
@@ -7443,17 +7882,18 @@ components:
         documentRevision: { type: [string, 'null'] }
     TrainingMatrixCourse:
       type: object
-      required: [courseId, courseNo, title, active, trainees]
+      required: [courseId, courseNo, title, active, summary, trainees]
       properties:
         courseId: { type: string, format: uuid }
         courseNo: { type: string }
         title: { type: string }
         active: { type: boolean }
+        summary: { type: object, required: [QUALIFIED, EXPIRING, EXPIRED, RETRAINING, MISSING], properties: { QUALIFIED: { type: integer }, EXPIRING: { type: integer }, EXPIRED: { type: integer }, RETRAINING: { type: integer }, MISSING: { type: integer } } }
         trainees:
           type: array
           items:
             type: object
-            required: [traineeId, displayName, state, latestResult, latestCompletedAt, expiresAt, documentRevision, retrainingRevision]
+            required: [traineeId, displayName, state, latestResult, latestCompletedAt, expiresAt, documentRevision, retrainingRevision, nextSession, awaitingExam]
             properties:
               traineeId: { type: string }
               displayName: { type: [string, 'null'] }
@@ -7463,6 +7903,8 @@ components:
               expiresAt: { type: [string, 'null'], format: date-time }
               documentRevision: { type: [string, 'null'] }
               retrainingRevision: { type: [string, 'null'], description: 미결 재교육의 문서 개정 }
+              nextSession: { type: [object, 'null'], required: [sessionId, startsAt], properties: { sessionId: { type: string, format: uuid }, startsAt: { type: string, format: date-time } } }
+              awaitingExam: { type: boolean }
     ChangeRequestStatus: { type: string, enum: [DRAFT, PENDING_APPROVAL, APPROVED, IN_IMPLEMENTATION, CLOSED, REJECTED, CANCELLED] }
     ChangeImpact:
       type: object
