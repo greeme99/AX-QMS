@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: AX-QMS Domain API G0 Baseline
-  version: 0.41.0-audit-conduct
+  version: 0.42.0-audit-capa
   description: 2026-07-18 사용자 승인 Contract-First G0 기준선(32 Operation)에 2026-10-12 DEC-QMS-WEB-008 추적 연결 3 Operation, DEC-QMS-WEB-009 문서관리 11 Operation을 추가했다. P6(DEC-QMS-WEB-030) 고객 불만·8D·SCAR·협력사 평가표 11 Operation. DEC-QMS-WEB-031 사용자명 디렉터리·고객·협력사 열람 범위, DEC-QMS-WEB-032 PLM 제품 마스터 연계 3 Operation. P7(DEC-QMS-WEB-033) 내부감사·지적·통합 조치 16 Operation. P8(DEC-QMS-WEB-034) PFMEA·관리계획·초도품 검사 21 Operation. P12(DEC-QMS-WEB-038) 신뢰성 시험 계획·결과·예정·고장 Pareto 11 Operation. P13(DEC-QMS-WEB-039) 교육 과정·이수 기록·내 현황·자격 매트릭스 8 Operation. O1(DEC-QMS-WEB-040) 하드닝 — Operation 추가 없음. 변경관리(DEC-QMS-WEB-044) 4M 변경 12 Operation. 품질비용(DEC-QMS-WEB-045) COPQ 14 Operation, 협력사 평가표에 귀책 COPQ·구상 필드. APQP·PPAP(DEC-QMS-WEB-046) APQP 프로젝트·게이트 6, PPAP 제출 6 Operation. AI 지원(DEC-QMS-WEB-047) 초안·해석·사용 표시 3 Operation, 질의 범위에 PFMEA·관리계획·FAI·APQP·PPAP·변경·COPQ 추가.
 servers:
   - url: /
@@ -4834,6 +4834,30 @@ paths:
               schema: { $ref: '#/components/schemas/InternalAuditPlan' }
         default: { $ref: '#/components/responses/Problem' }
 
+  /api/v1/audit-plans/{id}/findings/{no}/capa:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+      - { name: no, in: path, required: true, schema: { type: string, maxLength: 64 } }
+    post:
+      tags: [Audit]
+      operationId: convertAuditPlanFindingToCapa
+      description: "지적을 기존 CAPA(DRAFT)로 전환한다(배정된 감사원, IN_PROGRESS·COMPLETED만, DEC-QMS-WEB-052-3). MAJOR·MINOR만(관찰은 422), 같은 지적은 한 번만(409), 동시 전환은 감사 행 version으로 한 건만 성공. dueDate는 미래·1년 이내(422). CAPA sourceReference = {QMS, INTERNAL_AUDIT_FINDING, 지적번호}. 이후 CAPA 흐름·종결은 기존 capas 모듈."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - { name: if-match-version, in: header, required: true, schema: { type: integer, minimum: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AuditPlanCapaInput' }
+      responses:
+        '201':
+          description: 갱신된 감사(해당 지적에 capaId)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InternalAuditPlan' }
+        default: { $ref: '#/components/responses/Problem' }
+
   /api/v1/copq/entries:
     get:
       tags: [Copq]
@@ -7742,6 +7766,7 @@ components:
                   description: { type: string }
                   raisedBy: { type: string }
                   raisedAt: { type: string, format: date-time }
+                  capaId: { type: string, format: uuid, description: 전환된 CAPA }
             startedAt: { type: [string, 'null'], format: date-time }
             startedBy: { type: [string, 'null'] }
             completedAt: { type: [string, 'null'], format: date-time }
@@ -7763,6 +7788,11 @@ components:
         clause: { type: string, maxLength: 32 }
         grade: { type: string, enum: [MAJOR, MINOR, OBSERVATION] }
         description: { type: string, maxLength: 3000 }
+    AuditPlanCapaInput:
+      type: object
+      required: [dueDate]
+      properties:
+        dueDate: { type: string, format: date }
     NotificationStatus:
       type: object
       required: [channels, events, digestHour]

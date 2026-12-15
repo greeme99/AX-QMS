@@ -373,6 +373,7 @@
 
 ## 2026-12-15 인계 (●●○ 교육 DEC-051 1~4단계 완료·푸시 → 내부감사 DEC-052 범위 확정, 구현 미착수)
 1. 완료
+- 내부감사 3단계(DEC-052-3): 지적→기존 CAPA API 1(`findings/:no/capa`), 계약 0.42.0-audit-capa(286 ops), 마이그레이션 없음, audit-capa E2E 4/4. CAPA 생성은 prisma.capa.create 직접(quality.service와 같은 필드), 감사로그 CREATE Capa. 다음: 4단계 보고서·검토(모든 MAJOR·MINOR의 CAPA가 CLOSED여야 종결, 종결자는 수행에 참여하지 않은 승인자 — answerers·raisedBy·startedBy·completedBy·CAPA createdBy 제외).
 - 내부감사 2단계(DEC-052-2): 점검표·수행 API 4(start·checklist/:code·findings·complete), 계약 0.41.0-audit-conduct(285 ops), 마이그레이션 없음, 단위 190/190·conduct E2E 4/4. 수행은 CONDUCT 역할(engineer·reviewer·approver)+배정된 감사원 확인(서비스), 시작·완료는 팀장만. E2E 호출자는 토큰 사용자(qms.reviewer)이고 감사원 ID는 sub-qms.reviewer(다름). 다음: 3단계 지적→기존 CAPA 생성(지적 findings[].capaId 컬럼은 정책 타입에 이미 있음), 4단계 보고서·검토(수행자 아닌 승인자, 모든 CAPA 종결 후).
 - 내부감사 1단계(DEC-052-1): 새 모델은 기존 `InternalAudit`(audits, P7)과 충돌해 `InternalAuditPlan`/`internal_audit_plans`/라우트 `audit-plans`로 분리. 마이그레이션 `22_internal_audit_plans`(qms·qms_o2 적용), 계약 0.40.0-audit-plan(281 ops, 5 op), 단위 187/187·audit-plan E2E 4/4. 점검표·findings·report 컬럼은 2~4단계용으로 이미 있음(checklist `[]`). 다음: 2단계 점검표·수행(sqa.service 패턴).
 - 교육 4단계(DEC-051-4): 원격 브랜치 `qms/training-alerts`(기준 `qms/training-matrix`, feat·test 2커밋, 브랜치 tsc 확인), 마이그레이션 `21_training_alerts`(개발 DB qms·qms_o2 적용), 계약 0.39.0-training-alert(276 ops, 3 op). `TrainingAlertService`(스캔·수신함·dedupeKey), main.ts에 60초 tick(스캔 간격 `TRAINING_ALERT_SCAN_MS` 기본 1h). 단위 183/183, training-alert E2E 4/4(전제 sub-qms.inspector·approver·reviewer), 회귀 matrix 4·exam 6·session 6·p13 8. 교육 DEC-051 전체 완료.
