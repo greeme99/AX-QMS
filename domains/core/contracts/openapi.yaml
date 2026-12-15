@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: AX-QMS Domain API G0 Baseline
-  version: 0.44.0-maint-asset
+  version: 0.45.0-maint-plan
   description: 2026-07-18 사용자 승인 Contract-First G0 기준선(32 Operation)에 2026-10-12 DEC-QMS-WEB-008 추적 연결 3 Operation, DEC-QMS-WEB-009 문서관리 11 Operation을 추가했다. P6(DEC-QMS-WEB-030) 고객 불만·8D·SCAR·협력사 평가표 11 Operation. DEC-QMS-WEB-031 사용자명 디렉터리·고객·협력사 열람 범위, DEC-QMS-WEB-032 PLM 제품 마스터 연계 3 Operation. P7(DEC-QMS-WEB-033) 내부감사·지적·통합 조치 16 Operation. P8(DEC-QMS-WEB-034) PFMEA·관리계획·초도품 검사 21 Operation. P12(DEC-QMS-WEB-038) 신뢰성 시험 계획·결과·예정·고장 Pareto 11 Operation. P13(DEC-QMS-WEB-039) 교육 과정·이수 기록·내 현황·자격 매트릭스 8 Operation. O1(DEC-QMS-WEB-040) 하드닝 — Operation 추가 없음. 변경관리(DEC-QMS-WEB-044) 4M 변경 12 Operation. 품질비용(DEC-QMS-WEB-045) COPQ 14 Operation, 협력사 평가표에 귀책 COPQ·구상 필드. APQP·PPAP(DEC-QMS-WEB-046) APQP 프로젝트·게이트 6, PPAP 제출 6 Operation. AI 지원(DEC-QMS-WEB-047) 초안·해석·사용 표시 3 Operation, 질의 범위에 PFMEA·관리계획·FAI·APQP·PPAP·변경·COPQ 추가.
 servers:
   - url: /
@@ -4987,6 +4987,165 @@ paths:
               schema: { $ref: '#/components/schemas/MaintenanceAsset' }
         default: { $ref: '#/components/responses/Problem' }
 
+  /api/v1/maintenance-plans:
+    get:
+      tags: [Metrology]
+      operationId: listMaintenancePlans
+      description: "예방보전 계획 목록(열람 역할, DEC-QMS-WEB-053-2). assetId·status 필터, 다음 예정일 순 최대 200건."
+      parameters:
+        - { name: assetId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [ACTIVE, INACTIVE] } }
+      responses:
+        '200':
+          description: 계획 목록
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/MaintenancePlan' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Metrology]
+      operationId: createMaintenancePlan
+      description: "예방보전 계획 등록(qms:engineer). intervalDays 1~3650, firstDueOn은 실제 날짜이며 과거 30일~미래 3년(422). 설비는 같은 회사여야 하고(422) 폐기된 설비는 409."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateMaintenancePlan' }
+      responses:
+        '201':
+          description: 등록된 계획
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MaintenancePlan' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/maintenance-plans/{id}/deactivate:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Metrology]
+      operationId: deactivateMaintenancePlan
+      description: "계획 비활성화(qms:engineer). ACTIVE만 가능(409), version 불일치 409. 비활성 계획은 작업지시를 발행할 수 없다."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - { name: if-match-version, in: header, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '201':
+          description: 비활성화된 계획
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MaintenancePlan' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/maintenance-plans/{id}/orders:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Metrology]
+      operationId: issueMaintenanceOrder
+      description: "작업지시 발행(qms:engineer). ACTIVE 계획·폐기되지 않은 설비·열린(OPEN·IN_PROGRESS) 지시 없음을 요구하며 위반 시 409. 계획 version으로 동시 발행은 한 건만 성공(409). orderNo는 <설비번호>-PMnn, dueOn은 계획의 다음 예정일."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - { name: if-match-version, in: header, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '201':
+          description: 발행된 작업지시
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MaintenanceOrder' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/maintenance-orders:
+    get:
+      tags: [Metrology]
+      operationId: listMaintenanceOrders
+      description: "작업지시 목록(열람 역할). assetId·status·overdue 필터. overdue=true는 열린 지시 중 예정일이 오늘 이전인 것. 예정일 순 최대 200건."
+      parameters:
+        - { name: assetId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [OPEN, IN_PROGRESS, DONE, CANCELLED] } }
+        - { name: overdue, in: query, required: false, schema: { type: string, enum: ['true', 'false'] } }
+      responses:
+        '200':
+          description: 작업지시 목록
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/MaintenanceOrder' } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/maintenance-orders/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Metrology]
+      operationId: getMaintenanceOrder
+      description: "작업지시 상세(열람 역할)."
+      responses:
+        '200':
+          description: 작업지시
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MaintenanceOrder' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/maintenance-orders/{id}/start:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Metrology]
+      operationId: startMaintenanceOrder
+      description: "작업 시작(qms:engineer). OPEN만 가능(409), version 불일치 409."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - { name: if-match-version, in: header, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '201':
+          description: 시작된 작업지시
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MaintenanceOrder' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/maintenance-orders/{id}/complete:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Metrology]
+      operationId: completeMaintenanceOrder
+      description: "작업 완료(qms:engineer). IN_PROGRESS만 가능(409). result OK|NG, NG는 note 필수(422). doneOn은 생략 시 오늘, 미래·1년 초과 과거는 422. 계획의 lastDoneOn=doneOn, nextDueOn=doneOn+intervalDays로 갱신하고 설비 이력(PM_DONE)을 남긴다."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - { name: if-match-version, in: header, required: true, schema: { type: integer, minimum: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CompleteMaintenanceOrder' }
+      responses:
+        '201':
+          description: 완료된 작업지시
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MaintenanceOrder' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/maintenance-orders/{id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Metrology]
+      operationId: cancelMaintenanceOrder
+      description: "작업지시 취소(qms:engineer). OPEN·IN_PROGRESS만 가능(409), reason 필수(400)."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - { name: if-match-version, in: header, required: true, schema: { type: integer, minimum: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CancelMaintenanceOrder' }
+      responses:
+        '201':
+          description: 취소된 작업지시
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MaintenanceOrder' }
+        default: { $ref: '#/components/responses/Problem' }
+
   /api/v1/copq/entries:
     get:
       tags: [Copq]
@@ -7989,7 +8148,7 @@ components:
       properties:
         id: { type: string, format: uuid }
         assetId: { type: string, format: uuid }
-        kind: { type: string, description: 'REGISTERED, UPDATED, STATUS_CHANGED (후속 단계에서 보전 작업 종류 추가)' }
+        kind: { type: string, description: 'REGISTERED, UPDATED, STATUS_CHANGED, PM_DONE (예방보전 완료; 고장 보전은 후속 단계)' }
         fromStatus: { type: [string, 'null'] }
         toStatus: { type: [string, 'null'] }
         note: { type: [string, 'null'] }
@@ -8002,6 +8161,65 @@ components:
           required: [events]
           properties:
             events: { type: array, items: { $ref: '#/components/schemas/MaintenanceAssetEvent' } }
+    CreateMaintenancePlan:
+      type: object
+      required: [assetId, title, intervalDays, firstDueOn]
+      properties:
+        assetId: { type: string, format: uuid }
+        title: { type: string, maxLength: 200 }
+        instructions: { type: string, maxLength: 2000 }
+        intervalDays: { type: integer, minimum: 1, maximum: 3650 }
+        firstDueOn: { type: string, format: date }
+    CompleteMaintenanceOrder:
+      type: object
+      required: [result]
+      properties:
+        result: { type: string, enum: [OK, NG] }
+        note: { type: string, maxLength: 2000, description: NG는 필수 }
+        doneOn: { type: string, format: date, description: 생략 시 오늘 }
+    CancelMaintenanceOrder:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, maxLength: 2000 }
+    MaintenancePlan:
+      type: object
+      required: [id, assetId, title, intervalDays, nextDueOn, status, version]
+      properties:
+        id: { type: string, format: uuid }
+        assetId: { type: string, format: uuid }
+        title: { type: string }
+        instructions: { type: [string, 'null'] }
+        intervalDays: { type: integer }
+        nextDueOn: { type: string, format: date-time }
+        lastDoneOn: { type: [string, 'null'], format: date-time }
+        status: { type: string, enum: [ACTIVE, INACTIVE] }
+        orderSeq: { type: integer }
+        createdBy: { type: string }
+        version: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    MaintenanceOrder:
+      type: object
+      required: [id, orderNo, planId, assetId, dueOn, status, version]
+      properties:
+        id: { type: string, format: uuid }
+        orderNo: { type: string }
+        planId: { type: string, format: uuid }
+        assetId: { type: string, format: uuid }
+        dueOn: { type: string, format: date-time }
+        status: { type: string, enum: [OPEN, IN_PROGRESS, DONE, CANCELLED] }
+        startedAt: { type: [string, 'null'], format: date-time }
+        startedBy: { type: [string, 'null'] }
+        completedAt: { type: [string, 'null'], format: date-time }
+        completedBy: { type: [string, 'null'] }
+        doneOn: { type: [string, 'null'], format: date-time }
+        result: { type: [string, 'null'], enum: [OK, NG, null] }
+        note: { type: [string, 'null'] }
+        createdBy: { type: string }
+        version: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
     NotificationStatus:
       type: object
       required: [channels, events, digestHour]
