@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: AX-QMS Domain API G0 Baseline
-  version: 0.45.0-maint-plan
+  version: 0.46.0-maint-breakdown
   description: 2026-07-18 사용자 승인 Contract-First G0 기준선(32 Operation)에 2026-10-12 DEC-QMS-WEB-008 추적 연결 3 Operation, DEC-QMS-WEB-009 문서관리 11 Operation을 추가했다. P6(DEC-QMS-WEB-030) 고객 불만·8D·SCAR·협력사 평가표 11 Operation. DEC-QMS-WEB-031 사용자명 디렉터리·고객·협력사 열람 범위, DEC-QMS-WEB-032 PLM 제품 마스터 연계 3 Operation. P7(DEC-QMS-WEB-033) 내부감사·지적·통합 조치 16 Operation. P8(DEC-QMS-WEB-034) PFMEA·관리계획·초도품 검사 21 Operation. P12(DEC-QMS-WEB-038) 신뢰성 시험 계획·결과·예정·고장 Pareto 11 Operation. P13(DEC-QMS-WEB-039) 교육 과정·이수 기록·내 현황·자격 매트릭스 8 Operation. O1(DEC-QMS-WEB-040) 하드닝 — Operation 추가 없음. 변경관리(DEC-QMS-WEB-044) 4M 변경 12 Operation. 품질비용(DEC-QMS-WEB-045) COPQ 14 Operation, 협력사 평가표에 귀책 COPQ·구상 필드. APQP·PPAP(DEC-QMS-WEB-046) APQP 프로젝트·게이트 6, PPAP 제출 6 Operation. AI 지원(DEC-QMS-WEB-047) 초안·해석·사용 표시 3 Operation, 질의 범위에 PFMEA·관리계획·FAI·APQP·PPAP·변경·COPQ 추가.
 servers:
   - url: /
@@ -5146,6 +5146,137 @@ paths:
               schema: { $ref: '#/components/schemas/MaintenanceOrder' }
         default: { $ref: '#/components/responses/Problem' }
 
+  /api/v1/maintenance-breakdowns:
+    get:
+      tags: [Metrology]
+      operationId: listMaintenanceBreakdowns
+      description: "고장 목록(열람 역할, DEC-QMS-WEB-053-3). assetId·status 필터, 발생 시각 최근 순 최대 200건."
+      parameters:
+        - { name: assetId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [REPORTED, IN_REPAIR, REPAIRED, VERIFIED, CANCELLED] } }
+      responses:
+        '200':
+          description: 고장 목록
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/MaintenanceBreakdown' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Metrology]
+      operationId: reportMaintenanceBreakdown
+      description: "고장 접수(qms:engineer). occurredAt 생략 시 지금, 미래·1년 초과 과거는 422. 설비·ncrId·capaId는 같은 회사에 실재해야 한다(422), 폐기된 설비는 409. stopsAsset=true이면 설비를 RUNNING→STOPPED로 바꾸며(이미 정지면 409) 설비 이력(BREAKDOWN·STATUS_CHANGED)을 남긴다. breakdownNo는 <설비번호>-BDnn. NCR·CAPA는 참조 ID만 기록하며 자동 생성하지 않는다."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReportMaintenanceBreakdown' }
+      responses:
+        '201':
+          description: 접수된 고장
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MaintenanceBreakdown' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/maintenance-breakdowns/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Metrology]
+      operationId: getMaintenanceBreakdown
+      description: "고장 상세(열람 역할)."
+      responses:
+        '200':
+          description: 고장
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MaintenanceBreakdown' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/maintenance-breakdowns/{id}/start-repair:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Metrology]
+      operationId: startMaintenanceBreakdownRepair
+      description: "수리 시작(qms:engineer). REPORTED만 가능(409), version 불일치 409."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - { name: if-match-version, in: header, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '201':
+          description: 수리 중인 고장
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MaintenanceBreakdown' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/maintenance-breakdowns/{id}/repaired:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Metrology]
+      operationId: repairedMaintenanceBreakdown
+      description: "수리 완료(qms:engineer). IN_REPAIR만 가능(409). cause·action 필수(400). ncrId·capaId를 이때 참조로 추가할 수 있다(422 존재 확인)."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - { name: if-match-version, in: header, required: true, schema: { type: integer, minimum: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RepairedMaintenanceBreakdown' }
+      responses:
+        '201':
+          description: 수리 완료된 고장
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MaintenanceBreakdown' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/maintenance-breakdowns/{id}/verify:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Metrology]
+      operationId: verifyMaintenanceBreakdown
+      description: "수리 검증(qms:reviewer·qms:approver, 수리자 본인은 403). REPAIRED만 가능(409). stopsAsset 고장은 설비를 STOPPED→RUNNING으로 되돌리고(이미 다른 상태면 건드리지 않음) 다운타임(발생~검증, 분)을 확정한다. 설비 이력 BREAKDOWN_FIXED를 남긴다."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - { name: if-match-version, in: header, required: true, schema: { type: integer, minimum: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VerifyMaintenanceBreakdown' }
+      responses:
+        '201':
+          description: 검증된 고장
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MaintenanceBreakdown' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/maintenance-breakdowns/{id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Metrology]
+      operationId: cancelMaintenanceBreakdown
+      description: "고장 취소(qms:engineer). REPORTED·IN_REPAIR만 가능(409), reason 필수(400). 정지시킨 설비는 RUNNING으로 복구한다."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - { name: if-match-version, in: header, required: true, schema: { type: integer, minimum: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CancelMaintenanceOrder' }
+      responses:
+        '201':
+          description: 취소된 고장
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MaintenanceBreakdown' }
+        default: { $ref: '#/components/responses/Problem' }
+
   /api/v1/copq/entries:
     get:
       tags: [Copq]
@@ -8148,7 +8279,7 @@ components:
       properties:
         id: { type: string, format: uuid }
         assetId: { type: string, format: uuid }
-        kind: { type: string, description: 'REGISTERED, UPDATED, STATUS_CHANGED, PM_DONE (예방보전 완료; 고장 보전은 후속 단계)' }
+        kind: { type: string, description: 'REGISTERED, UPDATED, STATUS_CHANGED, PM_DONE (예방보전 완료), BREAKDOWN (고장 접수), BREAKDOWN_FIXED (고장 검증)' }
         fromStatus: { type: [string, 'null'] }
         toStatus: { type: [string, 'null'] }
         note: { type: [string, 'null'] }
@@ -8216,6 +8347,56 @@ components:
         doneOn: { type: [string, 'null'], format: date-time }
         result: { type: [string, 'null'], enum: [OK, NG, null] }
         note: { type: [string, 'null'] }
+        createdBy: { type: string }
+        version: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    ReportMaintenanceBreakdown:
+      type: object
+      required: [assetId, symptom, stopsAsset]
+      properties:
+        assetId: { type: string, format: uuid }
+        symptom: { type: string, maxLength: 2000 }
+        occurredAt: { type: string, format: date-time, description: 생략 시 지금 }
+        stopsAsset: { type: boolean }
+        ncrId: { type: string, format: uuid }
+        capaId: { type: string, format: uuid }
+    RepairedMaintenanceBreakdown:
+      type: object
+      required: [cause, action]
+      properties:
+        cause: { type: string, maxLength: 2000 }
+        action: { type: string, maxLength: 2000 }
+        ncrId: { type: string, format: uuid }
+        capaId: { type: string, format: uuid }
+    VerifyMaintenanceBreakdown:
+      type: object
+      properties:
+        note: { type: string, maxLength: 2000 }
+    MaintenanceBreakdown:
+      type: object
+      required: [id, breakdownNo, assetId, symptom, occurredAt, stopsAsset, status, version]
+      properties:
+        id: { type: string, format: uuid }
+        breakdownNo: { type: string }
+        assetId: { type: string, format: uuid }
+        symptom: { type: string }
+        occurredAt: { type: string, format: date-time }
+        stopsAsset: { type: boolean }
+        status: { type: string, enum: [REPORTED, IN_REPAIR, REPAIRED, VERIFIED, CANCELLED] }
+        ncrId: { type: [string, 'null'], format: uuid }
+        capaId: { type: [string, 'null'], format: uuid }
+        repairStartedAt: { type: [string, 'null'], format: date-time }
+        repairStartedBy: { type: [string, 'null'] }
+        repairedAt: { type: [string, 'null'], format: date-time }
+        repairedBy: { type: [string, 'null'] }
+        cause: { type: [string, 'null'] }
+        action: { type: [string, 'null'] }
+        verifiedAt: { type: [string, 'null'], format: date-time }
+        verifiedBy: { type: [string, 'null'] }
+        verifyNote: { type: [string, 'null'] }
+        cancelReason: { type: [string, 'null'] }
+        downtimeMinutes: { type: [integer, 'null'] }
         createdBy: { type: string }
         version: { type: integer }
         createdAt: { type: string, format: date-time }
