@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: AX-QMS Domain API G0 Baseline
-  version: 0.48.0-pfmea-risk
+  version: 0.49.0-pfmea-action
   description: 2026-07-18 사용자 승인 Contract-First G0 기준선(32 Operation)에 2026-10-12 DEC-QMS-WEB-008 추적 연결 3 Operation, DEC-QMS-WEB-009 문서관리 11 Operation을 추가했다. P6(DEC-QMS-WEB-030) 고객 불만·8D·SCAR·협력사 평가표 11 Operation. DEC-QMS-WEB-031 사용자명 디렉터리·고객·협력사 열람 범위, DEC-QMS-WEB-032 PLM 제품 마스터 연계 3 Operation. P7(DEC-QMS-WEB-033) 내부감사·지적·통합 조치 16 Operation. P8(DEC-QMS-WEB-034) PFMEA·관리계획·초도품 검사 21 Operation. P12(DEC-QMS-WEB-038) 신뢰성 시험 계획·결과·예정·고장 Pareto 11 Operation. P13(DEC-QMS-WEB-039) 교육 과정·이수 기록·내 현황·자격 매트릭스 8 Operation. O1(DEC-QMS-WEB-040) 하드닝 — Operation 추가 없음. 변경관리(DEC-QMS-WEB-044) 4M 변경 12 Operation. 품질비용(DEC-QMS-WEB-045) COPQ 14 Operation, 협력사 평가표에 귀책 COPQ·구상 필드. APQP·PPAP(DEC-QMS-WEB-046) APQP 프로젝트·게이트 6, PPAP 제출 6 Operation. AI 지원(DEC-QMS-WEB-047) 초안·해석·사용 표시 3 Operation, 질의 범위에 PFMEA·관리계획·FAI·APQP·PPAP·변경·COPQ 추가.
 servers:
   - url: /
@@ -5311,6 +5311,86 @@ paths:
               schema: { $ref: '#/components/schemas/PfmeaRisk' }
         default: { $ref: '#/components/responses/Problem' }
 
+  /api/v1/pfmeas/{id}/actions:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [QualityPlanning]
+      operationId: listPfmeaActions
+      description: "PFMEA 조치 목록(열람 역할, DEC-QMS-WEB-054-2). status·rowId 필터, 기한 순 최대 200건. 미등록 PFMEA 404."
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [OPEN, DONE, CANCELLED] } }
+        - { name: rowId, in: query, required: false, schema: { type: string, pattern: '^R\d{2,3}$' } }
+      responses:
+        '200':
+          description: 조치 목록
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/PfmeaAction' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [QualityPlanning]
+      operationId: createPfmeaAction
+      description: "PFMEA 조치 등록(qms:engineer). ACTIVE PFMEA에만 가능(그 외 409), rowId는 PFMEA 행에 있어야 하고(422) dueDate는 오늘 이후 3년 이내의 실제 날짜(422). PFMEA 문서는 바꾸지 않는다."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreatePfmeaAction' }
+      responses:
+        '201':
+          description: 등록된 조치
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PfmeaAction' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/pfmea-actions/{id}/complete:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [QualityPlanning]
+      operationId: completePfmeaAction
+      description: "조치 완료(qms:engineer). OPEN만 가능(409), 동시 완료는 version으로 한 건만 성공(409). 증빙 URL과 재평가 S·O·D(1~10)를 받아 잔여 RPN·AP를 기록한다. 위험 조회(getPfmeaRisk)에 행별 잔여 RPN·AP와 잔여 조치 필요 여부로 반영된다."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - { name: if-match-version, in: header, required: true, schema: { type: integer, minimum: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CompletePfmeaAction' }
+      responses:
+        '201':
+          description: 완료된 조치
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PfmeaAction' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/pfmea-actions/{id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [QualityPlanning]
+      operationId: cancelPfmeaAction
+      description: "조치 취소(qms:engineer). OPEN만 가능(409), reason 필수(400)."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - { name: if-match-version, in: header, required: true, schema: { type: integer, minimum: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CancelPfmeaAction' }
+      responses:
+        '201':
+          description: 취소된 조치
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PfmeaAction' }
+        default: { $ref: '#/components/responses/Problem' }
+
   /api/v1/copq/entries:
     get:
       tags: [Copq]
@@ -8481,6 +8561,11 @@ components:
         reason: { type: [string, 'null'], enum: [SEVERITY, RPN, null] }
         hasRecommendedAction: { type: boolean }
         controlPlanItems: { type: integer, description: 이 행을 참조하는 ACTIVE 관리계획 항목 수 }
+        openActions: { type: integer }
+        doneActions: { type: integer }
+        residualRpn: { type: [integer, 'null'], description: 가장 최근 완료 조치의 재평가 RPN }
+        residualAp: { type: [string, 'null'] }
+        residualActionRequired: { type: [boolean, 'null'], description: 재평가 값으로 다시 판정한 조치 필요 여부 }
     PfmeaRisk:
       type: object
       required: [pfmeaId, pfmeaNo, revision, status, threshold, severityCritical, rows, summary]
@@ -8494,12 +8579,60 @@ components:
         rows: { type: array, items: { $ref: '#/components/schemas/PfmeaRiskRow' } }
         summary:
           type: object
-          required: [total, actionRequired, withoutRecommendedAction, withoutControlPlan]
+          required: [total, actionRequired, withoutRecommendedAction, withoutControlPlan, withoutAnyAction]
           properties:
+            withoutAnyAction: { type: integer, description: 조치 필요 행 중 OPEN·DONE 조치가 하나도 없는 행 수 }
             total: { type: integer }
             actionRequired: { type: integer }
             withoutRecommendedAction: { type: integer }
             withoutControlPlan: { type: integer }
+    CreatePfmeaAction:
+      type: object
+      required: [rowId, description, ownerId, dueDate]
+      properties:
+        rowId: { type: string, pattern: '^R\d{2,3}$' }
+        description: { type: string, maxLength: 1000 }
+        ownerId: { type: string, maxLength: 100 }
+        dueDate: { type: string, format: date }
+    CompletePfmeaAction:
+      type: object
+      required: [evidenceUri, severity, occurrence, detection]
+      properties:
+        evidenceUri: { type: string, format: uri, maxLength: 1000 }
+        severity: { type: integer, minimum: 1, maximum: 10 }
+        occurrence: { type: integer, minimum: 1, maximum: 10 }
+        detection: { type: integer, minimum: 1, maximum: 10 }
+        note: { type: string, maxLength: 2000 }
+    CancelPfmeaAction:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, maxLength: 2000 }
+    PfmeaAction:
+      type: object
+      required: [id, pfmeaId, rowId, description, ownerId, dueDate, status, version]
+      properties:
+        id: { type: string, format: uuid }
+        pfmeaId: { type: string, format: uuid }
+        rowId: { type: string }
+        description: { type: string }
+        ownerId: { type: string }
+        dueDate: { type: string, format: date-time }
+        status: { type: string, enum: [OPEN, DONE, CANCELLED] }
+        evidenceUri: { type: [string, 'null'] }
+        note: { type: [string, 'null'] }
+        completedAt: { type: [string, 'null'], format: date-time }
+        completedBy: { type: [string, 'null'] }
+        newSeverity: { type: [integer, 'null'] }
+        newOccurrence: { type: [integer, 'null'] }
+        newDetection: { type: [integer, 'null'] }
+        residualRpn: { type: [integer, 'null'] }
+        residualAp: { type: [string, 'null'], enum: [H, M, L, null] }
+        cancelReason: { type: [string, 'null'] }
+        createdBy: { type: string }
+        version: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
     NotificationStatus:
       type: object
       required: [channels, events, digestHour]
