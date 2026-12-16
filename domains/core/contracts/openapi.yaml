@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: AX-QMS Domain API G0 Baseline
-  version: 0.51.0-reliability-field
+  version: 0.52.0-reliability-stats
   description: 2026-07-18 사용자 승인 Contract-First G0 기준선(32 Operation)에 2026-10-12 DEC-QMS-WEB-008 추적 연결 3 Operation, DEC-QMS-WEB-009 문서관리 11 Operation을 추가했다. P6(DEC-QMS-WEB-030) 고객 불만·8D·SCAR·협력사 평가표 11 Operation. DEC-QMS-WEB-031 사용자명 디렉터리·고객·협력사 열람 범위, DEC-QMS-WEB-032 PLM 제품 마스터 연계 3 Operation. P7(DEC-QMS-WEB-033) 내부감사·지적·통합 조치 16 Operation. P8(DEC-QMS-WEB-034) PFMEA·관리계획·초도품 검사 21 Operation. P12(DEC-QMS-WEB-038) 신뢰성 시험 계획·결과·예정·고장 Pareto 11 Operation. P13(DEC-QMS-WEB-039) 교육 과정·이수 기록·내 현황·자격 매트릭스 8 Operation. O1(DEC-QMS-WEB-040) 하드닝 — Operation 추가 없음. 변경관리(DEC-QMS-WEB-044) 4M 변경 12 Operation. 품질비용(DEC-QMS-WEB-045) COPQ 14 Operation, 협력사 평가표에 귀책 COPQ·구상 필드. APQP·PPAP(DEC-QMS-WEB-046) APQP 프로젝트·게이트 6, PPAP 제출 6 Operation. AI 지원(DEC-QMS-WEB-047) 초안·해석·사용 표시 3 Operation, 질의 범위에 PFMEA·관리계획·FAI·APQP·PPAP·변경·COPQ 추가.
 servers:
   - url: /
@@ -2810,6 +2810,23 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/FieldFailure' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/reliability/field-failures/stats:
+    get:
+      tags: [Reliability]
+      operationId: getFieldFailureStats
+      description: "현장 고장 통계(열람 역할, DEC-QMS-WEB-055-2, 읽기 전용). 제품·기간의 고장으로 MTBF(총 가동시간÷고장 수, 0건이면 null)·고장률(건/시간)·FIT(10^9시간당 고장 수)·MTTR(수리시간 있는 고장의 평균 시간)·불량 코드별 건수를 계산한다. 총 가동시간(totalOperatingHours, 1~10억)은 호출자가 입력한다. 지수분포(상수 고장률) 점추정이며 신뢰구간은 없다. 기간 내 고장이 5000건을 넘으면 422."
+      parameters:
+        - { name: productId, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: totalOperatingHours, in: query, required: true, schema: { type: integer, minimum: 1, maximum: 1000000000 } }
+        - { name: from, in: query, required: false, schema: { type: string, format: date-time } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date-time } }
+      responses:
+        '200':
+          description: 현장 고장 통계
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FieldFailureStats' }
         default: { $ref: '#/components/responses/Problem' }
   /api/v1/reliability/failure-pareto:
     get:
@@ -8936,6 +8953,28 @@ components:
         note: { type: [string, 'null'] }
         createdBy: { type: string }
         createdAt: { type: string, format: date-time }
+    FieldFailureStats:
+      type: object
+      required: [productId, totalOperatingHours, failureCount, mtbfHours, failureRatePerHour, fit, mttrHours, repairSamples, byDefectCode]
+      properties:
+        productId: { type: string, format: uuid }
+        from: { type: [string, 'null'] }
+        to: { type: [string, 'null'] }
+        totalOperatingHours: { type: integer }
+        failureCount: { type: integer }
+        mtbfHours: { type: [number, 'null'] }
+        failureRatePerHour: { type: number }
+        fit: { type: number }
+        mttrHours: { type: [number, 'null'] }
+        repairSamples: { type: integer }
+        byDefectCode:
+          type: array
+          items:
+            type: object
+            required: [defectCode, count]
+            properties:
+              defectCode: { type: [string, 'null'] }
+              count: { type: integer }
     ReliabilityFailurePareto:
       type: object
       required: [resultCount, totalFailures, items]
