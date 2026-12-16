@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: AX-QMS Domain API G0 Baseline
-  version: 0.50.0-pfmea-feedback
+  version: 0.51.0-reliability-field
   description: 2026-07-18 사용자 승인 Contract-First G0 기준선(32 Operation)에 2026-10-12 DEC-QMS-WEB-008 추적 연결 3 Operation, DEC-QMS-WEB-009 문서관리 11 Operation을 추가했다. P6(DEC-QMS-WEB-030) 고객 불만·8D·SCAR·협력사 평가표 11 Operation. DEC-QMS-WEB-031 사용자명 디렉터리·고객·협력사 열람 범위, DEC-QMS-WEB-032 PLM 제품 마스터 연계 3 Operation. P7(DEC-QMS-WEB-033) 내부감사·지적·통합 조치 16 Operation. P8(DEC-QMS-WEB-034) PFMEA·관리계획·초도품 검사 21 Operation. P12(DEC-QMS-WEB-038) 신뢰성 시험 계획·결과·예정·고장 Pareto 11 Operation. P13(DEC-QMS-WEB-039) 교육 과정·이수 기록·내 현황·자격 매트릭스 8 Operation. O1(DEC-QMS-WEB-040) 하드닝 — Operation 추가 없음. 변경관리(DEC-QMS-WEB-044) 4M 변경 12 Operation. 품질비용(DEC-QMS-WEB-045) COPQ 14 Operation, 협력사 평가표에 귀책 COPQ·구상 필드. APQP·PPAP(DEC-QMS-WEB-046) APQP 프로젝트·게이트 6, PPAP 제출 6 Operation. AI 지원(DEC-QMS-WEB-047) 초안·해석·사용 표시 3 Operation, 질의 범위에 PFMEA·관리계획·FAI·APQP·PPAP·변경·COPQ 추가.
 servers:
   - url: /
@@ -2775,6 +2775,41 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ReliabilityTestResult' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/reliability/field-failures:
+    get:
+      tags: [Reliability]
+      operationId: listFieldFailures
+      description: "현장 고장 목록(열람 역할, DEC-QMS-WEB-055-1). productId·serialNo·기간(from~to, to가 날짜만이면 그날 끝까지) 필터, 고장 시각 내림차순 최대 200건."
+      parameters:
+        - { name: productId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: serialNo, in: query, required: false, schema: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' } }
+        - { name: from, in: query, required: false, schema: { type: string, format: date-time } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date-time } }
+      responses:
+        '200':
+          description: 현장 고장 목록
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/FieldFailure' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Reliability]
+      operationId: createFieldFailure
+      description: "현장 고장 등록(qms:engineer, 추가 전용·수정 삭제 없음). 제품은 PLM 활성 제품, 불량 코드는 활성 DEFECT 카탈로그, NCR·불만은 같은 회사 건이어야 하며 아니면 422. 고장 시각은 미래일 수 없다(422, 시계 오차 5분 허용)."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateFieldFailure' }
+      responses:
+        '201':
+          description: 등록된 현장 고장
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FieldFailure' }
         default: { $ref: '#/components/responses/Problem' }
   /api/v1/reliability/failure-pareto:
     get:
@@ -8870,6 +8905,35 @@ components:
         totalFailures: { type: integer, minimum: 0 }
         verdict: { type: string, enum: [PASS, FAIL], description: 서버 판정(totalFailures > allowedFailures면 FAIL) }
         ncrId: { type: [string, 'null'], format: uuid, description: FAIL일 때 자동 발행된 NCR }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+    CreateFieldFailure:
+      type: object
+      required: [productId, serialNo, failedAt, operatingHours]
+      properties:
+        productId: { type: string, format: uuid }
+        serialNo: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' }
+        failedAt: { type: string, format: date-time }
+        operatingHours: { type: integer, minimum: 0, maximum: 10000000, description: 고장 시점의 누적 가동시간(시간) }
+        repairMinutes: { type: integer, minimum: 0, maximum: 525600 }
+        defectCode: { type: string, maxLength: 64 }
+        ncrId: { type: string, format: uuid }
+        complaintId: { type: string, format: uuid }
+        note: { type: string, maxLength: 1000 }
+    FieldFailure:
+      type: object
+      required: [id, productId, serialNo, failedAt, operatingHours, createdBy, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        productId: { type: string, format: uuid }
+        serialNo: { type: string }
+        failedAt: { type: string, format: date-time }
+        operatingHours: { type: integer }
+        repairMinutes: { type: [integer, 'null'] }
+        defectCode: { type: [string, 'null'] }
+        ncrId: { type: [string, 'null'], format: uuid }
+        complaintId: { type: [string, 'null'], format: uuid }
+        note: { type: [string, 'null'] }
         createdBy: { type: string }
         createdAt: { type: string, format: date-time }
     ReliabilityFailurePareto:
