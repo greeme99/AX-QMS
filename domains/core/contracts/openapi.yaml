@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: AX-QMS Domain API G0 Baseline
-  version: 0.58.0-notify-history
+  version: 0.59.0-bi-dashboard
   description: 2026-07-18 사용자 승인 Contract-First G0 기준선(32 Operation)에 2026-10-12 DEC-QMS-WEB-008 추적 연결 3 Operation, DEC-QMS-WEB-009 문서관리 11 Operation을 추가했다. P6(DEC-QMS-WEB-030) 고객 불만·8D·SCAR·협력사 평가표 11 Operation. DEC-QMS-WEB-031 사용자명 디렉터리·고객·협력사 열람 범위, DEC-QMS-WEB-032 PLM 제품 마스터 연계 3 Operation. P7(DEC-QMS-WEB-033) 내부감사·지적·통합 조치 16 Operation. P8(DEC-QMS-WEB-034) PFMEA·관리계획·초도품 검사 21 Operation. P12(DEC-QMS-WEB-038) 신뢰성 시험 계획·결과·예정·고장 Pareto 11 Operation. P13(DEC-QMS-WEB-039) 교육 과정·이수 기록·내 현황·자격 매트릭스 8 Operation. O1(DEC-QMS-WEB-040) 하드닝 — Operation 추가 없음. 변경관리(DEC-QMS-WEB-044) 4M 변경 12 Operation. 품질비용(DEC-QMS-WEB-045) COPQ 14 Operation, 협력사 평가표에 귀책 COPQ·구상 필드. APQP·PPAP(DEC-QMS-WEB-046) APQP 프로젝트·게이트 6, PPAP 제출 6 Operation. AI 지원(DEC-QMS-WEB-047) 초안·해석·사용 표시 3 Operation, 질의 범위에 PFMEA·관리계획·FAI·APQP·PPAP·변경·COPQ 추가.
 servers:
   - url: /
@@ -5406,6 +5406,23 @@ paths:
               schema: { $ref: '#/components/schemas/MaintenanceBreakdown' }
         default: { $ref: '#/components/responses/Problem' }
 
+  /api/v1/kpi/dashboard:
+    get:
+      tags: [Kpi]
+      operationId: getKpiDashboard
+      description: "통합 KPI 대시보드(열람 역할, 검사원 403, DEC-QMS-WEB-057-1). 기간 from~to(YYYY-MM-DD, 양끝 포함, 생략 시 오늘까지 30일, 최대 366일, 잘못된 날짜·from>to·초과는 422). 구간: 검사(완료 Lot 판정 분포·FPY=합격/완료·불합격률), 부적합(기간 내 발행 수·심각도별·미종결), CAPA(신규·종결·진행 중·기한 초과 조치), 품질비용(기간이 걸친 달의 4분류 합계), 교육(재교육 필요·만료 건수), 설비(가동률·고장·다운타임·MTBF·MTTR). productId·workCenter 필터는 검사 Lot과 그에 연결된 부적합에만 적용하고 나머지 구간은 회사 전체. 비율은 해당 건이 없으면 null. 읽기 전용."
+      parameters:
+        - { name: from, in: query, required: false, schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date } }
+        - { name: productId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: workCenter, in: query, required: false, schema: { type: string, maxLength: 64 } }
+      responses:
+        '200':
+          description: 통합 KPI
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/KpiDashboard' }
+        default: { $ref: '#/components/responses/Problem' }
   /api/v1/maintenance-kpi:
     get:
       tags: [Metrology]
@@ -8913,6 +8930,74 @@ components:
               enabled: { type: boolean }
         events: { type: array, items: { type: string } }
         digestHour: { type: integer, minimum: 0, maximum: 23 }
+    KpiDashboard:
+      type: object
+      required: [from, to, filters, inspection, nonconformance, capa, copq, training, maintenance]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        filters:
+          type: object
+          required: [productId, workCenter]
+          properties:
+            productId: { type: [string, 'null'], format: uuid }
+            workCenter: { type: [string, 'null'] }
+        inspection:
+          type: object
+          required: [completed, pass, fail, conditional, fpy, rejectRate]
+          properties:
+            completed: { type: integer }
+            pass: { type: integer }
+            fail: { type: integer }
+            conditional: { type: integer }
+            fpy: { type: [number, 'null'], description: 합격/완료(조건부 합격은 합격이 아님) }
+            rejectRate: { type: [number, 'null'], description: 불합격/완료 }
+        nonconformance:
+          type: object
+          required: [raised, bySeverity, open]
+          properties:
+            raised: { type: integer }
+            bySeverity:
+              type: object
+              required: [MINOR, MAJOR, CRITICAL]
+              properties:
+                MINOR: { type: integer }
+                MAJOR: { type: integer }
+                CRITICAL: { type: integer }
+            open: { type: integer, description: 기간 내 발행분 중 미종결 }
+        capa:
+          type: object
+          required: [opened, closed, openNow, actionsOverdue]
+          properties:
+            opened: { type: integer }
+            closed: { type: integer }
+            openNow: { type: integer }
+            actionsOverdue: { type: integer }
+        copq:
+          type: object
+          required: [fromMonth, toMonth, prevention, appraisal, internalFailure, externalFailure, total]
+          properties:
+            fromMonth: { type: [string, 'null'] }
+            toMonth: { type: [string, 'null'] }
+            prevention: { type: number }
+            appraisal: { type: number }
+            internalFailure: { type: number }
+            externalFailure: { type: number }
+            total: { type: number }
+        training:
+          type: object
+          required: [issues]
+          properties:
+            issues: { type: integer }
+        maintenance:
+          type: object
+          required: [availabilityPct, failures, downtimeMinutes, mtbfMinutes, mttrMinutes]
+          properties:
+            availabilityPct: { type: [number, 'null'] }
+            failures: { type: integer }
+            downtimeMinutes: { type: integer }
+            mtbfMinutes: { type: [integer, 'null'] }
+            mttrMinutes: { type: [integer, 'null'] }
     NotificationDeliverySummary:
       type: object
       required: [from, to, total, byStatus, byChannel, byEvent, retriedSent, pendingRetry, oldestPendingAt, successRate]
