@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: AX-QMS Domain API G0 Baseline
-  version: 0.57.0-notify-events
+  version: 0.58.0-notify-history
   description: 2026-07-18 사용자 승인 Contract-First G0 기준선(32 Operation)에 2026-10-12 DEC-QMS-WEB-008 추적 연결 3 Operation, DEC-QMS-WEB-009 문서관리 11 Operation을 추가했다. P6(DEC-QMS-WEB-030) 고객 불만·8D·SCAR·협력사 평가표 11 Operation. DEC-QMS-WEB-031 사용자명 디렉터리·고객·협력사 열람 범위, DEC-QMS-WEB-032 PLM 제품 마스터 연계 3 Operation. P7(DEC-QMS-WEB-033) 내부감사·지적·통합 조치 16 Operation. P8(DEC-QMS-WEB-034) PFMEA·관리계획·초도품 검사 21 Operation. P12(DEC-QMS-WEB-038) 신뢰성 시험 계획·결과·예정·고장 Pareto 11 Operation. P13(DEC-QMS-WEB-039) 교육 과정·이수 기록·내 현황·자격 매트릭스 8 Operation. O1(DEC-QMS-WEB-040) 하드닝 — Operation 추가 없음. 변경관리(DEC-QMS-WEB-044) 4M 변경 12 Operation. 품질비용(DEC-QMS-WEB-045) COPQ 14 Operation, 협력사 평가표에 귀책 COPQ·구상 필드. APQP·PPAP(DEC-QMS-WEB-046) APQP 프로젝트·게이트 6, PPAP 제출 6 Operation. AI 지원(DEC-QMS-WEB-047) 초안·해석·사용 표시 3 Operation, 질의 범위에 PFMEA·관리계획·FAI·APQP·PPAP·변경·COPQ 추가.
 servers:
   - url: /
@@ -2580,6 +2580,10 @@ paths:
       parameters:
         - { name: status, in: query, required: false, schema: { type: string, enum: [PENDING, SENT, FAILED, SKIPPED] } }
         - { name: channel, in: query, required: false, schema: { type: string, enum: [SLACK, TELEGRAM] } }
+        - { name: eventType, in: query, required: false, description: '이벤트(일일 요약은 digest.daily, DEC-QMS-WEB-056-4)', schema: { type: string } }
+        - { name: from, in: query, required: false, description: '이 시각 이후 생성분(ISO 날짜·시각). 한쪽만 주면 반대쪽은 열어 둔다. from이 to보다 늦으면 422', schema: { type: string, format: date-time } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date-time } }
+        - { name: limit, in: query, required: false, description: '건수(기본 100, 1~500)', schema: { type: integer, minimum: 1, maximum: 500 } }
       responses:
         '200':
           description: 발송 기록
@@ -2588,6 +2592,21 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/NotificationDelivery' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/notifications/deliveries/summary:
+    get:
+      tags: [Notifications]
+      operationId: getNotificationDeliverySummary
+      description: "발송 이력 요약(열람 역할, 검사원 403, DEC-QMS-WEB-056-4). 기간 기본 최근 7일·최대 90일(초과·from>to는 422). 상태·채널·이벤트별 건수, 재시도 후 성공(attempts>1인 SENT), 재시도 대기(attempts>0인 PENDING), 가장 오래된 대기 시각, 성공률(SENT/(SENT+FAILED), 해당 건이 없으면 null). 본인 회사만."
+      parameters:
+        - { name: from, in: query, required: false, schema: { type: string, format: date-time } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date-time } }
+      responses:
+        '200':
+          description: 발송 이력 요약
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NotificationDeliverySummary' }
         default: { $ref: '#/components/responses/Problem' }
   /api/v1/notifications/subscriptions/me:
     get:
@@ -8894,6 +8913,43 @@ components:
               enabled: { type: boolean }
         events: { type: array, items: { type: string } }
         digestHour: { type: integer, minimum: 0, maximum: 23 }
+    NotificationDeliverySummary:
+      type: object
+      required: [from, to, total, byStatus, byChannel, byEvent, retriedSent, pendingRetry, oldestPendingAt, successRate]
+      properties:
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time }
+        total: { type: integer }
+        byStatus:
+          type: object
+          required: [PENDING, SENT, FAILED, SKIPPED]
+          properties:
+            PENDING: { type: integer }
+            SENT: { type: integer }
+            FAILED: { type: integer }
+            SKIPPED: { type: integer }
+        byChannel:
+          type: array
+          items:
+            type: object
+            required: [channel, status, count]
+            properties:
+              channel: { type: string, enum: [SLACK, TELEGRAM] }
+              status: { type: string, enum: [PENDING, SENT, FAILED, SKIPPED] }
+              count: { type: integer }
+        byEvent:
+          type: array
+          items:
+            type: object
+            required: [eventType, status, count]
+            properties:
+              eventType: { type: string }
+              status: { type: string, enum: [PENDING, SENT, FAILED, SKIPPED] }
+              count: { type: integer }
+        retriedSent: { type: integer, description: 재시도 끝에 성공한 건(attempts>1인 SENT) }
+        pendingRetry: { type: integer, description: 실패 후 재시도 대기 중인 건(attempts>0인 PENDING) }
+        oldestPendingAt: { type: [string, 'null'], format: date-time }
+        successRate: { type: [number, 'null'], description: SENT/(SENT+FAILED) }
     NotificationDelivery:
       type: object
       required: [id, key, eventType, channel, status, attempts, message, createdAt]
