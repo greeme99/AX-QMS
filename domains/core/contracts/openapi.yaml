@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: AX-QMS Domain API G0 Baseline
-  version: 0.52.0-reliability-stats
+  version: 0.53.0-reliability-weibull
   description: 2026-07-18 사용자 승인 Contract-First G0 기준선(32 Operation)에 2026-10-12 DEC-QMS-WEB-008 추적 연결 3 Operation, DEC-QMS-WEB-009 문서관리 11 Operation을 추가했다. P6(DEC-QMS-WEB-030) 고객 불만·8D·SCAR·협력사 평가표 11 Operation. DEC-QMS-WEB-031 사용자명 디렉터리·고객·협력사 열람 범위, DEC-QMS-WEB-032 PLM 제품 마스터 연계 3 Operation. P7(DEC-QMS-WEB-033) 내부감사·지적·통합 조치 16 Operation. P8(DEC-QMS-WEB-034) PFMEA·관리계획·초도품 검사 21 Operation. P12(DEC-QMS-WEB-038) 신뢰성 시험 계획·결과·예정·고장 Pareto 11 Operation. P13(DEC-QMS-WEB-039) 교육 과정·이수 기록·내 현황·자격 매트릭스 8 Operation. O1(DEC-QMS-WEB-040) 하드닝 — Operation 추가 없음. 변경관리(DEC-QMS-WEB-044) 4M 변경 12 Operation. 품질비용(DEC-QMS-WEB-045) COPQ 14 Operation, 협력사 평가표에 귀책 COPQ·구상 필드. APQP·PPAP(DEC-QMS-WEB-046) APQP 프로젝트·게이트 6, PPAP 제출 6 Operation. AI 지원(DEC-QMS-WEB-047) 초안·해석·사용 표시 3 Operation, 질의 범위에 PFMEA·관리계획·FAI·APQP·PPAP·변경·COPQ 추가.
 servers:
   - url: /
@@ -2827,6 +2827,22 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/FieldFailureStats' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/reliability/field-failures/weibull:
+    get:
+      tags: [Reliability]
+      operationId: getFieldFailureWeibull
+      description: "현장 고장 와이블 분석(열람 역할, DEC-QMS-WEB-055-3, 읽기 전용). 제품·기간 고장의 고장 시점 누적 가동시간으로 순위 중앙값(Bernard) 회귀 와이블 형상 β·척도 η·결정계수·B10 수명을 구한다. 가동시간 0은 제외(excludedZeroHours). 유효 고장이 3건 미만이거나 모든 시간이 같으면 422. β<0.95 EARLY(초기 고장), 0.95~1.05 RANDOM, >1.05 WEAROUT(마모). 완전 자료만(중도절단·신뢰구간 없음). 기간 내 고장이 5000건을 넘으면 422."
+      parameters:
+        - { name: productId, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: from, in: query, required: false, schema: { type: string, format: date-time } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date-time } }
+      responses:
+        '200':
+          description: 와이블 분석 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FieldFailureWeibull' }
         default: { $ref: '#/components/responses/Problem' }
   /api/v1/reliability/failure-pareto:
     get:
@@ -8975,6 +8991,21 @@ components:
             properties:
               defectCode: { type: [string, 'null'] }
               count: { type: integer }
+    FieldFailureWeibull:
+      type: object
+      required: [productId, failureCount, excludedZeroHours, sampleSize, beta, etaHours, rSquared, b10Hours, phase]
+      properties:
+        productId: { type: string, format: uuid }
+        from: { type: [string, 'null'] }
+        to: { type: [string, 'null'] }
+        failureCount: { type: integer }
+        excludedZeroHours: { type: integer }
+        sampleSize: { type: integer, description: 적합에 쓴 고장 수(가동시간 > 0) }
+        beta: { type: number, description: 형상 모수 }
+        etaHours: { type: number, description: 척도 모수(63.2% 고장 시점, 시간) }
+        rSquared: { type: number }
+        b10Hours: { type: number, description: 10% 고장 시점(시간) }
+        phase: { type: string, enum: [EARLY, RANDOM, WEAROUT] }
     ReliabilityFailurePareto:
       type: object
       required: [resultCount, totalFailures, items]
