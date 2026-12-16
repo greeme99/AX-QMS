@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: AX-QMS Domain API G0 Baseline
-  version: 0.61.0-bi-export
+  version: 0.62.0-bi-reports
   description: 2026-07-18 사용자 승인 Contract-First G0 기준선(32 Operation)에 2026-10-12 DEC-QMS-WEB-008 추적 연결 3 Operation, DEC-QMS-WEB-009 문서관리 11 Operation을 추가했다. P6(DEC-QMS-WEB-030) 고객 불만·8D·SCAR·협력사 평가표 11 Operation. DEC-QMS-WEB-031 사용자명 디렉터리·고객·협력사 열람 범위, DEC-QMS-WEB-032 PLM 제품 마스터 연계 3 Operation. P7(DEC-QMS-WEB-033) 내부감사·지적·통합 조치 16 Operation. P8(DEC-QMS-WEB-034) PFMEA·관리계획·초도품 검사 21 Operation. P12(DEC-QMS-WEB-038) 신뢰성 시험 계획·결과·예정·고장 Pareto 11 Operation. P13(DEC-QMS-WEB-039) 교육 과정·이수 기록·내 현황·자격 매트릭스 8 Operation. O1(DEC-QMS-WEB-040) 하드닝 — Operation 추가 없음. 변경관리(DEC-QMS-WEB-044) 4M 변경 12 Operation. 품질비용(DEC-QMS-WEB-045) COPQ 14 Operation, 협력사 평가표에 귀책 COPQ·구상 필드. APQP·PPAP(DEC-QMS-WEB-046) APQP 프로젝트·게이트 6, PPAP 제출 6 Operation. AI 지원(DEC-QMS-WEB-047) 초안·해석·사용 표시 3 Operation, 질의 범위에 PFMEA·관리계획·FAI·APQP·PPAP·변경·COPQ 추가.
 servers:
   - url: /
@@ -5446,6 +5446,95 @@ paths:
             text/csv:
               schema: { type: string }
         default: { $ref: '#/components/responses/Problem' }
+  /api/v1/kpi/reports:
+    post:
+      tags: [Kpi]
+      operationId: createKpiReport
+      description: "저장 KPI 리포트 생성(engineer·approver, DEC-QMS-WEB-057-4). report=DASHBOARD|TREND, windowDays는 어제까지 최근 N일(1~366), schedule=DAILY(매일)·WEEKLY(월요일)·NONE(수동만). 정기 발행은 NOTIFY_DIGEST_HOUR 이후 첫 폴링에서 한 번 만들고, kpi.report.published 알림(옵트인 구독)을 보낸다. 회사당 활성 50개."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateKpiReport' }
+      responses:
+        '201':
+          description: 생성된 리포트
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/KpiReport' }
+        default: { $ref: '#/components/responses/Problem' }
+    get:
+      tags: [Kpi]
+      operationId: listKpiReports
+      description: "저장 KPI 리포트 목록(열람 역할, 검사원 403). 최신순 최대 200건."
+      responses:
+        '200':
+          description: 리포트 목록
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/KpiReport' } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/kpi/reports/{id}/archive:
+    post:
+      tags: [Kpi]
+      operationId: archiveKpiReport
+      description: "리포트 보관(engineer·approver). 보관하면 정기 발행·수동 실행이 멈춘다. 이미 보관이면 같은 결과(멱등)."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: 보관된 리포트
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/KpiReport' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/kpi/reports/{id}/run:
+    post:
+      tags: [Kpi]
+      operationId: runKpiReport
+      description: "리포트 수동 실행(engineer·approver). 어제까지 최근 windowDays일의 CSV를 이력에 보관하고 메타를 반환한다. 보관된 리포트는 409."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201':
+          description: 실행 이력(CSV 본문 제외)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/KpiReportRun' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/kpi/reports/{id}/runs:
+    get:
+      tags: [Kpi]
+      operationId: listKpiReportRuns
+      description: "리포트 실행 이력(열람 역할). 최신순, 리포트당 최근 30건만 보관."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: 실행 이력(CSV 본문 제외)
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/KpiReportRun' } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/kpi/reports/{id}/runs/{runId}/csv:
+    get:
+      tags: [Kpi]
+      operationId: downloadKpiReportRun
+      description: "실행 이력의 CSV 다운로드(열람 역할). UTF-8 BOM·CRLF."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: runId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: CSV 첨부 파일
+          content:
+            text/csv:
+              schema: { type: string }
+        default: { $ref: '#/components/responses/Problem' }
   /api/v1/kpi/dashboard:
     get:
       tags: [Kpi]
@@ -9039,6 +9128,47 @@ components:
             ncrRaised: { type: integer }
             capaOpened: { type: integer }
             capaClosed: { type: integer }
+    CreateKpiReport:
+      type: object
+      required: [name, report, windowDays, schedule]
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        report: { type: string, enum: [DASHBOARD, TREND] }
+        granularity: { type: string, enum: [WEEK, MONTH], description: TREND 전용(기본 WEEK) }
+        windowDays: { type: integer, minimum: 1, maximum: 366 }
+        productId: { type: string, format: uuid }
+        workCenter: { type: string, maxLength: 64 }
+        schedule: { type: string, enum: [NONE, DAILY, WEEKLY] }
+    KpiReport:
+      type: object
+      required: [id, companyCode, name, report, granularity, windowDays, schedule, status, createdBy, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        companyCode: { type: string }
+        name: { type: string }
+        report: { type: string, enum: [DASHBOARD, TREND] }
+        granularity: { type: string, enum: [WEEK, MONTH] }
+        windowDays: { type: integer }
+        productId: { type: string, format: uuid, nullable: true }
+        workCenter: { type: string, nullable: true }
+        schedule: { type: string, enum: [NONE, DAILY, WEEKLY] }
+        status: { type: string, enum: [ACTIVE, ARCHIVED] }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    KpiReportRun:
+      type: object
+      required: [id, reportId, trigger, fromDate, toDate, bytes, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        reportId: { type: string, format: uuid }
+        trigger: { type: string, enum: [MANUAL, SCHEDULED] }
+        scheduledFor: { type: string, nullable: true, description: 정기 실행의 예약일(YYYY-MM-DD, 서버 로컬 날짜) }
+        fromDate: { type: string, format: date }
+        toDate: { type: string, format: date }
+        bytes: { type: integer }
+        createdAt: { type: string, format: date-time }
     KpiDashboard:
       type: object
       required: [from, to, filters, inspection, nonconformance, capa, copq, training, maintenance]
