@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: AX-QMS Domain API G0 Baseline
-  version: 0.59.0-bi-dashboard
+  version: 0.60.0-bi-trend
   description: 2026-07-18 사용자 승인 Contract-First G0 기준선(32 Operation)에 2026-10-12 DEC-QMS-WEB-008 추적 연결 3 Operation, DEC-QMS-WEB-009 문서관리 11 Operation을 추가했다. P6(DEC-QMS-WEB-030) 고객 불만·8D·SCAR·협력사 평가표 11 Operation. DEC-QMS-WEB-031 사용자명 디렉터리·고객·협력사 열람 범위, DEC-QMS-WEB-032 PLM 제품 마스터 연계 3 Operation. P7(DEC-QMS-WEB-033) 내부감사·지적·통합 조치 16 Operation. P8(DEC-QMS-WEB-034) PFMEA·관리계획·초도품 검사 21 Operation. P12(DEC-QMS-WEB-038) 신뢰성 시험 계획·결과·예정·고장 Pareto 11 Operation. P13(DEC-QMS-WEB-039) 교육 과정·이수 기록·내 현황·자격 매트릭스 8 Operation. O1(DEC-QMS-WEB-040) 하드닝 — Operation 추가 없음. 변경관리(DEC-QMS-WEB-044) 4M 변경 12 Operation. 품질비용(DEC-QMS-WEB-045) COPQ 14 Operation, 협력사 평가표에 귀책 COPQ·구상 필드. APQP·PPAP(DEC-QMS-WEB-046) APQP 프로젝트·게이트 6, PPAP 제출 6 Operation. AI 지원(DEC-QMS-WEB-047) 초안·해석·사용 표시 3 Operation, 질의 범위에 PFMEA·관리계획·FAI·APQP·PPAP·변경·COPQ 추가.
 servers:
   - url: /
@@ -5406,6 +5406,24 @@ paths:
               schema: { $ref: '#/components/schemas/MaintenanceBreakdown' }
         default: { $ref: '#/components/responses/Problem' }
 
+  /api/v1/kpi/trend:
+    get:
+      tags: [Kpi]
+      operationId: getKpiTrend
+      description: "KPI 추이(열람 역할, 검사원 403, DEC-QMS-WEB-057-2). 기간·필터 규칙은 대시보드와 같고(기본 30일, 최대 366일), granularity=WEEK(기본, 월요일 시작 UTC)|MONTH 구간으로 나눠 구간별 검사(FPY·불합격률)·부적합 발행·CAPA 신규/종결을 돌려준다. 구간은 빈틈·겹침 없이 이어지고 첫·끝 구간은 기간 경계로 잘린다. 품질비용 합계(copqTotal)는 월 구간에만 있고 주 구간은 null. previous는 바로 앞의 같은 길이 기간, delta는 현재-직전(비율은 어느 한쪽이 null이면 null). 필터는 검사·부적합에만 적용(CAPA는 회사 전체). 행이 2만 건을 넘으면 422(기간 축소·필터)."
+      parameters:
+        - { name: from, in: query, required: false, schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date } }
+        - { name: granularity, in: query, required: false, schema: { type: string, enum: [WEEK, MONTH], default: WEEK } }
+        - { name: productId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: workCenter, in: query, required: false, schema: { type: string, maxLength: 64 } }
+      responses:
+        '200':
+          description: 구간별 KPI와 직전 기간 대비 증감
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/KpiTrend' }
+        default: { $ref: '#/components/responses/Problem' }
   /api/v1/kpi/dashboard:
     get:
       tags: [Kpi]
@@ -8930,6 +8948,75 @@ components:
               enabled: { type: boolean }
         events: { type: array, items: { type: string } }
         digestHour: { type: integer, minimum: 0, maximum: 23 }
+    KpiPeriodTotals:
+      type: object
+      required: [inspection, nonconformance, capa]
+      properties:
+        inspection:
+          type: object
+          required: [completed, pass, fail, conditional, fpy, rejectRate]
+          properties:
+            completed: { type: integer }
+            pass: { type: integer }
+            fail: { type: integer }
+            conditional: { type: integer }
+            fpy: { type: [number, 'null'] }
+            rejectRate: { type: [number, 'null'] }
+        nonconformance:
+          type: object
+          required: [raised]
+          properties:
+            raised: { type: integer }
+        capa:
+          type: object
+          required: [opened, closed]
+          properties:
+            opened: { type: integer }
+            closed: { type: integer }
+    KpiTrend:
+      type: object
+      required: [from, to, granularity, filters, buckets, current, previous, delta]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        granularity: { type: string, enum: [WEEK, MONTH] }
+        filters:
+          type: object
+          required: [productId, workCenter]
+          properties:
+            productId: { type: [string, 'null'], format: uuid }
+            workCenter: { type: [string, 'null'] }
+        buckets:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/KpiPeriodTotals'
+              - type: object
+                required: [label, from, to, copqTotal]
+                properties:
+                  label: { type: string, description: 주는 시작일(YYYY-MM-DD), 월은 YYYY-MM }
+                  from: { type: string, format: date }
+                  to: { type: string, format: date, description: 포함 }
+                  copqTotal: { type: [number, 'null'], description: 월 구간만 값, 주 구간은 null }
+        current: { $ref: '#/components/schemas/KpiPeriodTotals' }
+        previous:
+          allOf:
+            - $ref: '#/components/schemas/KpiPeriodTotals'
+            - type: object
+              required: [from, to]
+              properties:
+                from: { type: string, format: date }
+                to: { type: string, format: date }
+        delta:
+          type: object
+          required: [fpy, rejectRate, completed, ncrRaised, capaOpened, capaClosed]
+          properties:
+            fpy: { type: [number, 'null'] }
+            rejectRate: { type: [number, 'null'] }
+            completed: { type: integer }
+            ncrRaised: { type: integer }
+            capaOpened: { type: integer }
+            capaClosed: { type: integer }
     KpiDashboard:
       type: object
       required: [from, to, filters, inspection, nonconformance, capa, copq, training, maintenance]
