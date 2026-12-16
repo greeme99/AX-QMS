@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: AX-QMS Domain API G0 Baseline
-  version: 0.54.0-reliability-pfmea
+  version: 0.55.0-notify-subscription
   description: 2026-07-18 사용자 승인 Contract-First G0 기준선(32 Operation)에 2026-10-12 DEC-QMS-WEB-008 추적 연결 3 Operation, DEC-QMS-WEB-009 문서관리 11 Operation을 추가했다. P6(DEC-QMS-WEB-030) 고객 불만·8D·SCAR·협력사 평가표 11 Operation. DEC-QMS-WEB-031 사용자명 디렉터리·고객·협력사 열람 범위, DEC-QMS-WEB-032 PLM 제품 마스터 연계 3 Operation. P7(DEC-QMS-WEB-033) 내부감사·지적·통합 조치 16 Operation. P8(DEC-QMS-WEB-034) PFMEA·관리계획·초도품 검사 21 Operation. P12(DEC-QMS-WEB-038) 신뢰성 시험 계획·결과·예정·고장 Pareto 11 Operation. P13(DEC-QMS-WEB-039) 교육 과정·이수 기록·내 현황·자격 매트릭스 8 Operation. O1(DEC-QMS-WEB-040) 하드닝 — Operation 추가 없음. 변경관리(DEC-QMS-WEB-044) 4M 변경 12 Operation. 품질비용(DEC-QMS-WEB-045) COPQ 14 Operation, 협력사 평가표에 귀책 COPQ·구상 필드. APQP·PPAP(DEC-QMS-WEB-046) APQP 프로젝트·게이트 6, PPAP 제출 6 Operation. AI 지원(DEC-QMS-WEB-047) 초안·해석·사용 표시 3 Operation, 질의 범위에 PFMEA·관리계획·FAI·APQP·PPAP·변경·COPQ 추가.
 servers:
   - url: /
@@ -2588,6 +2588,48 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/NotificationDelivery' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/notifications/subscriptions/me:
+    get:
+      tags: [Notifications]
+      operationId: getMyNotificationSubscriptions
+      description: "본인 알림 구독 목록(열람 역할, 검사원 403, DEC-QMS-WEB-056-1). 이벤트·채널 순."
+      responses:
+        '200':
+          description: 본인 구독
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/NotificationSubscription' } }
+        default: { $ref: '#/components/responses/Problem' }
+    put:
+      tags: [Notifications]
+      operationId: setMyNotificationSubscriptions
+      description: "본인 알림 구독 저장(열람 역할). 이벤트×채널 단위 upsert, 1~50건, 같은 이벤트×채널 중복은 422, 이벤트는 알림 이벤트 또는 digest.daily, 채널은 SLACK·TELEGRAM. 감사 기록. Slack·Telegram은 공유 채널이라 구독은 '이 채널이 이 이벤트를 받을지'를 정한다: 회사에 구독 행이 하나도 없으면 기존처럼 설정된 모든 이벤트를 보내고(LEGACY_BROADCAST), 하나라도 있으면 활성 구독이 하나 이상 있는 이벤트×채널만 보내며 나머지는 SKIPPED로 기록한다(SUBSCRIPTION)."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SetNotificationSubscriptions' }
+      responses:
+        '200':
+          description: 저장 후 본인 구독
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/NotificationSubscription' } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/notifications/subscriptions/summary:
+    get:
+      tags: [Notifications]
+      operationId: getNotificationSubscriptionSummary
+      description: "회사 구독 현황(qms:approver). mode는 구독 행이 없으면 LEGACY_BROADCAST, 있으면 SUBSCRIPTION. items는 활성 구독자가 있는 이벤트×채널과 구독자 수."
+      responses:
+        '200':
+          description: 구독 현황
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NotificationSubscriptionSummary' }
         default: { $ref: '#/components/responses/Problem' }
   /api/v1/notifications/deliveries/{id}/resend:
     parameters:
@@ -8801,6 +8843,43 @@ components:
             total: { type: integer }
             linkedRows: { type: integer }
             reviewSuggested: { type: integer }
+    NotificationSubscription:
+      type: object
+      required: [eventType, channel, enabled]
+      properties:
+        eventType: { type: string }
+        channel: { type: string, enum: [SLACK, TELEGRAM] }
+        enabled: { type: boolean }
+        updatedAt: { type: string, format: date-time }
+    SetNotificationSubscriptions:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            type: object
+            required: [eventType, channel, enabled]
+            properties:
+              eventType: { type: string }
+              channel: { type: string, enum: [SLACK, TELEGRAM] }
+              enabled: { type: boolean }
+    NotificationSubscriptionSummary:
+      type: object
+      required: [mode, items]
+      properties:
+        mode: { type: string, enum: [LEGACY_BROADCAST, SUBSCRIPTION] }
+        items:
+          type: array
+          items:
+            type: object
+            required: [eventType, channel, subscribers]
+            properties:
+              eventType: { type: string }
+              channel: { type: string, enum: [SLACK, TELEGRAM] }
+              subscribers: { type: integer }
     NotificationStatus:
       type: object
       required: [channels, events, digestHour]
