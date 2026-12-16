@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: AX-QMS Domain API G0 Baseline
-  version: 0.62.0-bi-reports
+  version: 0.63.0-integration-inbound
   description: 2026-07-18 사용자 승인 Contract-First G0 기준선(32 Operation)에 2026-10-12 DEC-QMS-WEB-008 추적 연결 3 Operation, DEC-QMS-WEB-009 문서관리 11 Operation을 추가했다. P6(DEC-QMS-WEB-030) 고객 불만·8D·SCAR·협력사 평가표 11 Operation. DEC-QMS-WEB-031 사용자명 디렉터리·고객·협력사 열람 범위, DEC-QMS-WEB-032 PLM 제품 마스터 연계 3 Operation. P7(DEC-QMS-WEB-033) 내부감사·지적·통합 조치 16 Operation. P8(DEC-QMS-WEB-034) PFMEA·관리계획·초도품 검사 21 Operation. P12(DEC-QMS-WEB-038) 신뢰성 시험 계획·결과·예정·고장 Pareto 11 Operation. P13(DEC-QMS-WEB-039) 교육 과정·이수 기록·내 현황·자격 매트릭스 8 Operation. O1(DEC-QMS-WEB-040) 하드닝 — Operation 추가 없음. 변경관리(DEC-QMS-WEB-044) 4M 변경 12 Operation. 품질비용(DEC-QMS-WEB-045) COPQ 14 Operation, 협력사 평가표에 귀책 COPQ·구상 필드. APQP·PPAP(DEC-QMS-WEB-046) APQP 프로젝트·게이트 6, PPAP 제출 6 Operation. AI 지원(DEC-QMS-WEB-047) 초안·해석·사용 표시 3 Operation, 질의 범위에 PFMEA·관리계획·FAI·APQP·PPAP·변경·COPQ 추가.
 servers:
   - url: /
@@ -5535,6 +5535,75 @@ paths:
             text/csv:
               schema: { type: string }
         default: { $ref: '#/components/responses/Problem' }
+  /api/v1/integrations/inbound:
+    post:
+      tags: [Integration]
+      operationId: receiveInboundEvent
+      description: "MES·ERP 수신 이벤트(DEC-QMS-WEB-058-1). 봉투(source MES|ERP, eventType, externalId, occurredAt, payload)를 정규화해 QMS 기록을 만든다. LOT_RECEIVED(검사원 역할)는 검사 Lot, DEFECT_REPORTED(엔지니어 역할)는 PROCESS 부적합. externalId(발신 시스템 고유 번호)로 멱등: 같은 내용 재전송은 기존 결과(200), 내용이 다르면 409. 봉투·payload 형식 오류는 400/422이고 저장하지 않는다. 도메인 오류(PLM 제품 없음·없는 불량 코드 등)는 201로 받아 status=FAILED로 보관하며 재처리할 수 있다. occurredAt은 미래 5분 초과 시 409."
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InboundEvent' }
+      responses:
+        '201':
+          description: 새로 수신(처리 결과 status PROCESSED 또는 FAILED)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InboundEventSummary' }
+        '200':
+          description: 같은 externalId·같은 내용의 재전송(기존 결과)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InboundEventSummary' }
+        default: { $ref: '#/components/responses/Problem' }
+    get:
+      tags: [Integration]
+      operationId: listInboundEvents
+      description: "수신 이벤트 목록(열람 역할·검사원). status·source·eventType 필터, 최신순 최대 200건(기본 50)."
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [RECEIVED, PROCESSED, FAILED] } }
+        - { name: source, in: query, required: false, schema: { type: string, enum: [MES, ERP] } }
+        - { name: eventType, in: query, required: false, schema: { type: string, enum: [LOT_RECEIVED, DEFECT_REPORTED] } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200 } }
+      responses:
+        '200':
+          description: 수신 이벤트 요약 목록
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/InboundEventSummary' } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/integrations/inbound/{id}:
+    get:
+      tags: [Integration]
+      operationId: getInboundEvent
+      description: "수신 이벤트 상세(원본 payload 포함, 열람 역할·검사원)."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: 수신 이벤트 상세
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InboundEventDetail' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/integrations/inbound/{id}/reprocess:
+    post:
+      tags: [Integration]
+      operationId: reprocessInboundEvent
+      description: "FAILED 이벤트 재처리(엔지니어·승인자). 원인(제품·불량 코드 등록 등)을 해소한 뒤 같은 정규화로 다시 만든다. 성공하면 PROCESSED, 실패하면 FAILED 유지(attempts 증가). FAILED가 아니면 409."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: 재처리 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InboundEventSummary' }
+        default: { $ref: '#/components/responses/Problem' }
   /api/v1/kpi/dashboard:
     get:
       tags: [Kpi]
@@ -9169,6 +9238,42 @@ components:
         toDate: { type: string, format: date }
         bytes: { type: integer }
         createdAt: { type: string, format: date-time }
+    InboundEvent:
+      type: object
+      required: [source, eventType, externalId, occurredAt, payload]
+      additionalProperties: false
+      properties:
+        source: { type: string, enum: [MES, ERP] }
+        eventType: { type: string, enum: [LOT_RECEIVED, DEFECT_REPORTED] }
+        externalId: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$', description: 발신 시스템의 이벤트 고유 번호(멱등 키) }
+        occurredAt: { type: string, format: date-time }
+        payload:
+          type: object
+          description: "LOT_RECEIVED: productId(UUID)·lotNo·quantity(양의 정수)·inspectionType(기본 INCOMING)·supplierCode·workCenter. DEFECT_REPORTED: severity(MINOR|MAJOR|CRITICAL)·description·defectCodes(≤10)·inspectionLotId·referenceType·referenceId."
+          additionalProperties: true
+    InboundEventSummary:
+      type: object
+      required: [id, source, eventType, externalId, occurredAt, status, attempts, receivedBy, receivedAt]
+      properties:
+        id: { type: string, format: uuid }
+        source: { type: string, enum: [MES, ERP] }
+        eventType: { type: string, enum: [LOT_RECEIVED, DEFECT_REPORTED] }
+        externalId: { type: string }
+        occurredAt: { type: string, format: date-time }
+        status: { type: string, enum: [RECEIVED, PROCESSED, FAILED] }
+        attempts: { type: integer }
+        resultType: { type: string, nullable: true, enum: [InspectionLot, Nonconformance, null] }
+        resultId: { type: string, format: uuid, nullable: true }
+        error: { type: string, nullable: true, description: 실패 사유(최대 500자) }
+        receivedBy: { type: string }
+        receivedAt: { type: string, format: date-time }
+        processedAt: { type: string, format: date-time, nullable: true }
+    InboundEventDetail:
+      allOf:
+        - $ref: '#/components/schemas/InboundEventSummary'
+        - type: object
+          properties:
+            payload: { type: object, additionalProperties: true }
     KpiDashboard:
       type: object
       required: [from, to, filters, inspection, nonconformance, capa, copq, training, maintenance]
